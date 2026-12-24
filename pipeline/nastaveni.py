@@ -19,6 +19,7 @@ class Pilot:
     vyska_pocatku_m: float # nadmořská výška, která bude v Unrealu Z = 0
     start_x: float         # kde ve hře začíná hráč: metry od středu na východ
     start_y: float         # a na jih
+    nasypy: tuple = ()     # nájezdy, které v terénu chybí: body osy [x, y, výška nad počátkem] a šířka od osy
 
     @property
     def vystup(self) -> Path:
@@ -32,6 +33,10 @@ class Pilot:
         """Převod na místní metry: X = východ, Y = JIH (stejně jako v Unrealu)."""
         e, n = self.stred
         return vychod - e, n - sever
+
+    def z_mistnich(self, x, y):
+        e, n = self.stred
+        return e + x, n - y
 
 
 def nacti(cesta=KOREN / "pilot.json") -> Pilot:

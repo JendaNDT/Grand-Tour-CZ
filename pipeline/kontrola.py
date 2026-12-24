@@ -1,7 +1,7 @@
 """Kontroly, že terén, budovy a silnice na sebe opravdu sedí. Každá buď projde, nebo ne."""
 import numpy as np
 
-from . import silnice, teren as T
+from . import silnice, teren as T, vozovky
 from .souradnice import _prevodniky, jtsk_na_utm, utm_na_jtsk
 
 
@@ -52,7 +52,7 @@ def _posun_strech(strechy, povrch, krok, dosah=6):
     return float(np.hypot(si, sj) * krok), float(np.nanmedian(rozdil)), len(j)
 
 
-def zkontroluj(pilot, teren, png, budovy, linie, plochy):
+def zkontroluj(pilot, teren, png, budovy, linie, plochy, mosty):
     kontroly = []
 
     def pridej(nazev, hodnota, jednotka, mez, vysvetleni):
@@ -110,4 +110,12 @@ def zkontroluj(pilot, teren, png, budovy, linie, plochy):
     # 6. žádná vozovka není v datech dvakrát
     zdvojeno, vsechny = silnice.zdvojena_delka(linie)
     pridej("Zdvojené vozovky", zdvojeno / vsechny * 100, "%", 1, "Podíl délky, kde by dvě vozovky ležely na sobě.")
+
+    # 7. po silnicích, ulicích a mostech se dá projet
+    schody, sklony = vozovky.jizda(pilot, teren, linie, mosty)
+    pridej("Největší schod na vozovce", schody[:, 0].max() * 100, "cm", 20,
+           "Největší výškový rozdíl na půl metru jízdy ve třech stopách, i na mostech a jejich nájezdech. Limit je výška vysokého obrubníku.")
+    pridej("Hrbolaté vozovky", (schody[:, 0] > 0.05).mean() * 100, "%", 0.5, "Podíl délky, kde je na půl metru rozdíl přes 5 cm.")
+    pridej("Nejprudší stoupání", sklony[:, 0].max() * 100, "%", 18,
+           "Na pěti metrech jízdy. Větší sklon znamená, že v terénu nejspíš chybí násep nebo nájezd.")
     return kontroly, dict(pokryti_budovami=float(pudorys.mean()), nad_zemi=nad_zemi)

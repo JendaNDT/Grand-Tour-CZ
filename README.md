@@ -6,7 +6,7 @@ Kde projekt je a co následuje, najdeš v [PROJECT_STATUS.md](PROJECT_STATUS.md)
 
 ## Co už tu je
 
-Nástroj, který z veřejných dat připraví jeden čtverec mapy (1008 × 1008 m) pro Unreal. Pilotní čtverec je centrum Plzně od náměstí Republiky po Prazdroj.
+Nástroj, který z veřejných dat připraví jeden čtverec mapy (1008 × 1008 m) pro Unreal. Terén přitom srovná pod silnicemi a napojí na mosty, aby se po něm dalo jezdit. Pilotní čtverec je centrum Plzně od náměstí Republiky po Prazdroj.
 
 | Soubor ve `vystup/plzen_centrum/` | Co obsahuje |
 |---|---|
@@ -14,7 +14,7 @@ Nástroj, který z veřejných dat připraví jeden čtverec mapy (1008 × 1008 
 | `teren.glb` | terén s leteckým snímkem jako 3D model, 16 bloků |
 | `budovy.glb` | budovy, mosty a zdi, 16 bloků |
 | `unreal_import.json` | očekávané rozměry a výšky, podle kterých import kontroluje sám sebe |
-| `silnice_x0_y0.json` | silnice, ulice s názvy, koleje, cesty, voda a zeleň |
+| `silnice_x0_y0.json` | silnice, ulice s názvy, koleje, cesty, voda a zeleň; na mostech vedou ve výšce mostovky |
 | `ortofoto_x0_y0.jpg` | letecký snímek |
 | `popis_dlazdice.json` | souhrn a výsledky kontrol |
 
@@ -28,7 +28,7 @@ Stáhni si projekt a dvojklikem otevři `nahled/index.html`. Potřebuješ jen pr
 
 ## Nová příprava dat
 
-Potřebuješ Python 3.12 nebo 3.13. Poprvé nainstaluj knihovny:
+Potřebuješ Python 3.12 nebo novější (naposledy vyzkoušeno na 3.15). Poprvé nainstaluj knihovny:
 
 ```bash
 pip install -r requirements.txt
@@ -50,7 +50,7 @@ python testy/test_importu.py
 
 ## Zdroje dat
 
-- Terén (DMR 5G), povrch (DMP OK), ortofoto a ZABAGED: © ČÚZK, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.cs)
+- Terén (DMR 5G), povrch (DMP OK), ortofoto a ZABAGED: © ČÚZK, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.cs). Terén je pod silnicemi a u mostů upravený.
 - 3D model budov 2024: [město Plzeň, otevřená data](https://opendata.plzen.eu/public/opendata/detail/238)
 - Korekční mřížka pro převod souřadnic: ČÚZK přes [cdn.proj.org](https://cdn.proj.org), CC BY 4.0
 

@@ -9,7 +9,7 @@ Hra ve stylu GTA ve skutečné České republice, Unreal Engine 5.9. Stav, dalš
 
 ## Příkazy
 
-- `pip install -r requirements.txt` a `python priprav_mapu.py`: stáhne data, připraví mapu a zkontroluje ji (Python 3.12 nebo 3.13)
+- `pip install -r requirements.txt` a `python priprav_mapu.py`: stáhne data, připraví mapu a zkontroluje ji (Python 3.12 nebo novější, naposledy vyzkoušeno na 3.15)
 - `python testy/test_importu.py`: zkouška importního skriptu bez Unrealu
 
 ## Import do Unrealu na Jendově počítači
@@ -29,7 +29,7 @@ Ruční postup je v `do_unrealu/NAVOD.md`. Když běžíš přímo na počítač
    Spouštěj plný editor, ne `-run=pythonscript`: skript zakládá mapu a nastavuje kameru. Na konci ukáže okno, které musí Jenda potvrdit. Pokud se editor potom sám zavře, otevři ho znovu s mapou `/Game/GrandTour/Mapy/plzen_centrum`.
 4. **Zkontroluj výsledek** v `do_unrealu/posledni_import.txt`. První řádek má být „Mapa je hotová“.
 
-Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes příkazovou řádku (krok 3) zatím vyzkoušená není. Po každé úpravě skriptu pusť i `testy/test_importu.py`.
+Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes příkazovou řádku (krok 3) zatím vyzkoušená není. Po každé úpravě skriptu pusť i `testy/test_importu.py`. Po změně terénu nebo mostů nech ve spuštěné hře postavu přejít konce mostů: zaseknutí o hranu kontroly v Pythonu neodhalí.
 
 ## Pravidla
 

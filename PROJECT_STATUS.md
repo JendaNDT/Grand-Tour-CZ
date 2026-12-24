@@ -6,13 +6,15 @@ Hra ve stylu GTA ve skutečné České republice, postavená z otevřených geod
 Stack: Unreal Engine 5.9 + Unreal MCP + Claude Code, příprava dat v Pythonu.
 
 ## ⏭️ Příští krok
-**Vybrat další krok z MVP níže.** Mapa je naimportovaná a dá se po ní chodit.
+**První auto a jízda po pilotním čtverci.** Terén je srovnaný pod silnicemi a mosty navazují na břehy. Předtím zavést zálohování projektu v Unrealu (`GrandTourCZ` zatím není v žádném Gitu).
 Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,33 TB volno) v projektu `GrandTourCZ` (Third Person, Blueprint), mapa `/Game/GrandTour/Mapy/plzen_centrum`. Výsledek posledního importu je v `do_unrealu/posledni_import.txt`.
 
 ## ✅ Hotovo
 - Příprava mapy jedním příkazem (`python priprav_mapu.py`): stažení, převod, kontrola, náhled
 - Pilotní čtverec 1008 × 1008 m: terén, 829 budov, 234 mostů, zdí a dalších staveb, 18,6 km silnic a ulic s názvy
-- 7 automatických kontrol přesnosti, všechny v pořádku (budovy sedí na 11 cm vodorovně a 9 cm výškově)
+- 10 automatických kontrol, všechny v pořádku (budovy sedí na 11 cm vodorovně a 9 cm výškově)
+- Terén srovnaný pro jízdu (24. 12. 2026, `pipeline/vozovky.py`): největší schod na vozovce klesl z 5,97 m na 14 cm, díry mezi břehem a mosty jsou zasypané, vozovky vyhlazené, silnice v datech vedou po mostech ve výšce mostovky
+- Nová mapa naimportovaná a vyzkoušená ve hře: postava přešla 120× konce mostů (tři stopy, oba směry) a přeběhla šest velkých mostů bez zaseknutí, ze 4610 bodů silnic a mostů změřených paprskem se jen jeden liší o víc než 5 cm (chodník u opěrné zdi, 12 cm)
 - 3D náhled v prohlížeči i na mobilu
 - Import do Unrealu 5.9 (24. 12. 2026): prošel napoprvé za 38 s bez úprav skriptu, 32 modelů, odchylka rozměrů i výšek 0,0 cm
 - Vyzkoušeno ve spuštěné hře: chůze, skok a náraz do zdi katedrály; letecký snímek sedí s domy (kontrola pohledem shora)
@@ -23,7 +25,6 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 
 ## 📝 TODO
 ### MVP (nutné pro v1)
-- Srovnání terénu pod silnicemi a kolem mostů
 - Jízda autem po pilotním čtverci
 - Stromy (z rozdílu povrchu a terénu)
 - České fasády a střechy místo jednobarevných ploch
@@ -35,7 +36,9 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Panelové sídliště (v pilotním čtverci skoro není)
 
 ## 🐛 Známé bugy
-- Silnice pod mosty kopírují terén až k hladině řeky – vyřeší se spolu se srovnáním terénu
+- Dva podchody pro pěší (pod mostky x 70, y −75 a u Ukrajinské x 190, y 437) nemají v terénu průchod, v datech ČÚZK jsou zasypané
+- Konec mostu U Jána má v modelu města zvýšenou hranu, na vozovce je tam schod asi 10–14 cm
+- Mostovky jsou jednobarevné, letecký snímek je jen na terénu
 - 60 objektů se nedotýká země (například přístřešky nástupišť) – seznam je v `popis_dlazdice.json`, projít ručně
 - Zdi a mosty na okraji přesahují čtverec, nejdelší asi o 200 m – oříznout při napojování dalších čtverců
 - Šířky silnic jsou odhad podle typu, ne změřené
@@ -52,12 +55,15 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - **ZABAGED místo OpenStreetMap:** stačí a má jednodušší licenci (CC BY 4.0)
 - **Hunyuan3D nepoužívat:** licence výslovně vylučuje EU
 - **Google Maps, Street View a Mapy.com nepoužívat:** podle podkladů jejich podmínky tvorbu 3D modelu zakazují
+- **Terén se upravuje už při přípravě dat, ne v Unrealu:** dá se zopakovat pro každý další čtverec. Mění se jen pás vozovky a 3 m krajnice, zem u mostů se jen dosypává
+- **Konec mostovky překrývá zem o 1 cm:** se zemí o 3 cm níž se o hranu na jednom mostě zasekl chodec
+- **Nájezd v Lochotínské je doplněný ručně** (`nasypy` v `pilot.json`): v terénu ČÚZK chybí, výšky jsou podle opěrných zdí v modelu města
 - **Stěny budov sahají 2 m pod zem:** tak je kreslí město schválně, neopravovat
 
 ## 📁 Stav souborů
 - `priprav_mapu.py` – hlavní skript
-- `pilot.json` – umístění čtverce
-- `pipeline/` – stahování, terén, budovy, silnice, kontroly, náhled
+- `pilot.json` – umístění čtverce a ručně doplněné nájezdy
+- `pipeline/` – stahování, terén, budovy, silnice, srovnání vozovek, kontroly, náhled
 - `vystup/` – hotová data pro Unreal
 - `do_unrealu/` – importní skript a návod
 - `testy/` – zkouška importu bez Unrealu

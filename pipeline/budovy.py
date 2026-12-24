@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 import mapbox_earcut
 import numpy as np
-import pyogrio
+import pyogrio.raw
 
 from .nastaveni import SUROVA
 from .souradnice import jtsk_na_utm, ramecek_jtsk
@@ -143,8 +143,9 @@ def _nacti(pilot, cislo, jmeno, atributy):
         tabulka = None
         for poradi, plochy in _cti_multipatch(shp, okno):
             if tabulka is None:
-                tabulka = pyogrio.read_dataframe(shp, read_geometry=False)
-            radek = tabulka.iloc[poradi]
+                popis, _, _, sloupce = pyogrio.raw.read(shp, read_geometry=False)
+                tabulka = dict(zip(popis["fields"], sloupce))
+            radek = {k: v[poradi] for k, v in tabulka.items()}
             ident = str(radek["BUDID_VYH"])
             o = _sestav(ident, plochy, {k: float(radek[v]) for k, v in atributy.items()})
             if o is None or not _uvnitr(pilot, o):

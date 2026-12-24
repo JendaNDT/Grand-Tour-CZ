@@ -4,8 +4,10 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import numpy as np
+
 from pipeline import budovy as B
-from pipeline import do_unrealu, kontrola, nahled, nastaveni, silnice, souradnice, teren as T
+from pipeline import do_unrealu, kontrola, nahled, nastaveni, silnice, souradnice, teren as T, vozovky
 
 
 def stahni_vse(pilot):
@@ -27,30 +29,30 @@ def hlavni():
 
     print("Stahování (při dalším spuštění se přeskočí)")
     stahni_vse(pilot)
-    print("1/6 Terén")
-    teren = T.nacti_teren(pilot)
-    png, meritko_z = T.uloz_vyskovou_mapu(pilot, teren)
-    print("2/6 Letecký snímek")
-    ortofoto = T.uloz_ortofoto(pilot)
-    print("3/6 Budovy, mosty a zdi")
+    print("1/6 Budovy, mosty a zdi")
     budovy, ostatni = B.nacti_budovy(pilot), B.nacti_mosty_a_zdi(pilot)
-    do_unrealu.uloz(pilot, teren, budovy, ostatni, ortofoto)
-    print("4/6 Silnice, voda a zeleň")
+    print("2/6 Silnice, voda a zeleň")
     linie, plochy = silnice.nacti_linie(pilot), silnice.nacti_plochy(pilot)
+    print("3/6 Terén srovnaný pod silnicemi a u mostů")
+    teren, mosty = vozovky.srovnej(pilot, T.nacti_teren(pilot), linie, ostatni)
+    png, meritko_z = T.uloz_vyskovou_mapu(pilot, teren)
+    print("4/6 Letecký snímek a modely pro Unreal")
+    do_unrealu.uloz(pilot, teren, budovy, ostatni, T.uloz_ortofoto(pilot), mosty)
 
-    def body(souradnice):
-        return [[round(float(v), 2) for v in (*pilot.mistni(e, n), T.vyska_v(pilot, teren, [e], [n])[0] - pilot.vyska_pocatku_m)]
-                for e, n in souradnice]
+    def body(souradnice, vysky=None):
+        e, n = np.asarray(souradnice, float).T
+        vysky = T.vyska_v(pilot, teren, e, n) if vysky is None else vysky
+        return np.column_stack([*pilot.mistni(e, n), vysky - pilot.vyska_pocatku_m]).round(2).tolist()
 
     (pilot.vystup / "silnice_x0_y0.json").write_text(json.dumps(dict(
         jednotky="metry; X = východ, Y = jih, Z = výška nad počátkem",
-        linie=[{k: l[k] for k in ("druh", "podtyp", "nazev", "cislo", "sirka")} | {"body": body(l["geometrie"].coords)} for l in linie],
+        linie=[{k: l[k] for k in ("druh", "podtyp", "nazev", "cislo", "sirka")} | {"body": body(*vozovky.vysky_cesty(pilot, teren, mosty, l["geometrie"])[:2])} for l in linie],
         plochy=[dict(druh=p["druh"], nazev=p["nazev"], obvod=body(p["geometrie"].exterior.coords),
                      diry=[body(d.coords) for d in p["geometrie"].interiors]) for p in plochy if p["druh"] != "budova_zabaged"]),
         ensure_ascii=False), encoding="utf-8")
 
     print("5/6 Kontrola")
-    kontroly, dalsi = kontrola.zkontroluj(pilot, teren, png, budovy, linie, plochy)
+    kontroly, dalsi = kontrola.zkontroluj(pilot, teren, png, budovy, linie, plochy, mosty)
     ulice_km = sum(l["geometrie"].length for l in linie if l["druh"] in ("silnice", "silnice_neevidovana", "ulice")) / 1000
     nejvyssi = max(budovy, key=lambda o: o.atributy["vyska_m"])
     souhrn = dict(
@@ -70,7 +72,7 @@ def hlavni():
     (pilot.vystup / "popis_dlazdice.json").write_text(json.dumps(popis, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print("6/6 Náhled do prohlížeče")
-    nahled.uloz(pilot, teren, budovy, ostatni, linie, plochy, popis)
+    nahled.uloz(pilot, teren, budovy, ostatni, linie, plochy, popis, mosty)
 
     print()
     for k in kontroly:

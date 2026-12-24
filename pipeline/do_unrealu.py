@@ -106,7 +106,7 @@ def _rovne_misto(modely, x, z, okoli):
     return None if None in h or max(h) - min(h) > 0.4 else h[4]
 
 
-def _kontrolni_body(pilot, budovy, vse):
+def _kontrolni_body(pilot, budovy, vse, mosty):
     """Ploché střechy vysokých budov a volná místa na zemi, rozeseté nesouměrně po mapě."""
     body = []
     for o in sorted(budovy, key=lambda o: -o.atributy["vyska_m"]):
@@ -120,10 +120,16 @@ def _kontrolni_body(pilot, budovy, vse):
         h = _rovne_misto(vse, x, z, 0.5)
         if h is not None:
             body.append(dict(nazev=f"místo {i + 1}", x=x, y=z, z=h))
+    for most in mosty:                   # nájezdy na mosty: po importu ověří, že mezi břehem a mostem není díra
+        for zasyp in most.zasypy:
+            x, z = (float(v) for v in pilot.mistni(*zasyp.stred))
+            h = _rovne_misto(vse, x, z, 0.5)
+            if h is not None:
+                body.append(dict(nazev=f"nájezd {len(body) + 1} ({most.nazev})", x=x, y=z, z=h))
     return [b | {k: round(b[k] * 100, 1) for k in "xyz"} for b in body]
 
 
-def uloz(pilot, teren, budovy, ostatni, ortofoto):
+def uloz(pilot, teren, budovy, ostatni, ortofoto, mosty):
     foto = io.BytesIO()
     Image.open(ortofoto).resize((4096, 4096), Image.LANCZOS).save(foto, "JPEG", quality=85)
     soubory = {"teren": glb.zapis(pilot.vystup / "teren.glb", _teren(pilot, teren), {"ortofoto": None}, ("ortofoto", foto.getvalue())),
@@ -144,7 +150,7 @@ def uloz(pilot, teren, budovy, ostatni, ortofoto):
         soubory=[dict(soubor=s.name, slozka=n, bloky={
             k: dict(min=_do_unrealu(b).min(0).round(2).tolist(), max=_do_unrealu(b).max(0).round(2).tolist())
             for k, (b, _) in modely[n].items()}) for n, s in soubory.items()],
-        kontrolni_body=_kontrolni_body(pilot, budovy, vse),
+        kontrolni_body=_kontrolni_body(pilot, budovy, vse, mosty),
         start=dict(x=x * 100, y=z * 100, z=round(zem * 100, 1), smer=round(smer, 1)))
     (pilot.vystup / "unreal_import.json").write_text(json.dumps(popis, ensure_ascii=False, indent=1), encoding="utf-8")
     return popis

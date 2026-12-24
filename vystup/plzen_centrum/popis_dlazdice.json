@@ -36,7 +36,7 @@
     },
     {
       "nazev": "Úroveň země pod budovami",
-      "hodnota": 0.113,
+      "hodnota": 0.117,
       "jednotka": "m",
       "mez": 0.5,
       "v_poradku": true,
@@ -73,6 +73,30 @@
       "mez": 1,
       "v_poradku": true,
       "vysvetleni": "Podíl délky, kde by dvě vozovky ležely na sobě."
+    },
+    {
+      "nazev": "Největší schod na vozovce",
+      "hodnota": 13.917,
+      "jednotka": "cm",
+      "mez": 20,
+      "v_poradku": true,
+      "vysvetleni": "Největší výškový rozdíl na půl metru jízdy ve třech stopách, i na mostech a jejich nájezdech. Limit je výška vysokého obrubníku."
+    },
+    {
+      "nazev": "Hrbolaté vozovky",
+      "hodnota": 0.13,
+      "jednotka": "%",
+      "mez": 0.5,
+      "v_poradku": true,
+      "vysvetleni": "Podíl délky, kde je na půl metru rozdíl přes 5 cm."
+    },
+    {
+      "nazev": "Nejprudší stoupání",
+      "hodnota": 12.942,
+      "jednotka": "%",
+      "mez": 18,
+      "v_poradku": true,
+      "vysvetleni": "Na pěti metrech jízdy. Větší sklon znamená, že v terénu nejspíš chybí násep nebo nájezd."
     }
   ],
   "objekty_nad_zemi": [

@@ -8,5 +8,14 @@
   "vyska_max_m": 1680,
   "vyska_pocatku_m": 300,
   "start_x": -345,
-  "start_y": 95
+  "start_y": 95,
+  "nasypy": [
+    {
+      "nazev": "Lochotínská, nájezd k Rooseveltovu mostu",
+      "duvod": "V terénu ČÚZK nájezd chybí. Výšky jsou podle opěrných zdí 3215 a 3216 v modelu města, které silnici lemují.",
+      "body": [[-321, -462.5, 6.2], [-262, -466, 10.4]],
+      "vlevo": 3.5,
+      "vpravo": 6
+    }
+  ]
 }

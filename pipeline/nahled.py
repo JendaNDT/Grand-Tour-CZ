@@ -5,6 +5,7 @@ import json
 import numpy as np
 
 from .nastaveni import KOREN
+from .vozovky import vysky_cesty
 
 KROK_TERENU = 3      # náhled má terén po 3 m, výšková mapa pro Unreal po 1 m
 KVANT = 0.025        # souřadnice budov zaokrouhlené na 2,5 cm
@@ -29,7 +30,7 @@ def _trojuhelniky(pilot, objekty):
     return _b64(q.astype("<i2")), zacatky
 
 
-def uloz(pilot, teren, budovy, ostatni, linie, plochy, popis):
+def uloz(pilot, teren, budovy, ostatni, linie, plochy, popis, mosty):
     vysky = np.rint((teren[::KROK_TERENU, ::KROK_TERENU] - pilot.vyska_pocatku_m) * 100).astype("<i2")
     b, bz = _trojuhelniky(pilot, budovy)
     o, _ = _trojuhelniky(pilot, ostatni)
@@ -38,11 +39,19 @@ def uloz(pilot, teren, budovy, ostatni, linie, plochy, popis):
         x, y = pilot.mistni(*np.asarray(g.coords).T[:2])
         return np.column_stack([x, y]).round(1).tolist()
 
+    def cesta(g):
+        """Body cesty; na mostech mají i výšku, jinde si ji náhled vezme z terénu."""
+        b, z, na_moste = vysky_cesty(pilot, teren, mosty, g)
+        if not na_moste.any():
+            return body(g)
+        x, y = pilot.mistni(*b.T)
+        return [[round(float(c), 2) for c in ((q, w, v - pilot.vyska_pocatku_m) if m else (q, w))] for q, w, v, m in zip(x, y, z, na_moste)]
+
     data = dict(
         velikost=pilot.velikost_m, krok=KROK_TERENU, n=vysky.shape[0], kvant=KVANT, vyska0=pilot.vyska_pocatku_m,
         teren=_b64(vysky), budovy=b, casti=bz, ostatni=o,
         vysky=[[round(x.atributy["vyska_m"], 1), round(x.atributy["nejvyssi_bod_m"], 1)] for x in budovy],
-        linie=[[l["druh"], l["sirka"], l["nazev"], body(l["geometrie"])] for l in linie if l["druh"] != "most"],
+        linie=[[l["druh"], l["sirka"], l["nazev"], cesta(l["geometrie"])] for l in linie if l["druh"] != "most"],
         voda=[[body(k) for k in (p["geometrie"].exterior, *p["geometrie"].interiors)] for p in plochy if p["druh"] == "voda"],
         souhrn=popis["souhrn"], kontroly=popis["kontroly"],
         foto="data:image/jpeg;base64," + base64.b64encode((pilot.vystup / "ortofoto_x0_y0.jpg").read_bytes()).decode())
