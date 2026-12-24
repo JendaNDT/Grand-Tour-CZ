@@ -15,7 +15,7 @@ from scipy.spatial import cKDTree
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
-from . import do_unrealu, teren as T
+from . import teren as T
 
 NEJNIZSI_STROM, NEJNIZSI_KER, NEJVYSSI = 4.0, 1.6, 36.0      # metry
 ZELEN = 9.0                 # o kolik musí být na snímku zelená silnější než průměr červené a modré
@@ -34,14 +34,17 @@ def _mapa(pilot, tvary, n):
     return rasterio.features.rasterize([(g, 1) for g in tvary], (n, n), transform=t, dtype="uint8") > 0 if tvary else np.zeros((n, n), bool)
 
 
-def zakazana_mista(pilot, budovy, ostatni, linie, plochy, n):
-    """Kde nesmí stát kmen: domy, mosty a zdi, vozovky, koleje a voda."""
+def zakazana_mista(pilot, budovy, ostatni, linie, plochy, zem, n):
+    """Kde nesmí stát kmen: domy, mosty a zdi, vozovky i s parkovacími pruhy, koleje a voda."""
+    e0, n0 = pilot.stred
+    vozovky = [shapely.transform(zem.plochy.podle_druhu[d], lambda b: np.column_stack([b[:, 0] + e0, n0 - b[:, 1]])).buffer(0.5)
+               for d in ("vozovka", "vozovka_kostky")]
     cesty = [l["geometrie"].buffer(l["sirka"] / 2 + (0.9 if l["druh"] in ("silnice", "silnice_neevidovana", "ulice") else 0.4)) for l in linie]
     return _mapa(pilot, [_pudorys(o).buffer(0.8) for o in budovy] + [_pudorys(o).buffer(0.4) for o in ostatni]
-                 + cesty + [p["geometrie"] for p in plochy if p["druh"] == "voda"], n)
+                 + cesty + vozovky + [p["geometrie"] for p in plochy if p["druh"] == "voda"], n)
 
 
-def najdi(pilot, teren, budovy, ostatni, linie, plochy, ortofoto):
+def najdi(pilot, teren, budovy, ostatni, linie, plochy, ortofoto, zem):
     n = int(pilot.velikost_m / KROK)
     e, s = T.mrizka(pilot, KROK, KROK / 2)
     povrch, t = T.nacti_povrch_cely(pilot)
@@ -77,7 +80,7 @@ def najdi(pilot, teren, budovy, ostatni, linie, plochy, ortofoto):
     polomer = np.clip(polomer, 0.12 * h + 0.3, 0.42 * h + 0.6)
 
     # kmen nesmí stát ve vozovce ani ve vodě: posune se na nejbližší volné místo, nebo strom vypadne
-    zakaz = zakazana_mista(pilot, budovy, ostatni, linie, plochy, n)
+    zakaz = zakazana_mista(pilot, budovy, ostatni, linie, plochy, zem, n)
     dalka, (rr, cc) = distance_transform_edt(zakaz, return_indices=True)
     posun = dalka[r, c] * KROK
     r, c = rr[r, c], cc[r, c]
@@ -101,7 +104,7 @@ def najdi(pilot, teren, budovy, ostatni, linie, plochy, ortofoto):
             druh = "lipa" if nahoda.random() < 0.58 else "javor"
         vysledek.append(dict(druh=druh, x=round(float(x), 2), y=round(float(y), 2), vyska=round(float(h[i]), 1),
                              polomer=round(float(polomer[i]), 1), otoceni=int(nahoda.integers(360))))
-    for v, z in zip(vysledek, do_unrealu.vyska_zeme(pilot, teren, np.array([v["x"] for v in vysledek]), np.array([v["y"] for v in vysledek]))):
+    for v, z in zip(vysledek, zem.vyska([v["x"] for v in vysledek], [v["y"] for v in vysledek])):
         v["z"] = round(float(z), 2)
     # kolik zeleně na snímku mají stromy pokrýt a kolik jí pokryly
     koruny = cKDTree(np.array([[v["x"], v["y"]] for v in vysledek]) + pilot.velikost_m / 2)

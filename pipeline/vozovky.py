@@ -356,8 +356,8 @@ def srovnej(pilot, teren, linie, ostatni):
 
 # ---------------------------------------------------------------- výšky cest a kontrola
 
-def vysky_cesty(pilot, teren, mosty, cara, krok=5.0):
-    """Body cesty nejvýš po `krok` metrech i s výškou: po mostě vede po mostovce, jinde po zemi."""
+def vysky_cesty(pilot, teren, mosty, cara, krok=5.0, zem=None):
+    """Body cesty nejvýš po `krok` metrech i s výškou: po mostě vede po mostovce, jinde po zemi (se `zem` i po chodníku)."""
     cara = shapely.segmentize(cara, krok)
     b = shapely.get_coordinates(cara)
     s = shapely.line_locate_point(cara, shapely.points(b))
@@ -365,11 +365,11 @@ def vysky_cesty(pilot, teren, mosty, cara, krok=5.0):
     smer = kus[1] - kus[0]
     smer /= np.maximum(np.linalg.norm(smer, axis=1, keepdims=True), 1e-9)
     most = vyska_na_moste(mosty, b, smer)
-    return b, np.fmax(most, vyska_site(pilot, teren, *b.T)), np.isfinite(most)
+    return b, np.fmax(most, zem.vyska_utm(*b.T) if zem else vyska_site(pilot, teren, *b.T)), np.isfinite(most)
 
 
-def jizda(pilot, teren, linie, mosty, krok=0.25, stranou=(-1.5, 0, 1.5)):
-    """Projede všechny silnice a ulice třemi stopami.
+def jizda(zem, linie, mosty, krok=0.25, stranou=(-1.5, 0, 1.5)):
+    """Projede všechny silnice a ulice třemi stopami po hotové zemi i s obrubníky.
 
     Vrátí výškové rozdíly na každém půlmetru (metry) a sklony na každých pěti metrech, obojí i s místem:
     dvě pole se sloupci (hodnota, východ, sever).
@@ -382,7 +382,7 @@ def jizda(pilot, teren, linie, mosty, krok=0.25, stranou=(-1.5, 0, 1.5)):
         kolmo = np.column_stack([-smer[:, 1], smer[:, 0]])
         for q in stranou:
             p = b + kolmo * q
-            z = np.fmax(vyska_na_moste(mosty, p, smer), vyska_site(pilot, teren, *p.T))
+            z = np.fmax(vyska_na_moste(mosty, p, smer), zem.vyska_utm(*p.T))
             for kam, metru in ((schody, 0.5), (sklony, 5.0)):
                 o = round(metru / krok)
                 if len(z) > o:

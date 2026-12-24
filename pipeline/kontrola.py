@@ -85,7 +85,47 @@ def diry_ve_zdech(pilot, teren, stavby, kazda=7, na_m2=0.35, tolerance=0.02):
     return chybi / max(celkem, 1), celkem
 
 
-def zkontroluj(pilot, teren, png, budovy, linie, plochy, mosty, stavby, porost, hledani):
+def _pod_autem(zem, znaceni, pul_auta=1.0):
+    """Podíl délky ulic, kde by auto jedoucí středem mělo pod koly něco jiného než vozovku."""
+    import shapely
+    mimo = celkem = 0.0
+    mapa = shapely.box(-zem.pul, -zem.pul, zem.pul, zem.pul)
+    kde = shapely.union_all([zem.plochy.v_rovine, znaceni.na_mostech, zem.plochy.podle_druhu.get("kolejiste")]).buffer(0.01)
+    for o in zem.plochy.osy:
+        for g in o["na_zemi"]:
+            g = g.intersection(mapa.buffer(-pul_auta))
+            mimo += sum(shapely.difference(g.offset_curve(z * pul_auta), kde).length for z in (1, -1)) / 2
+            celkem += g.length
+    return mimo / celkem
+
+
+def _voda_do_kopce(zem):
+    """Kolik procent hladiny má větší sklon než 1 : 10. Jezy takové jsou, celá řeka ne."""
+    voda = np.array([d == "voda" for d, _ in zem.oblasti])[zem.oblast]
+    b, z = zem.troj[voda], zem.z[voda]
+    u, v = (np.column_stack([b[:, k] - b[:, 0], z[:, k] - z[:, 0]]) for k in (1, 2))
+    n = np.cross(u, v)
+    plocha = np.abs(n[:, 2]) / 2
+    prudke = np.hypot(n[:, 0], n[:, 1]) > 0.1 * np.abs(n[:, 2])
+    return 100 * float(plocha[prudke].sum() / max(plocha.sum(), 1e-9))
+
+
+def _nad_mostem(pilot, zem, mosty):
+    """O kolik nejvýš zvednuté chodníky přerostly mostovku (metry). Zem, která byla nad mostovkou už v datech, se nepočítá."""
+    import shapely
+    from .zem import mostovka
+    nejvic = 0.0
+    for m in mosty:
+        troj, z = mostovka(pilot, m)
+        r = np.random.default_rng(5).dirichlet((1, 1, 1), (len(troj), 40))
+        b, h = np.einsum("tpk,tkc->tpc", r, troj).reshape(-1, 2), np.einsum("tpk,tk->tp", r, z).reshape(-1)
+        uvnitr = shapely.contains_xy(zem.puvodni_desky[id(m)].buffer(-0.3), *b.T)
+        b, h = b[uvnitr], h[uvnitr]
+        nejvic = max(nejvic, (zem.vyska(*b.T) - np.maximum(h, zem.puvodni(*b.T))).max(initial=0.0))
+    return nejvic
+
+
+def zkontroluj(pilot, teren, png, budovy, linie, plochy, mosty, stavby, porost, hledani, zem, znaceni):
     kontroly = []
 
     def pridej(nazev, hodnota, jednotka, mez, vysvetleni):
@@ -145,7 +185,7 @@ def zkontroluj(pilot, teren, png, budovy, linie, plochy, mosty, stavby, porost, 
     pridej("Zdvojené vozovky", zdvojeno / vsechny * 100, "%", 1, "Podíl délky, kde by dvě vozovky ležely na sobě.")
 
     # 7. po silnicích, ulicích a mostech se dá projet
-    schody, sklony = vozovky.jizda(pilot, teren, linie, mosty)
+    schody, sklony = vozovky.jizda(zem, linie, mosty)
     pridej("Největší schod na vozovce", schody[:, 0].max() * 100, "cm", 20,
            "Největší výškový rozdíl na půl metru jízdy ve třech stopách, i na mostech a jejich nájezdech. Limit je výška vysokého obrubníku.")
     pridej("Hrbolaté vozovky", (schody[:, 0] > 0.05).mean() * 100, "%", 0.5, "Podíl délky, kde je na půl metru rozdíl přes 5 cm.")
@@ -155,9 +195,23 @@ def zkontroluj(pilot, teren, png, budovy, linie, plochy, mosty, stavby, porost, 
     # 8. fasády nemají díry a stromy nestojí v cestě
     diry, bodu = diry_ve_zdech(pilot, teren, stavby)
     pridej("Díry ve zdech", diry * 100, "%", 0.5, f"Podíl míst na zdech, kde po novém rozvržení fasády nic není. Zkoušeno {bodu} míst.")
-    from shapely import STRtree, points
+    from shapely import STRtree, contains_xy, points
     cesty = [l["geometrie"].buffer(l["sirka"] / 2) for l in linie if l["druh"] in ("silnice", "silnice_neevidovana", "ulice")]
-    kmeny = points(np.column_stack(pilot.z_mistnich(np.array([s["x"] for s in porost]), np.array([s["y"] for s in porost]))))
-    pridej("Stromy ve vozovce", len(set(STRtree(cesty).query(kmeny, predicate="within")[0])), "stromů", 0, "Kmenů, které by překážely v jízdě.")
+    x, y = np.array([[s["x"], s["y"]] for s in porost]).T
+    v_ceste = set(STRtree(cesty).query(points(np.column_stack(pilot.z_mistnich(x, y))), predicate="within")[0])
+    for d in ("vozovka", "vozovka_kostky"):
+        v_ceste |= set(np.nonzero(contains_xy(zem.plochy.podle_druhu[d], x, y))[0])
+    pridej("Stromy ve vozovce", len(v_ceste), "stromů", 0, "Kmenů, které by překážely v jízdě nebo na parkovacím pruhu.")
     pridej("Vysoká zeleň bez stromu", (1 - hledani["pokryto"]) * 100, "%", 20, "Podíl zeleně vyšší než 4 m podle ČÚZK, kterou nepokrývá koruna žádného stromu.")
+
+    # 9. země je celá, obrubníky a čáry jsou na svých místech
+    pridej("Škvíry v zemi", zem.spary(), "m", 0, "Délka hran, na které zevnitř mapy nic nenavazuje.")
+    pokryto = sum(g.area for _, g in zem.oblasti)
+    pridej("Zem bez povrchu nebo se dvěma", abs(pokryto - pilot.velikost_m ** 2) + zem.mezery_m2, "m²", 10,
+           "Rozdíl mezi součtem ploch všech povrchů a plochou mapy.")
+    pridej("Obrubník v cestě autu", _pod_autem(zem, znaceni) * 100, "%", 0.1, "Podíl délky ulic, kde by auto jedoucí středem najelo koly mimo vozovku.")
+    pridej("Nejvyšší obrubník", zem.vysky_obrubniku().max() * 100, "cm", 12, "Běžný městský obrubník má 10 až 12 cm.")
+    pridej("Chodník prorostlý mostem", _nad_mostem(pilot, zem, mosty) * 100, "cm", 3, "O kolik zvednutá zem přerostla mostovku proti původnímu terénu.")
+    pridej("Voda do kopce", _voda_do_kopce(zem), "%", 2, "Podíl hladiny se sklonem přes 1 : 10. Dovolené jsou jen jezy.")
+    pridej("Čáry mimo vozovku", znaceni.mimo_vozovku(), "m²", 0.5, "Plocha bílého značení, která neleží na asfaltu nebo na mostě.")
     return kontroly, dict(pokryti_budovami=float(pudorys.mean()), nad_zemi=nad_zemi)

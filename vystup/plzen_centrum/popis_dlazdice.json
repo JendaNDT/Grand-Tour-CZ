@@ -25,7 +25,27 @@
       "kulna": 153,
       "hala": 14,
       "cihla": 13
-    }
+    },
+    "povrchy_m2": {
+      "trava": 337760,
+      "dvur": 229202,
+      "vozovka": 111066,
+      "sterk": 100054,
+      "voda": 61363,
+      "chodnik_centrum": 54747,
+      "chodnik": 53669,
+      "namesti": 19528,
+      "kolejiste": 16784,
+      "cesta_asfalt": 11657,
+      "parkoviste": 8433,
+      "vozovka_kostky": 4484,
+      "cesta_dlazba": 3749,
+      "mlat": 1824,
+      "tramvaj": 1741
+    },
+    "obrubniku_m": 29705,
+    "prechodu": 81,
+    "stani": 222
   },
   "kontroly": [
     {
@@ -122,15 +142,71 @@
       "jednotka": "stromů",
       "mez": 0,
       "v_poradku": true,
-      "vysvetleni": "Kmenů, které by překážely v jízdě."
+      "vysvetleni": "Kmenů, které by překážely v jízdě nebo na parkovacím pruhu."
     },
     {
       "nazev": "Vysoká zeleň bez stromu",
-      "hodnota": 11.81,
+      "hodnota": 11.86,
       "jednotka": "%",
       "mez": 20,
       "v_poradku": true,
       "vysvetleni": "Podíl zeleně vyšší než 4 m podle ČÚZK, kterou nepokrývá koruna žádného stromu."
+    },
+    {
+      "nazev": "Škvíry v zemi",
+      "hodnota": 0.0,
+      "jednotka": "m",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Délka hran, na které zevnitř mapy nic nenavazuje."
+    },
+    {
+      "nazev": "Zem bez povrchu nebo se dvěma",
+      "hodnota": 2.499,
+      "jednotka": "m²",
+      "mez": 10,
+      "v_poradku": true,
+      "vysvetleni": "Rozdíl mezi součtem ploch všech povrchů a plochou mapy."
+    },
+    {
+      "nazev": "Obrubník v cestě autu",
+      "hodnota": 0.0,
+      "jednotka": "%",
+      "mez": 0.1,
+      "v_poradku": true,
+      "vysvetleni": "Podíl délky ulic, kde by auto jedoucí středem najelo koly mimo vozovku."
+    },
+    {
+      "nazev": "Nejvyšší obrubník",
+      "hodnota": 10.0,
+      "jednotka": "cm",
+      "mez": 12,
+      "v_poradku": true,
+      "vysvetleni": "Běžný městský obrubník má 10 až 12 cm."
+    },
+    {
+      "nazev": "Chodník prorostlý mostem",
+      "hodnota": 0.214,
+      "jednotka": "cm",
+      "mez": 3,
+      "v_poradku": true,
+      "vysvetleni": "O kolik zvednutá zem přerostla mostovku proti původnímu terénu."
+    },
+    {
+      "nazev": "Voda do kopce",
+      "hodnota": 0.541,
+      "jednotka": "%",
+      "mez": 2,
+      "v_poradku": true,
+      "vysvetleni": "Podíl hladiny se sklonem přes 1 : 10. Dovolené jsou jen jezy."
+    },
+    {
+      "nazev": "Čáry mimo vozovku",
+      "hodnota": 0.0,
+      "jednotka": "m²",
+      "mez": 0.5,
+      "v_poradku": true,
+      "vysvetleni": "Plocha bílého značení, která neleží na asfaltu nebo na mostě."
     }
   ],
   "objekty_nad_zemi": [

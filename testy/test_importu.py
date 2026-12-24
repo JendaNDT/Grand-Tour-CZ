@@ -15,7 +15,11 @@ KOREN = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(KOREN))
 from pipeline import glb  # noqa: E402
 
-STROMU = len(json.loads((KOREN / "vystup" / "plzen_centrum" / "stromy.json").read_text(encoding="utf-8"))["stromy"])
+DATA = KOREN / "vystup" / "plzen_centrum"
+STROMU = len(json.loads((DATA / "stromy.json").read_text(encoding="utf-8"))["stromy"])
+SOUBORY = {s["slozka"]: len(s["bloky"]) for s in json.loads((DATA / "unreal_import.json").read_text(encoding="utf-8"))["soubory"]}
+MODELU = sum(SOUBORY.values())
+STARY_SNIMEK = "/Game/GrandTour/plzen_centrum/teren/teren"
 
 
 def napodobenina(rezim):
@@ -75,11 +79,19 @@ def napodobenina(rezim):
 
     class Actor(Object):
         VLASTNOSTI = ("tags",)
-        def __init__(self, misto=None): super().__init__(); self.misto, self.model = misto, None
+        def __init__(self, misto=None): super().__init__(); self.misto, self.model, self.dil = misto, None, None
         def set_actor_label(self, t): self.label = t
         def set_folder_path(self, t): self.slozka = t
         def actor_has_tag(self, t): return t in (self._v.get("tags") or [])
-        def get_component_by_class(self, t): return t()
+        def get_component_by_class(self, t):
+            if t is not StaticMeshComponent: return t()
+            self.dil = self.dil or t()
+            return self.dil
+
+    class StaticMeshComponent(Object):
+        VLASTNOSTI = ("cast_shadow",)
+        kolize = "BlockAll"
+        def set_collision_profile_name(self, n): self.kolize = n
 
     class Komponenta(Object):
         VLASTNOSTI = ("atmosphere_sun_light", "real_time_capture", "intensity")
@@ -161,6 +173,10 @@ def napodobenina(rezim):
         @staticmethod
         def does_asset_exist(c): return c in stav["assety"]
         @staticmethod
+        def find_package_referencers_for_asset(c, nacti=False): return []
+        @staticmethod
+        def delete_asset(c): del stav["assety"][c]; return True
+        @staticmethod
         def does_directory_exist(c): return any(a.startswith(c + "/") for a in stav["assety"])
         @staticmethod
         def list_assets(c, recursive=True): return [a for a in stav["assety"] if a.startswith(c + "/") and (recursive or "/" not in a[len(c) + 1:])]
@@ -222,7 +238,7 @@ def napodobenina(rezim):
             if rezim == "bez_kolizi": return None
             nej = None
             for h in stav["herci"]:
-                if h.model is None or h in ignoruj: continue
+                if h.model is None or h in ignoruj or h.dil and h.dil.kolize == "NoCollision": continue
                 zpet = (h.model.body + [h.misto.x, h.misto.y, h.misto.z])[:, [0, 2, 1]]
                 v = nejvyssi({"m": (zpet, h.model.troj)}, a.x, a.y)
                 nej = v if nej is None else nej if v is None else max(nej, v)
@@ -248,7 +264,7 @@ def napodobenina(rezim):
         setattr(u, n, Vycet())
     for n in ("MaterialFactoryNew", "MaterialInstanceConstantFactoryNew", "FoliageType_InstancedStaticMeshFactory", "CustomInput",
               *["MaterialExpression" + x for x in ("Multiply", "Constant", "Constant3Vector", "TextureSampleParameter2D", "Power", "VertexColor", "TextureCoordinate",
-                "ScalarParameter", "LinearInterpolate", "Add", "PerInstanceRandom", "TwoSidedSign", "Custom", "WorldPosition")]):
+                "ScalarParameter", "LinearInterpolate", "Add", "Panner", "PerInstanceRandom", "TwoSidedSign", "Custom", "WorldPosition")]):
         setattr(u, n, type(n, (Asset,), {}))
     u.LinearColor = u.Vector4 = lambda *a: a
     class KAggregateGeom:
@@ -262,7 +278,7 @@ def napodobenina(rezim):
     u.AppMsgType = types.SimpleNamespace(OK=0)
     u.EditorDialog = types.SimpleNamespace(show_message=lambda n, t, d: stav["okna"].append((n, t)))
     u.log = u.log_warning = u.log_error = lambda t: None
-    for t in (Vector, Rotator, Object, AssetImportTask, StaticMesh, EditorAssetSubsystem, EditorActorSubsystem, LevelEditorSubsystem,
+    for t in (Vector, Rotator, Object, AssetImportTask, StaticMesh, StaticMeshComponent, EditorAssetSubsystem, EditorActorSubsystem, LevelEditorSubsystem,
               StaticMeshEditorSubsystem, UnrealEditorSubsystem, SystemLibrary, EditorLoadingAndSavingUtils, ScopedSlowTask,
               Transform, InstancedStaticMeshComponent, InstancedFoliageActor, FoliageType_InstancedStaticMesh, EditorAssetLibrary, MaterialEditingLibrary,
               KAggregateGeom):
@@ -272,6 +288,8 @@ def napodobenina(rezim):
 
 def spust(rezim, opakovani=1):
     u = sys.modules["unreal"] = napodobenina(rezim)
+    for cast in ("Materials", "Textures"):                                      # zbytek po dřívější verzi mapy
+        u.stav["assety"][f"{STARY_SNIMEK}/{cast}/ortofoto.ortofoto"] = object()
     for _ in range(opakovani):
         runpy.run_path(str(KOREN / "do_unrealu" / "importuj.py"), run_name="__main__")
     return u.stav
@@ -282,11 +300,11 @@ def hlavni():
     puvodni = zprava.read_bytes() if zprava.exists() else None
     selhalo = 0
     # režim, čím má začínat výsledné okno, počet modelů v mapě
-    for rezim, nadpis, modelu in [("spravne", "Mapa je hotová", 32), ("spojene", "Mapa je hotová", 2),
-                                  ("vycentrovane", "Mapa je hotová", 32), ("zrcadlo", "Import se nepovedl", 0),
+    for rezim, nadpis, modelu in [("spravne", "Mapa je hotová", MODELU), ("spojene", "Mapa je hotová", len(SOUBORY)),
+                                  ("vycentrovane", "Mapa je hotová", MODELU), ("zrcadlo", "Import se nepovedl", 0),
                                   ("otocene", "Import se nepovedl", 0), ("metry", "Import se nepovedl", 0),
-                                  ("bez_kolizi", "Mapa je v editoru, ale", 32), ("zruseno", "Import se nepovedl", 0),
-                                  ("cizi_material", "Import se nepovedl", 0), ("ztraceny_strom", "Mapa je v editoru, ale", 32)]:
+                                  ("bez_kolizi", "Mapa je v editoru, ale", MODELU), ("zruseno", "Import se nepovedl", 0),
+                                  ("cizi_material", "Import se nepovedl", 0), ("ztraceny_strom", "Mapa je v editoru, ale", MODELU)]:
         stav = spust(rezim)
         pocet = sum(h.model is not None for h in stav["herci"])
         ok = stav["okna"][0][0].startswith(nadpis) and pocet == modelu
@@ -303,8 +321,12 @@ def hlavni():
     stromy_ok = zasazeno == STROMU and len(sm) == 11 and all(
         len(a.podrobnosti) == 3 and a.podrobnosti[0] > a.podrobnosti[1] > a.podrobnosti[2]
         and a.obarveno() for a in sm.values())
-    domy_ok = all(h.model.obarveno() for h in stav["herci"] if h.model and h.model.jmeno.startswith("budovy"))
-    ok = len(stav["herci"]) == 32 + 6 + 1 and presne and stromy_ok and domy_ok and stav["poradi"] == ["dotaz", "nova", "ulozena", "dotaz", "otevrena", "ulozena"]
+    modely = [h for h in stav["herci"] if h.model]
+    obarveno = all(h.model.obarveno() for h in modely)
+    # Do čar a kolejí se nenaráží, do všeho ostatního ano.
+    kolize_ok = all((h.dil is not None and h.dil.kolize == "NoCollision") == h.model.jmeno.startswith("znaceni") for h in modely)
+    uklizeno = not any(c.endswith("/ortofoto.ortofoto") for c in stav["assety"])
+    ok = len(stav["herci"]) == MODELU + 6 + 1 and presne and stromy_ok and obarveno and kolize_ok and uklizeno and stav["poradi"] == ["dotaz", "nova", "ulozena", "dotaz", "otevrena", "ulozena"]
     selhalo += not ok
     print("OK   " if ok else "CHYBA", "dvakrát po sobě → objektů v mapě:", len(stav["herci"]), "| stromů:", zasazeno, stav["poradi"])
     if puvodni is None:

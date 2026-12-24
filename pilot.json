@@ -9,6 +9,14 @@
   "vyska_pocatku_m": 300,
   "start_x": -345,
   "start_y": 95,
+  "povrchy": [
+    {
+      "nazev": "hřiště stadionu ve Štruncových sadech",
+      "duvod": "Na leteckém snímku se zrovna měnil trávník a hřiště je z písku.",
+      "povrch": "trava",
+      "obvod": [[151, -297], [222, -310], [246, -204], [174, -188]]
+    }
+  ],
   "nasypy": [
     {
       "nazev": "Lochotínská, nájezd k Rooseveltovu mostu",

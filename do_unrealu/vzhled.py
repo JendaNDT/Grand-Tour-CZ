@@ -1,4 +1,4 @@
-"""Vzhled mapy v Unrealu: materiály fasád a střech, modely stromů a jejich rozmístění.
+"""Vzhled mapy v Unrealu: materiály fasád, střech a země, modely stromů a jejich rozmístění.
 
 Samostatně se nespouští, používá ho importuj.py. Opakované spuštění stávající materiály a stromy nahradí.
 """
@@ -10,6 +10,7 @@ import unreal
 KOREN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OBRAZKY_FASAD = os.path.join(KOREN, "vystup", "fasady")
 MODELY_STROMU = os.path.join(KOREN, "vystup", "stromy")
+OBRAZKY_ZEME = os.path.join(KOREN, "vystup", "zem")
 MATERIALY = "/Game/GrandTour/Materialy"
 STROMY = "/Game/GrandTour/Stromy"
 VELIKOST_LOD = (1.0, 0.32, 0.12)        # od jaké velikosti na obrazovce se strom kreslí podrobně, středně a hrubě
@@ -46,7 +47,7 @@ def obrazky(slozka, jmena, kam):
     for jmeno in jmena:
         cesta = os.path.join(slozka, jmeno + ".png")
         if not os.path.isfile(cesta):
-            raise ChybaVzhledu("Chybí obrázek {}. Vyrobí ho skripty ve složkách fasady a stromy.".format(cesta))
+            raise ChybaVzhledu("Chybí obrázek {}. Vyrobí ho skripty ve složkách fasady, stromy a zem.".format(cesta))
         u = unreal.AssetImportTask()
         nastav(u, dict(filename=cesta, destination_path=kam, destination_name=jmeno, automated=True, replace_existing=True, save=False, async_=False))
         ulohy.append(u)
@@ -100,14 +101,30 @@ class Material:
     def barva(self, r, g, b):
         return self.uzel("Constant3Vector", constant=unreal.LinearColor(r, g, b, 1))
 
-    def obrazek(self, nazev, textura, uv=None):
+    def obrazek(self, nazev, textura, uv=None, jako=None):
+        """`jako`: druh obrázku, když se podle jména parametru poznat nedá."""
         druh = {"Normala": unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, "Vlastnosti": unreal.MaterialSamplerType.SAMPLERTYPE_MASKS}
         return self.uzel("TextureSampleParameter2D", {"UVs": uv} if uv else {}, parameter_name=nazev, texture=textura,
-                         sampler_type=druh.get(nazev, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR))
+                         sampler_type=druh.get(jako or nazev, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR))
 
     def barva_bodu(self):
         """Barva domu uložená v bodech modelu. V souboru je tak, jak ji vidí oko, materiál ji chce lineární."""
         return self.uzel("Power", {"Base": self.uzel("VertexColor")}, const_exponent=2.2)
+
+    def vypocet(self, popis, kod, vysledek, **vstupy):
+        """Uzel s vlastním výpočtem. `vysledek`: kolik čísel vrací (2 nebo 3)."""
+        u = self.uzel("Custom", code=kod, description=popis, output_type=getattr(unreal.CustomMaterialOutputType, "CMOT_FLOAT{}".format(vysledek)))
+        seznam = []
+        for jmeno in vstupy:
+            v = unreal.CustomInput()
+            v.set_editor_property("input_name", jmeno)
+            seznam.append(v)
+        u.set_editor_property("inputs", seznam)
+        for jmeno, zdroj in vstupy.items():
+            z, vystup = zdroj if isinstance(zdroj, tuple) else (zdroj, "")
+            if not E.connect_material_expressions(z, vystup, u, jmeno):
+                raise ChybaVzhledu("Materiál {}: nejde připojit {} do výpočtu {}.".format(self.m.get_name(), jmeno, popis))
+        return u
 
     def vystup(self, zdroj, kam):
         z, vystup = zdroj if isinstance(zdroj, tuple) else (zdroj, "")
@@ -143,18 +160,117 @@ def materialy_domu():
     hotove = {"fasada": _material_domu("M_Fasada", sada("fasada"), False)}
     zaklad = _material_domu("M_Povrch", sada("omitka"), True)
     for povrch, m in sorted(metru.items()):
-        jmeno = "MI_" + povrch
-        cesta = MATERIALY + "/" + jmeno
-        mi = L.load_asset(cesta) if L.does_asset_exist(cesta) else nastroje().create_asset(
-            jmeno, MATERIALY, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
-        E.set_material_instance_parent(mi, zaklad)
-        for d in druhy:
-            E.set_material_instance_texture_parameter_value(mi, d, sada(povrch)[d])
-        E.set_material_instance_scalar_parameter_value(mi, "Opakovani", 1.0 / m)
-        E.update_material_instance(mi)
-        uloz(mi)
-        hotove[povrch] = mi
+        hotove[povrch] = _podle_vzoru("MI_" + povrch, zaklad, sada(povrch), Opakovani=1.0 / m)
     return hotove
+
+
+def _podle_vzoru(jmeno, vzor, textury, **cisla):
+    """Materiál, který se od vzoru liší jen obrázky a čísly."""
+    cesta = MATERIALY + "/" + jmeno
+    mi = L.load_asset(cesta) if L.does_asset_exist(cesta) else nastroje().create_asset(
+        jmeno, MATERIALY, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    E.set_material_instance_parent(mi, vzor)
+    for d, t in textury.items():
+        E.set_material_instance_texture_parameter_value(mi, d, t)
+    for n, h in cisla.items():
+        E.set_material_instance_scalar_parameter_value(mi, n, h)
+    E.update_material_instance(mi)
+    uloz(mi)
+    return mi
+
+
+# ---------------------------------------------------------------- zem
+
+# jak moc se povrch leskne (0,5 = obyčejný kámen) a jak silné jsou na něm velké světlé a tmavé skvrny
+VZHLED_ZEME = {"asfalt": (0.42, 0.22), "trava": (0.18, 0.42), "mlat": (0.25, 0.24), "sterk": (0.3, 0.2), "kostky": (0.5, 0.16),
+               "mozaika": (0.5, 0.16), "dlazdice": (0.45, 0.16), "obrubnik": (0.45, 0.12), "koleje": (0.3, 0.16)}
+
+
+def _skvrny(m, textura):
+    """Pomalé změny jasu po desítkách metrů, ať velké plochy nevypadají jako tapeta. Vrátí číslo kolem 0,5 a obrázek skvrn."""
+    uv = m.uzel("TextureCoordinate")
+    velke = m.obrazek("Skvrny", textura, m.krat(uv, m.cislo(1 / 47.0)), "Vlastnosti")
+    male = m.obrazek("Skvrny", textura, m.krat(uv, m.cislo(1 / 11.3)), "Vlastnosti")
+    return m.uzel("LinearInterpolate", {"A": (velke, "R"), "B": (male, "G")}, const_alpha=0.4), male
+
+
+def _material_zeme(jmeno, textury, skvrny, volny):
+    """Povrch opakovaný po metrech. `volny` = bez pravidelného vzoru: míchá se s pootočenou kopií, aby opakování nebylo vidět."""
+    m = Material(jmeno)
+    uv = m.krat(m.uzel("TextureCoordinate"), m.uzel("ScalarParameter", parameter_name="Opakovani", default_value=0.33))
+    vlastnosti = m.obrazek("Vlastnosti", textury["Vlastnosti"], uv)
+    barva, normala = (m.obrazek("Barva", textury["Barva"], uv), "RGB"), (m.obrazek("Normala", textury["Normala"], uv), "RGB")
+    jas, male = _skvrny(m, skvrny)
+    if volny:
+        uv2 = m.vypocet("Pootocit", "return float2(U.y, -U.x) * 0.73 + 0.37;", 2, U=uv)
+        kolik = m.vypocet("Michat", "return smoothstep(0.42, 0.58, S).xx;", 2, S=(male, "B"))
+        barva = m.uzel("LinearInterpolate", {"A": barva, "B": (m.obrazek("Barva", textury["Barva"], uv2), "RGB"), "Alpha": (kolik, "")})
+        normala = m.vypocet("Normaly", "return normalize(lerp(A, float3(-B.y, B.x, B.z), K.x));", 3, A=normala,
+                            B=(m.obrazek("Normala", textury["Normala"], uv2), "RGB"), K=kolik)
+    # Obrázky jsou šedé s průměrem 0,5: dvojnásobek krát barva v bodech modelu dá přesně barvu povrchu.
+    sila = m.uzel("ScalarParameter", parameter_name="Skvrnitost", default_value=0.2)
+    odstin = m.vypocet("Odstin", "return B * T * 2.0 * (1.0 + (S - 0.5) * 2.0 * K);", 3, B=barva, T=m.barva_bodu(), S=jas, K=sila)
+    m.vystup(odstin, V.MP_BASE_COLOR)
+    m.vystup(normala, V.MP_NORMAL)
+    m.vystup((vlastnosti, "R"), V.MP_AMBIENT_OCCLUSION)
+    m.vystup((vlastnosti, "G"), V.MP_ROUGHNESS)
+    m.vystup(m.uzel("ScalarParameter", parameter_name="Lesk", default_value=0.4), V.MP_SPECULAR)
+    return m.hotovo()
+
+
+def _voda(textury):
+    m = Material("M_Voda")
+    uv = m.uzel("TextureCoordinate")
+    vlny = [m.obrazek("Normala", textury["Normala"], m.uzel("Panner", {"Coordinate": m.krat(uv, m.cislo(k))}, speed_x=x, speed_y=y))
+            for k, x, y in ((1 / 7.0, 0.012, 0.006), (1 / 2.9, -0.017, 0.021))]
+    m.vystup(m.barva_bodu(), V.MP_BASE_COLOR)
+    m.vystup(m.vypocet("Vlny", "return normalize(float3(A.xy * 0.4 + B.xy * 0.25, 1.0));", 3, A=(vlny[0], "RGB"), B=(vlny[1], "RGB")), V.MP_NORMAL)
+    m.vystup(m.cislo(0.07), V.MP_ROUGHNESS)
+    m.vystup(m.cislo(0.5), V.MP_SPECULAR)
+    return m.hotovo()
+
+
+def _cara(textury, metru):
+    """Barva na vozovce, místy ošoupaná až na asfalt."""
+    m = Material("M_Cara")
+    uv = m.krat(m.uzel("TextureCoordinate"), m.cislo(1.0 / metru))
+    barva, vlastnosti = m.obrazek("Barva", textury["Barva"], uv), m.obrazek("Vlastnosti", textury["Vlastnosti"], uv)
+    natreno = m.krat(m.krat((barva, "RGB"), m.barva_bodu()), m.cislo(2.0))
+    m.vystup(m.uzel("LinearInterpolate", {"A": m.barva(0.095, 0.095, 0.098), "B": natreno, "Alpha": (vlastnosti, "B")}), V.MP_BASE_COLOR)
+    m.vystup((m.obrazek("Normala", textury["Normala"], uv), "RGB"), V.MP_NORMAL)
+    m.vystup((vlastnosti, "G"), V.MP_ROUGHNESS)
+    return m.hotovo()
+
+
+def _kov():
+    m = Material("M_Kolejnice")
+    m.vystup(m.barva_bodu(), V.MP_BASE_COLOR)
+    m.vystup(m.cislo(0.85), V.MP_METALLIC)
+    m.vystup(m.cislo(0.36), V.MP_ROUGHNESS)
+    return m.hotovo()
+
+
+def materialy_zeme():
+    """Vrátí {jméno části modelu: materiál} pro zem, obrubníky a všechno, co leží na zemi."""
+    with open(os.path.join(OBRAZKY_ZEME, "povrchy.json"), encoding="utf-8") as f:
+        popis = json.load(f)
+    druhy = ("Barva", "Normala", "Vlastnosti")
+    t = obrazky(OBRAZKY_ZEME, ["T_zem_{}_{}".format(p, d) for p in sorted(popis["metru"]) for d in druhy] + ["T_zem_skvrny_Vlastnosti"], MATERIALY)
+    sada = lambda p: {d: t["T_zem_{}_{}".format(p, d)] for d in druhy}
+    skvrny = t["T_zem_skvrny_Vlastnosti"]
+    vzory = {True: _material_zeme("M_ZemVolna", sada("asfalt"), skvrny, True), False: _material_zeme("M_ZemVzor", sada("dlazdice"), skvrny, False)}
+    hotove = {"voda": _voda(sada("voda")), "cara": _cara(sada("cara"), popis["metru"]["cara"]), "kov": _kov()}
+    for povrch, (lesk, sila) in sorted(VZHLED_ZEME.items()):
+        hotove[povrch] = _podle_vzoru("MI_zem_" + povrch, vzory[povrch in popis["volne"]], sada(povrch),
+                                      Opakovani=1.0 / popis["metru"][povrch], Lesk=lesk, Skvrnitost=sila)
+    return hotove
+
+
+def uklid_letecky_snimek(slozka):
+    """Dřívější verze mapy měla na zemi letecký snímek. Když ho už nic nepoužívá, z projektu zmizí."""
+    for cesta in sorted(c for c in L.list_assets(slozka, recursive=True) if c.split("/")[-1].split(".")[0] == "ortofoto"):      # nejdřív materiál, pak obrázek
+        if not [r for r in L.find_package_referencers_for_asset(cesta, False) if not str(r).startswith(slozka + "/")]:
+            L.delete_asset(cesta)
 
 
 SVETLO_V_KORUNE = 0.3       # platí pro denní světlo, na noc se bude muset ztlumit
@@ -179,19 +295,10 @@ def materialy_stromu():
     m.vystup(m.cislo(0.25), V.MP_SPECULAR)
     # Normály v modelu míří ven z koruny. U rubu listu je Unreal otočí, tímhle se vrátí zpátky.
     m.vystup(m.krat(m.barva(0, 0, 1), m.uzel("TwoSidedSign")), V.MP_NORMAL)
-    vitr = m.uzel("Custom", code="float t = View.GameTime; float f = dot(P.xy, float2(0.0011, 0.0017)) + P.z * 0.0013;\n"
-                                 "float2 pomalu = float2(sin(t * 1.1 + f), sin(t * 0.83 + f * 1.3));\n"
-                                 "float rychle = sin(t * 4.7 + f * 9.0) * 0.35;\n"
-                                 "return float3(pomalu * 5.0 + rychle * 2.0, rychle * 3.0) * S * S;",
-                  output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3, description="Vitr")
-    vstupy = []
-    for jmeno in ("P", "S"):
-        v = unreal.CustomInput()
-        v.set_editor_property("input_name", jmeno)
-        vstupy.append(v)
-    vitr.set_editor_property("inputs", vstupy)
-    E.connect_material_expressions(m.uzel("WorldPosition"), "", vitr, "P")
-    E.connect_material_expressions(body, "B", vitr, "S")
+    vitr = m.vypocet("Vitr", "float t = View.GameTime; float f = dot(P.xy, float2(0.0011, 0.0017)) + P.z * 0.0013;\n"
+                             "float2 pomalu = float2(sin(t * 1.1 + f), sin(t * 0.83 + f * 1.3));\n"
+                             "float rychle = sin(t * 4.7 + f * 9.0) * 0.35;\n"
+                             "return float3(pomalu * 5.0 + rychle * 2.0, rychle * 3.0) * S * S;", 3, P=m.uzel("WorldPosition"), S=(body, "B"))
     m.vystup(vitr, V.MP_WORLD_POSITION_OFFSET)
     hotove = {"listi": m.hotovo()}
     for slot in ("kura", "kura_briza"):

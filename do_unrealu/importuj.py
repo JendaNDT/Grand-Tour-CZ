@@ -64,10 +64,9 @@ def importuj_soubor(cesta, slozka):
     return modely
 
 
-def nastav_model(model, laky=None):
-    """Přesné kolize podle tvaru modelu, aby se dalo chodit po terénu, střechách i mostech, a materiály domů."""
-    if laky:
-        vzhled.obarvi(model, laky)
+def nastav_model(model, laky):
+    """Přesné kolize podle tvaru modelu, aby se dalo chodit po zemi, střechách i mostech, a materiály."""
+    vzhled.obarvi(model, laky)
     telo = model.get_editor_property("body_setup")
     if telo:
         telo.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
@@ -86,7 +85,7 @@ def meze(model):
 def umisteni(model, bloky):
     """Porovná rozměry modelu s očekávanými a vrátí, kam ho v mapě položit."""
     jmeno = model.get_name()
-    nalez = re.search(r"(teren|budovy)_\d\d", jmeno)
+    nalez = re.search(r"(teren|budovy|znaceni)_\d\d", jmeno)
     if nalez and nalez.group(0) in bloky:
         ocekavane = bloky[nalez.group(0)]
     else:   # Unreal spojil všechny bloky do jednoho modelu
@@ -146,6 +145,13 @@ def pridej(co, jmeno, slozka, misto=(0, 0, 0), otoceni=None):
     if not herec:
         raise ChybaImportu("Nepodařilo se vložit do mapy: " + jmeno)
     return oznac(herec, jmeno, slozka)
+
+
+def jen_na_oko(herec):
+    """Čáry a koleje leží pár milimetrů nad vozovkou: narazit se do nich nedá a stín nevrhají."""
+    dil = herec.get_component_by_class(unreal.StaticMeshComponent)
+    dil.set_collision_profile_name("NoCollision")
+    dil.set_editor_property("cast_shadow", False)
 
 
 def pridej_svetlo_a_start(start):
@@ -223,10 +229,12 @@ def hlavni():
 
     otevri_mapu()
     v_poradku = True
-    with unreal.ScopedSlowTask(8, "Grand Tour CZ: import mapy") as postup:
+    with unreal.ScopedSlowTask(10, "Grand Tour CZ: import mapy") as postup:
         postup.make_dialog(False)
         postup.enter_progress_frame(1, "Materiály domů")
-        laky = vzhled.materialy_domu()
+        laky = {"budovy": vzhled.materialy_domu()}
+        postup.enter_progress_frame(1, "Materiály země")
+        laky["teren"] = laky["znaceni"] = vzhled.materialy_zeme()
         postup.enter_progress_frame(1, "Modely stromů")
         typy, popis_stromu = vzhled.modely_stromu(importuj_soubor)
         hotove = []
@@ -238,7 +246,7 @@ def hlavni():
                     soubor["soubor"], len(modely), len(soubor["bloky"])))
             for model in modely:
                 misto, odchylka = umisteni(model, soubor["bloky"])
-                nastav_model(model, laky if soubor["slozka"] == "budovy" else None)
+                nastav_model(model, laky[soubor["slozka"]])
                 hotove.append((model, soubor["slozka"], misto, odchylka))
         for model, *_ in hotove:        # až nakonec: Unreal mezitím přepočítává všechny modely najednou
             subsystem(unreal.EditorAssetSubsystem).save_loaded_asset(model, only_if_is_dirty=False)
@@ -247,7 +255,10 @@ def hlavni():
         postup.enter_progress_frame(1, "Skládám mapu")
         smaz_predchozi_import()
         for model, slozka, misto, _ in hotove:
-            pridej(model, model.get_name(), slozka.capitalize(), misto)
+            herec = pridej(model, model.get_name(), slozka.capitalize(), misto)
+            if slozka == "znaceni":
+                jen_na_oko(herec)
+        vzhled.uklid_letecky_snimek(OBSAH + "/teren")
         postup.enter_progress_frame(1, "Přidávám světlo")
         pridej_svetlo_a_start(popis["start"])
 

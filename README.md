@@ -11,12 +11,13 @@ Nástroj, který z veřejných dat připraví jeden čtverec mapy (1008 × 1008 
 | Soubor ve `vystup/plzen_centrum/` | Co obsahuje |
 |---|---|
 | `teren_x0_y0.png` | výšková mapa pro ruční založení terénu typu Landscape, 1009 × 1009 bodů po 1 m |
-| `teren.glb` | terén s leteckým snímkem jako 3D model, 16 bloků |
+| `teren.glb` | zem rozřezaná podle povrchů: vozovky, chodníky s obrubníky, dlažba, tráva, voda, 16 bloků |
+| `znaceni.glb` | přechody, čáry, parkovací stání, tramvajové a železniční koleje, asfalt na mostech; tenká vrstva bez kolizí |
 | `budovy.glb` | budovy s českými fasádami a střechami, mosty a zdi, 16 bloků |
 | `stromy.json` | poloha, druh, výška a šířka koruny každého stromu a keře |
 | `unreal_import.json` | očekávané rozměry a výšky, podle kterých import kontroluje sám sebe |
 | `silnice_x0_y0.json` | silnice, ulice s názvy, koleje, cesty, voda a zeleň; na mostech vedou ve výšce mostovky |
-| `ortofoto_x0_y0.jpg` | letecký snímek |
+| `ortofoto_x0_y0.jpg` | letecký snímek, podle kterého se pozná tráva a štěrk (ve hře vidět není) |
 | `popis_dlazdice.json` | souhrn a výsledky kontrol |
 
 ## Import do Unrealu
@@ -43,6 +44,12 @@ python fasady/povrchy.py
 ```
 
 Modely stromů vyrobí `python stromy/modely.py`, příprava mapy ho pouští sama. Poloha a výška stromů jsou z měření ČÚZK (rozdíl povrchu a terénu), druhy stromů jsou odhad. Vzhled fasád je také vymyšlený: skutečný je tvar domu, ne jeho barva, okna ani obchody.
+
+## Zem
+
+Kde je vozovka, park, voda, parkoviště nebo koleje, říká ZABAGED, trávu a štěrk mezi nimi pozná skript z leteckého snímku. Vozovky leží přesně ve výšce srovnaného terénu, chodníky jsou o 10 cm výš a u přechodů, vjezdů a mostů se snižují. Hladina řek je rovná. Obrázky povrchů jsou ve `vystup/zem/`, jsou vlastní, bez cizích fotek, a vyrobí je `python zem/povrchy.py` (příprava mapy ho pouští sama).
+
+Šířky vozovek, přechody, čáry, parkovací pruhy a druhy dlažby jsou odhad: otevřená data je neobsahují.
 
 ## Prohlížení
 
@@ -72,7 +79,7 @@ python testy/test_importu.py
 
 ## Zdroje dat
 
-- Terén (DMR 5G), povrch (DMP OK), ortofoto a ZABAGED: © ČÚZK, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.cs). Terén je pod silnicemi a u mostů upravený.
+- Terén (DMR 5G), povrch (DMP OK), ortofoto a ZABAGED: © ČÚZK, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.cs). Terén je pod silnicemi, u mostů a v řekách upravený.
 - 3D model budov 2024: [město Plzeň, otevřená data](https://opendata.plzen.eu/public/opendata/detail/238)
 - Korekční mřížka pro převod souřadnic: ČÚZK přes [cdn.proj.org](https://cdn.proj.org), CC BY 4.0
 

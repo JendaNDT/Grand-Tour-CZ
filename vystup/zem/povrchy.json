@@ -1,0 +1,21 @@
+{
+ "metru": {
+  "asfalt": 3.0,
+  "kostky": 2.0,
+  "mozaika": 1.5,
+  "dlazdice": 2.4,
+  "trava": 2.6,
+  "mlat": 3.0,
+  "sterk": 1.8,
+  "obrubnik": 2.0,
+  "cara": 2.0,
+  "koleje": 2.9,
+  "voda": 7.0
+ },
+ "volne": [
+  "asfalt",
+  "trava",
+  "mlat",
+  "sterk"
+ ]
+}

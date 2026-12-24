@@ -6,13 +6,13 @@ Hra ve stylu GTA ve skutečné České republice, postavená z otevřených geod
 Stack: Unreal Engine 5.9 + Unreal MCP + Claude Code, příprava dat v Pythonu, vlastní modely skriptem v Blenderu 5.3.
 
 ## ⏭️ Příští krok
-**Skutečné vozovky a chodníky místo rozmazaného leteckého snímku.** Teď je to na městě nejslabší místo: domy a stromy jsou hotové, ale zem je zblízka rozmazaná. Jízdu Radbuzy doladit podle Jendova pocitu, čísla pro motor, brzdy, přilnavost a kameru jsou nahoře v `do_unrealu/auto.py`. Projekt v Unrealu má zálohu jen na stejném disku, chybí kopie mimo počítač.
+**Projet a projít novou zem a říct, co nesedí** (barvy, šířky ulic, kde mají být kostky a přechody). Pak oživit ulice: značky, lampy, lavičky a zaparkovaná auta, nebo rovnou doprava. Jízdu Radbuzy doladit podle Jendova pocitu, čísla pro motor, brzdy, přilnavost a kameru jsou nahoře v `do_unrealu/auto.py`. Projekt v Unrealu má zálohu jen na stejném disku, chybí kopie mimo počítač.
 Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,33 TB volno) v projektu `GrandTourCZ` (Third Person, Blueprint), mapa `/Game/GrandTour/Mapy/plzen_centrum`. Výsledek posledního importu je v `do_unrealu/posledni_import.txt`.
 
 ## ✅ Hotovo
 - Příprava mapy jedním příkazem (`python priprav_mapu.py`): stažení, převod, kontrola, náhled
 - Pilotní čtverec 1008 × 1008 m: terén, 829 budov, 234 mostů, zdí a dalších staveb, 18,6 km silnic a ulic s názvy
-- 13 automatických kontrol, všechny v pořádku (budovy sedí na 11 cm vodorovně a 9 cm výškově)
+- 20 automatických kontrol, všechny v pořádku (budovy sedí na 11 cm vodorovně a 9 cm výškově)
 - Terén srovnaný pro jízdu (24. 12. 2026, `pipeline/vozovky.py`): největší schod na vozovce klesl z 5,97 m na 14 cm, díry mezi břehem a mosty jsou zasypané, vozovky vyhlazené, silnice v datech vedou po mostech ve výšce mostovky
 - Nová mapa naimportovaná a vyzkoušená ve hře: postava přešla 120× konce mostů (tři stopy, oba směry) a přeběhla šest velkých mostů bez zaseknutí, ze 4610 bodů silnic a mostů změřených paprskem se jen jeden liší o víc než 5 cm (chodník u opěrné zdi, 12 cm)
 - 3D náhled v prohlížeči i na mobilu
@@ -23,6 +23,12 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Stromy (24. 12. 2026, `pipeline/stromy.py`, `stromy/modely.py`): 1 285 stromů a 412 keřů na místech a ve výškách podle měření ČÚZK, 11 vlastních modelů, kmen auto zastaví, listí se hýbe ve větru
 - Fasády a stromy jsou i ve skutečném projektu `GrandTourCZ`: import přes MCP trval 38 s, rozměry i výšky sedí na 0,0 cm, všech 1 697 stromů a keřů stojí na zemi
 - Vyzkoušeno v kopiích projektu: na 93 trasách není v cestě žádný kmen a proti stavu před fasádami nepřibyla žádná překážka, 12 přejezdů mostů bez nárazu, 12 tras městem dopadlo stejně jako předtím. Náraz do stromu ve 49 km/h auto zastaví. Plynulost 120 snímků za sekundu (vypadá to na strop editoru), v parku při vykreslování 350 % (asi 3550 × 1925 bodů) 86
+- Skutečná zem místo leteckého snímku (24. 12. 2026): asfaltové vozovky se značením, chodníky s dlažbou a 29,7 km obrubníků, dlážděné náměstí Republiky, tráva v parcích, parkoviště, koleje a řeka. Co kde leží, počítá `pipeline/povrchy.py`, zem rozřeže `pipeline/zem.py`, čáry a koleje kreslí `pipeline/znaceni.py`, obrázky povrchů dělá `zem/povrchy.py`
+- Obrubník má 10 cm, u 81 přechodů, u vjezdů a mostů se snižuje. Vozovky zůstaly na milimetr tam, kde byly, zvedlo se jen okolí
+- Rovná hladina řek (`pipeline/hladina.py`): v datech ČÚZK tekla voda na 23 % plochy do kopce, teď jen přes jez
+- Zkoušky nové země v kopii projektu (24. 12. 2026): import do čisté kopie za 55 s, 47 modelů, výšky ve 36 bodech sedí. Auto projelo mosty 12× z 12 bez nárazu a přejelo 48 z 48 obrubníků. Postava přešla všech 120 konců mostů a 278 z 280 obrubníků (zbylé dva jsou jedno místo tam a zpět, kde stojí zeď). Hra běží na 120 snímcích za sekundu
+- Nová zem je i ve skutečném projektu `GrandTourCZ` (24. 12. 2026): import přes MCP trval 57 s, 47 modelů, odchylka rozměrů i výšek 0,0 cm, uložená v místním Gitu (`ccafe78`). Kopie obnovená z téhle zálohy prošla ve hře: mosty 12× z 12 bez nárazu, chůze přes konce mostů a obrubníky 398 ze 400, nastoupení, jízda, brzda i vystoupení, 120 snímků za sekundu
+- Trasy městem: z 87 jich 80 dojede (šest z nich až samostatně, ve skupině se auta na společném startu zaklínila do sebe). Šest nedojede stejně jako před novou zemí. Navíc teď nedojela trasa 64: vede tak těsně kolem rohu domu, že o průjezdu rozhoduje pár centimetrů, a při zkoušce s různým odstupem se tam auto zaseklo na staré i nové mapě
 - Záloha projektu v Unrealu: místní Git ve složce `GrandTourCZ` (větev `hlavni`), obnova vyzkoušená (kopie obnovená ze zálohy s fasádami a stromy se spustila a auto v ní jezdí)
 - Import do Unrealu 5.9 (24. 12. 2026): prošel napoprvé za 38 s bez úprav skriptu, 32 modelů, odchylka rozměrů i výšek 0,0 cm
 - Vyzkoušeno ve spuštěné hře: chůze, skok a náraz do zdi katedrály; letecký snímek sedí s domy (kontrola pohledem shora)
@@ -35,10 +41,12 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 ### MVP (nutné pro v1)
 - Doladit jízdu auta (zatím hodně drží a málo se naklání)
 - Zvuk motoru a interiér auta (skla jsou neprůhledná, řidič není vidět)
-- Vozovky, chodníky, obrubníky a tráva místo leteckého snímku na zemi
 - Víc druhů výkladů: všechny obchody mají podobné zboží, liší se hlavně nápisem a barvou
 
 ### Backlog (později)
+- Stébla trávy zblízka (teď je trávník jen obrázek)
+- Zvednuté chodníky na mostech
+- Skutečné šířky vozovek (daly by se změřit z terénu nebo snímku)
 - Doprava a chodci (MassTraffic, MassCrowd)
 - Policie, mise, dabing, autorádia
 - Rozšíření na další čtverce a města
@@ -49,14 +57,17 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Konec mostu U Jána má v modelu města zvýšenou hranu, na vozovce je tam schod asi 10–14 cm
 - Dvě ulice vedou v datech skrz dům (x 100, y 36 a x −308, y 114), nejspíš průjezdy, které model města nemá; auto tam narazí do zdi
 - Nápověda „E: nastoupit / vystoupit“ je jen ladicí text vlevo nahoře
-- Mostovky mají jen beton bez značení, letecký snímek je jen na terénu
+- Chodníky na mostech nejsou zvednuté ani dlážděné, zůstal na nich světlý beton
+- Jeden moderní dům u parkovacího pruhu (x 150, y 215) má přes okna kusy zdi: v datech města jsou tam dvě stěny do 6 cm od sebe. Bylo to tak už před novou zemí
+- Dlažba na chodnících se v zatáčkách nestáčí, má jeden směr pro celý kus chodníku
+- Břeh řeky je zubatý po dvou metrech a u nábřežních zdí místy trčí špička kamení
 - Asi 12 % vysoké zeleně nemá svůj strom (kontrola „Vysoká zeleň bez stromu“, limit 20 %)
 - Listí má přidané slabé vlastní světlo (`SVETLO_V_KORUNE` v `do_unrealu/vzhled.py`), na noc se bude muset ztlumit
 - Unreal hru neposouvá, když je editor minimalizovaný: zkoušky přes MCP pak zůstanou viset
 - V dálce za městem je jen modrá obloha bez krajiny
 - 60 objektů se nedotýká země (například přístřešky nástupišť) – seznam je v `popis_dlazdice.json`, projít ručně
 - Zdi a mosty na okraji přesahují čtverec, nejdelší asi o 200 m – oříznout při napojování dalších čtverců
-- Šířky silnic jsou odhad podle typu, ne změřené
+- Šířky silnic, parkovací pruhy, přechody a čáry jsou odhad podle typu ulice, ne změřené. Kolejí na nádraží je víc než v datech: ZABAGED zná jednu osu, ostatní jsou doplněné souběžně po 4,9 m
 - Za okrajem čtverce není zem ani zábrana, z náměstí je to na západ jen asi 160 m
 - Unreal při importu hlásí u budov „nearly zero tangents“ (plochy s nulovou velikostí v datech města), na pohled to nevadí
 
@@ -80,15 +91,20 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - **Barvy, okna, obchody a druhy stromů jsou vymyšlené:** otevřená data je neobsahují a fotky z Google nebo Mapy.com použít nesmíme. Dům má při každé přípravě stejný vzhled
 - **Modely stromů a obrázky fasád jsou vlastní:** žádné cizí licence, všechno jde znovu vyrobit skriptem
 - **Rozsah expozice je omezený (0,5–2,2):** jinak Unreal pod stromy přepálí všechno, co je na slunci
+- **Zem je pořád jeden model rozřezaný podle povrchů, ne vrstvy na sobě:** hrany jsou ostré i zblízka a nic neproblikává. Jen čáry a koleje jsou tenká vrstva 4–15 mm nad zemí bez kolizí
+- **Vozovka se nehýbe, zvedají se chodníky:** jízda a mosty byly vyzkoušené, změna výšky vozovky by je rozbila
+- **Letecký snímek zůstal jen v přípravě dat:** pozná se podle něj tráva a štěrk ve dvorech a jejich odstín, ve hře už není
+- **Hladina se srovnává na nejnižší místa v okolí 61 m:** laser vodu neměří a výšky jsou přes řeku jen natažené od břehu k břehu
 - **Stěny budov sahají 2 m pod zem:** tak je kreslí město schválně, neopravovat
 
 ## 📁 Stav souborů
 - `priprav_mapu.py` – hlavní skript
 - `pilot.json` – umístění čtverce a ručně doplněné nájezdy
-- `pipeline/` – stahování, terén, budovy, fasády, stromy, silnice, srovnání vozovek, kontroly, náhled
+- `pipeline/` – stahování, terén, hladina, povrchy, značení, budovy, fasády, stromy, silnice, srovnání vozovek, kontroly, náhled
+- `zem/` – skript na obrázky povrchů
 - `fasady/` – skripty na obrázky fasád a střech (první běží v Blenderu)
 - `stromy/` – skript na modely stromů
-- `vystup/` – hotová data pro Unreal (100 MB, z toho 44 MB budovy a 33 MB obrázky fasád)
+- `vystup/` – hotová data pro Unreal (167 MB, z toho 44 MB budovy, 42 MB obrázky povrchů a 33 MB obrázky fasád)
 - `auta/` – skript na model auta pro Blender
 - `do_unrealu/` – import mapy, materiály a stromy, stavba auta a návod
 - `testy/` – zkouška importu bez Unrealu

@@ -66,6 +66,6 @@ Skript sám měří, jestli modely mají správnou polohu a velikost. Když něc
 
 ## Co v mapě zatím není
 
-Chybí doprava i lidé. Silnice a chodníky vidíš jen na leteckém snímku, takže zblízka je zem rozmazaná.
+Chybí doprava i lidé, značky, semafory a lavičky. Na mostech nejsou zvednuté chodníky.
 
-Tvary domů a poloha stromů odpovídají skutečnosti. Barvy domů, okna, obchody a druhy stromů jsou vymyšlené.
+Tvary domů a poloha stromů odpovídají skutečnosti. Barvy domů, okna, obchody, druhy stromů, přechody a čáry na silnicích jsou vymyšlené, šířky silnic odhadnuté.

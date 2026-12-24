@@ -43,6 +43,12 @@ Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes př�
 - Modely stromů: `python stromy/modely.py`. Kde stromy stojí, počítá `pipeline/stromy.py`. Materiály a rozmístění v Unrealu má `do_unrealu/vzhled.py`.
 - Import mapy zkoušej v plném editoru (`UnrealEditor.exe <projekt> -RenderOffscreen -unattended -ExecCmds="py <soubor>"`). V `-run=pythonscript` chybí `StaticMeshEditorSubsystem` a import tam neprojde.
 
+## Zem, obrubníky a značení
+
+- Pořadí v `priprav_mapu.py` je důležité: `vozovky.srovnej` → `hladina.srovnej` → `povrchy.urci` (co kde leží) → `Znaceni` (u přechodů snižuje obrubníky, proto před zemí) → `Zem` (rozřezaná síť a výšky) → domy, stromy, kontrola.
+- Obrázky povrchů: `python zem/povrchy.py` (4 s). Barvy povrchů jsou v `POVRCHY` v `pipeline/povrchy.py`, výška obrubníku nahoře v `pipeline/zem.py`, materiály v Unrealu dělá `materialy_zeme` v `do_unrealu/vzhled.py`.
+- Vozovky musí zůstat přesně ve výšce z `vozovky.srovnej`, zvedá se jen okolí. Značení je tenká vrstva 4 až 15 mm nad zemí bez kolizí.
+
 ## Pravidla
 
 - Když neprojde kontrola, hledej příčinu. Limity a `TOLERANCE_CM` nezvyšuj jen proto, aby prošla.

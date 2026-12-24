@@ -19,6 +19,7 @@ class Pilot:
     vyska_pocatku_m: float # nadmořská výška, která bude v Unrealu Z = 0
     start_x: float         # kde ve hře začíná hráč: metry od středu na východ
     start_y: float         # a na jih
+    povrchy: tuple = ()    # povrch určený ručně: {"nazev", "duvod", "povrch", "obvod": [[x, y], …]}
     nasypy: tuple = ()     # nájezdy, které v terénu chybí: body osy [x, y, výška nad počátkem] a šířka od osy
 
     @property

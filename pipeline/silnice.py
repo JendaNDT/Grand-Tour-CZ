@@ -12,7 +12,9 @@ SLUZBA = "https://ags.cuzk.gov.cz/arcgis/rest/services/ZABAGED_POLOHOPIS/MapServ
 LINIE = {"silnice": (79, 9.0), "silnice_neevidovana": (80, 6.0), "ulice": (84, 6.0), "cesta": (83, 3.0),
          "pesina": (82, 1.5), "tramvaj": (71, 2.6), "zeleznice": (75, 3.0), "vlecka": (76, 3.0),
          "lavka": (67, 2.5), "most": (73, 8.0)}
-PLOCHY = {"voda": 132, "zelen": 134, "les": 142, "sad": 135, "trava": 139, "budova_zabaged": 99}
+PLOCHY = {"voda": 132, "zelen": 134, "les": 142, "sad": 135, "trava": 139, "budova_zabaged": 99, "parkoviste": 123, "kolejiste": 122}
+NAMESTI = 53                # bod, kterým ZABAGED označuje náměstí
+SMERY = {1: 1, 2: -1}       # jednosměrná silnice: ve směru čáry, nebo proti němu; jinak obousměrná
 
 
 def _ctverec(pilot):
@@ -33,6 +35,13 @@ def stahni_vse(pilot):
         _stahni(pilot, druh, cislo)
     for druh, cislo in PLOCHY.items():
         _stahni(pilot, druh, cislo)
+    _stahni(pilot, "namesti", NAMESTI)
+
+
+def nacti_namesti(pilot):
+    """Body náměstí v místních metrech."""
+    prvky = _stahni(pilot, "namesti", NAMESTI)
+    return [pilot.mistni(*_na_utm([(q["geometry"]["x"], q["geometry"]["y"])])[0]) for q in prvky]
 
 
 def nacti_linie(pilot):
@@ -48,6 +57,7 @@ def nacti_linie(pilot):
                             druh=druh, sirka=sirka, geometrie=g,
                             nazev=(a.get("nazev") or a.get("jmeno") or "").strip(),
                             cislo=str(a.get("silnice") or "").strip(),
+                            povrch=str(a.get("povrch_p") or ""), smer=SMERY.get(a.get("dpr_smer_k"), 0),
                             podtyp=str(a.get("typulice_p") or a.get("typsil_p") or a.get("typcesty_p") or "").strip()))
     return _sluc_zdvojene(vysledek)
 
