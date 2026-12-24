@@ -6,13 +6,13 @@ Hra ve stylu GTA ve skutečné České republice, postavená z otevřených geod
 Stack: Unreal Engine 5.9 + Unreal MCP + Claude Code, příprava dat v Pythonu, vlastní modely skriptem v Blenderu 5.3.
 
 ## ⏭️ Příští krok
-**Vyzkoušet nastupování, zvuk motoru a jízdu a říct, co nesedí** (tempo nastupování, barva a hlasitost zvuku, vzhled postavy, kamera, chování auta), a projít novou zem (barvy, šířky ulic, kde mají být kostky a přechody). Pak oživit ulice: značky, lampy, lavičky a zaparkovaná auta, nebo rovnou doprava. Jízdu Radbuzy doladit podle Jendova pocitu, čísla pro motor, brzdy, přilnavost a kameru jsou nahoře v `do_unrealu/auto.py`. Projekt v Unrealu má zálohu jen na stejném disku, chybí kopie mimo počítač.
+**Projít ulice s lampami, značkami, lavičkami a zaparkovanými auty a říct, co nesedí** (kde je aut moc nebo málo, kde mají být lavičky, které značky koukají špatným směrem). Pořád čeká i názor na nastupování, zvuk motoru, jízdu a novou zem. Pak doprava a chodci, nebo noc se svítícími lampami. Jízdu Radbuzy doladit podle Jendova pocitu, čísla pro motor, brzdy, přilnavost a kameru jsou nahoře v `do_unrealu/auto.py`. Projekt v Unrealu má zálohu jen na stejném disku, chybí kopie mimo počítač.
 Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,33 TB volno) v projektu `GrandTourCZ` (Blueprint, bez obsahu šablon), mapa `/Game/GrandTour/Mapy/plzen_centrum`. Výsledek posledního importu je v `do_unrealu/posledni_import.txt`.
 
 ## ✅ Hotovo
 - Příprava mapy jedním příkazem (`python priprav_mapu.py`): stažení, převod, kontrola, náhled
 - Pilotní čtverec 1008 × 1008 m: terén, 829 budov, 234 mostů, zdí a dalších staveb, 18,6 km silnic a ulic s názvy
-- 20 automatických kontrol, všechny v pořádku (budovy sedí na 11 cm vodorovně a 9 cm výškově)
+- 28 automatických kontrol, všechny v pořádku (budovy sedí na 11 cm vodorovně a 9 cm výškově)
 - Terén srovnaný pro jízdu (24. 12. 2026, `pipeline/vozovky.py`): největší schod na vozovce klesl z 5,97 m na 14 cm, díry mezi břehem a mosty jsou zasypané, vozovky vyhlazené, silnice v datech vedou po mostech ve výšce mostovky
 - Nová mapa naimportovaná a vyzkoušená ve hře: postava přešla 120× konce mostů (tři stopy, oba směry) a přeběhla šest velkých mostů bez zaseknutí, ze 4610 bodů silnic a mostů změřených paprskem se jen jeden liší o víc než 5 cm (chodník u opěrné zdi, 12 cm)
 - 3D náhled v prohlížeči i na mobilu
@@ -30,6 +30,9 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Stromy (24. 12. 2026, `pipeline/stromy.py`, `stromy/modely.py`): 1 285 stromů a 412 keřů na místech a ve výškách podle měření ČÚZK, 11 vlastních modelů, kmen auto zastaví, listí se hýbe ve větru
 - Fasády a stromy jsou i ve skutečném projektu `GrandTourCZ`: import přes MCP trval 38 s, rozměry i výšky sedí na 0,0 cm, všech 1 697 stromů a keřů stojí na zemi
 - Vyzkoušeno v kopiích projektu: na 93 trasách není v cestě žádný kmen a proti stavu před fasádami nepřibyla žádná překážka, 12 přejezdů mostů bez nárazu, 12 tras městem dopadlo stejně jako předtím. Náraz do stromu ve 49 km/h auto zastaví. Plynulost 120 snímků za sekundu (vypadá to na strop editoru), v parku při vykreslování 350 % (asi 3550 × 1925 bodů) 86
+- Lampy, značky, lavičky, koše a zaparkovaná auta (24. 12. 2026, `pipeline/vybaveni.py`, `ulice/`): 927 lamp, 1 447 značek a tabulek na 871 sloupcích, 117 laviček, 63 košů a 403 aut ve čtyřech smyšlených karoseriích. Lampy a značky stojí podle otevřených dat Plzně a mají skutečné nápisy bez jmen firem, lavičky, koše a auta jsou odhad. Všechny modely jsou vlastní
+- Zkoušky vybavení ulic ve hře (kopie projektu, 24. 12. 2026): postava se zastaví o lampu, koš, sloupek, lavičku i auto, auto narazí do lampy ze 34 na 0 km/h a do zaparkovaného auta ze 32 na 0 km/h, 12 z 12 přejezdů mostů bez nárazu. Plynulost 120 snímků za sekundu, při vykreslování 350 % 76 s vybavením a asi 79 bez něj. Chůze: 388 ze 400 tras, deset zastaví zaparkované auto stojící přímo na trase, dvě jsou staré známé místo u zdi
+- Lampy, značky, lavičky a auta jsou i ve skutečném projektu `GrandTourCZ` (24. 12. 2026, místní Git `f2679c2`): import přes MCP trval 80 s, 62 modelů, odchylka rozměrů i výšek 0,0 cm. V kopii obnovené z téhle zálohy prošlo nastoupení, jízda, brzdy, vystoupení i všech 12 přejezdů mostů, 120 snímků za sekundu
 - Skutečná zem místo leteckého snímku (24. 12. 2026): asfaltové vozovky se značením, chodníky s dlažbou a 29,7 km obrubníků, dlážděné náměstí Republiky, tráva v parcích, parkoviště, koleje a řeka. Co kde leží, počítá `pipeline/povrchy.py`, zem rozřeže `pipeline/zem.py`, čáry a koleje kreslí `pipeline/znaceni.py`, obrázky povrchů dělá `zem/povrchy.py`
 - Obrubník má 10 cm, u 81 přechodů, u vjezdů a mostů se snižuje. Vozovky zůstaly na milimetr tam, kde byly, zvedlo se jen okolí
 - Rovná hladina řek (`pipeline/hladina.py`): v datech ČÚZK tekla voda na 23 % plochy do kopce, teď jen přes jez
@@ -51,6 +54,9 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Víc druhů výkladů: všechny obchody mají podobné zboží, liší se hlavně nápisem a barvou
 
 ### Backlog (později)
+- Rozsvítit lampy (zatím je to jen model) a přidat noc
+- Semafory, zastávkové přístřešky, zábradlí a sloupky na chodnících
+- Nastupovat i do zaparkovaných aut
 - Stébla trávy zblízka (teď je trávník jen obrázek)
 - Zvednuté chodníky na mostech
 - Skutečné šířky vozovek (daly by se změřit z terénu nebo snímku)
@@ -60,6 +66,9 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Panelové sídliště (v pilotním čtverci skoro není)
 
 ## 🐛 Známé bugy
+- Chybí 9,3 % značek (druhy, které skript neumí nakreslit, nebo pro ně není volné místo) a 1,6 % lamp. Zemní světla a lampy zavěšené na lanech jsou vynechané schválně
+- Natočení značek data neobsahují, počítá se ze směru jízdy: na složitých křižovatkách může některá koukat špatně. Město navíc upozorňuje, že u silnic I. až III. třídy nemusí být data aktuální
+- Dvě místa na zkušebních trasách pro chodce (zeď u x −217, y −463 a lávka x −417, y −320) vycházejí stejně jako před vybavením ulic
 - Dva podchody pro pěší (pod mostky x 70, y −75 a u Ukrajinské x 190, y 437) nemají v terénu průchod, v datech ČÚZK jsou zasypané
 - Konec mostu U Jána má v modelu města zvýšenou hranu, na vozovce je tam schod asi 10–14 cm
 - Dvě ulice vedou v datech skrz dům (x 100, y 36 a x −308, y 114), nejspíš průjezdy, které model města nemá; auto tam narazí do zdi
@@ -109,6 +118,9 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - **Vozovka se nehýbe, zvedají se chodníky:** jízda a mosty byly vyzkoušené, změna výšky vozovky by je rozbila
 - **Letecký snímek zůstal jen v přípravě dat:** pozná se podle něj tráva a štěrk ve dvorech a jejich odstín, ve hře už není
 - **Hladina se srovnává na nejnižší místa v okolí 61 m:** laser vodu neměří a výšky jsou přes řeku jen natažené od břehu k břehu
+- **Skutečné firmy na značkách nejsou:** v datech města jsou i jména firem a hotelů u vyhrazeného stání, ve hře je místo nich obecný nápis. Úřady, řeky a místa zůstaly
+- **Lampy, lavičky, koše a auta se sází jako stromy, značky jsou samostatný model:** tisíce kusů tak hru skoro nezpomalí a každá značka přitom může mít jiný nápis
+- **Zaparkovaná auta vznikají z Radbuzy:** jeden skript, čtyři karoserie, barvu a SPZ dostane každý kus až v Unrealu
 - **Stěny budov sahají 2 m pod zem:** tak je kreslí město schválně, neopravovat
 
 ## 📁 Stav souborů
@@ -118,7 +130,8 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - `zem/` – skript na obrázky povrchů
 - `fasady/` – skripty na obrázky fasád a střech (první běží v Blenderu)
 - `stromy/` – skript na modely stromů
-- `vystup/` – hotová data pro Unreal (185 MB, z toho 44 MB budovy, 42 MB obrázky povrchů a 33 MB obrázky fasád)
+- `ulice/` – skripty na lampy, lavičky, koše, značky a zaparkovaná auta (auta v Blenderu)
+- `vystup/` – hotová data pro Unreal (192 MB, z toho 44 MB budovy, 42 MB obrázky povrchů a 33 MB obrázky fasád)
 - `auta/` – skripty na model auta (Blender), na zvuky auta a na ciferník rychloměru
 - `postava/` – skript na postavu, její kostru, pohyby a látky (Blender)
 - `do_unrealu/` – import mapy, materiály a stromy, stavba hráče a auta, společné nástroje a návod

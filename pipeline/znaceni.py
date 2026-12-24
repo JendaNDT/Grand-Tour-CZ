@@ -205,11 +205,14 @@ class Znaceni:
 
     def _parkovani(self):
         """Podélná stání podél obrubníku."""
-        cary = []
+        cary, self.podelna_stani = [], []                 # stání: (střed, směr osy, strana, na kostkách?)
         for osa, strana, kostky in self.plochy.parkovani:
+            n = max(int(osa.length // 5.75), 1)
+            if osa.length / n > 5.2:
+                b, v = _bod(osa, (np.arange(n) + 0.5) * osa.length / n)
+                self.podelna_stani += [(q + np.array([-w[1], w[0]]) * strana * povrchy.PARKOVACI_PRUH / 2, w, strana, kostky) for q, w in zip(b, v)]
             if kostky:
                 continue
-            n = max(int(osa.length // 5.75), 1)
             b, v = _bod(osa, np.linspace(0.06, osa.length - 0.06, n + 1))
             kolmo = np.column_stack([-v[:, 1], v[:, 0]]) * strana
             cary += list(_obdelnik(b + kolmo * povrchy.PARKOVACI_PRUH / 2, kolmo, povrchy.PARKOVACI_PRUH, CARA))
@@ -218,7 +221,7 @@ class Znaceni:
 
     def _parkoviste(self):
         """Kolmá stání na velkých parkovištích: dvě řady proti sobě a mezi nimi 6 metrů na projetí."""
-        self.stani = 0
+        self.stani, self.kolma_stani = 0, []             # stání: (střed, směr)
         for g in _plochy(self.plochy.podle_druhu.get("parkoviste", Polygon()), 250):
             r = np.asarray(g.minimum_rotated_rectangle.exterior.coords)
             a, b = r[1] - r[0], r[2] - r[1]
@@ -232,7 +235,10 @@ class Znaceni:
             uvnitr, cary = g.buffer(-0.2), []
             for v in rozmisteni:
                 if abs(v) < sirka / 2 - 1:
-                    cary += list(_obdelnik(stred + a * u[:, None] + b * v, np.tile(b, (len(u), 1)), 5.0, CARA))
+                    rada = _obdelnik(stred + a * u[:, None] + b * v, np.tile(b, (len(u), 1)), 5.0, CARA)
+                    cary += list(rada)
+                    ok = shapely.contains(uvnitr, rada)
+                    self.kolma_stani += [(stred + a * (u[i] + 1.25) + b * v, b) for i in range(len(u) - 1) if ok[i] and ok[i + 1]]
             cele = [c for c in cary if uvnitr.contains(c)]
             self.stani += len(cele)
             self._ulozit("cara", cele, uvnitr)

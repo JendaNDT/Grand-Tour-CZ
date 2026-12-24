@@ -85,7 +85,7 @@ def meze(model):
 def umisteni(model, bloky):
     """Porovná rozměry modelu s očekávanými a vrátí, kam ho v mapě položit."""
     jmeno = model.get_name()
-    nalez = re.search(r"(teren|budovy|znaceni)_\d\d", jmeno)
+    nalez = re.search(r"(teren|budovy|znaceni|znacky)_\d\d", jmeno)
     if nalez and nalez.group(0) in bloky:
         ocekavane = bloky[nalez.group(0)]
     else:   # Unreal spojil všechny bloky do jednoho modelu
@@ -125,7 +125,7 @@ def otevri_mapu():
 def smaz_predchozi_import():
     herci = subsystem(unreal.EditorActorSubsystem)
     stare = [h for h in herci.get_all_level_actors() if h and h.actor_has_tag(ZNACKA)]
-    vzhled.smaz_stromy(subsystem(unreal.UnrealEditorSubsystem).get_editor_world())
+    vzhled.smaz_porost(subsystem(unreal.UnrealEditorSubsystem).get_editor_world())
     if stare:
         herci.destroy_actors(stare)
         zapis("Nahrazuji {} objektů z minulého importu.".format(len(stare)))
@@ -203,21 +203,21 @@ def zmer_body(body):
     return nezmereno, chyby, nejvetsi
 
 
-def zmer_stromy(mista, celkem):
-    """Ověří, že v mapě jsou všechny stromy a že stojí na zemi: paprsek vedle kmene nesmí skončit jinde, než má strom patu."""
+def zmer_porost(mista, celkem):
+    """Ověří, že v mapě jsou všechny stromy, lampy, lavičky i auta. U vybraných míst paprsek zkontroluje, že stojí na zemi."""
     herci = [h for h in subsystem(unreal.EditorActorSubsystem).get_all_level_actors() if isinstance(h, unreal.InstancedFoliageActor)]
     pocet = sum(c.get_instance_count() for h in herci for c in h.get_components_by_class(unreal.InstancedStaticMeshComponent))
     if pocet != celkem:
-        return "Stromů je v mapě {} místo {}.".format(pocet, celkem)
+        return "Stromů, lamp, laviček a aut je v mapě {} místo {}.".format(pocet, celkem)
     svet = subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     spatne = 0
-    for x, y, z in mista[::max(len(mista) // 60, 1)]:
+    for x, y, z in mista[::max(len(mista) // 120, 1)]:
         zasah = unreal.SystemLibrary.line_trace_single(
-            svet, unreal.Vector(x, y, z + 3000.0), unreal.Vector(x, y, z - 3000.0),
+            svet, unreal.Vector(x, y, z + 250.0), unreal.Vector(x, y, z - 3000.0),       # zpod okapů a korun
             unreal.TraceTypeQuery.ECC_VISIBILITY, True, herci, unreal.DrawDebugTrace.NONE)
         udaje = zasah.to_tuple() if zasah else None
         spatne += not udaje or not udaje[0] or abs(udaje[5].z - z) > TOLERANCE_CM
-    return "{} zkontrolovaných stromů nestojí na zemi.".format(spatne) if spatne else None
+    return "{} zkontrolovaných stromů, lamp nebo košů nestojí na zemi.".format(spatne) if spatne else None
 
 
 def hlavni():
@@ -229,7 +229,7 @@ def hlavni():
 
     otevri_mapu()
     v_poradku = True
-    with unreal.ScopedSlowTask(10, "Grand Tour CZ: import mapy") as postup:
+    with unreal.ScopedSlowTask(13, "Grand Tour CZ: import mapy") as postup:
         postup.make_dialog(False)
         postup.enter_progress_frame(1, "Materiály domů")
         laky = {"budovy": vzhled.materialy_domu()}
@@ -237,6 +237,9 @@ def hlavni():
         laky["teren"] = laky["znaceni"] = vzhled.materialy_zeme()
         postup.enter_progress_frame(1, "Modely stromů")
         typy, popis_stromu = vzhled.modely_stromu(importuj_soubor)
+        postup.enter_progress_frame(1, "Lampy, lavičky a auta")
+        laky["znacky"] = vzhled.materialy_ulic()
+        typy_ulic = vzhled.modely_ulic(importuj_soubor, laky["znacky"])
         hotove = []
         for soubor in popis["soubory"]:
             postup.enter_progress_frame(1, "Importuji " + soubor["soubor"])
@@ -278,12 +281,14 @@ def hlavni():
         postup.enter_progress_frame(1, "Sázím stromy")
         svet = subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
         stromu, mista = vzhled.rozmisti_stromy(svet, os.path.join(DATA, "stromy.json"), typy, popis_stromu)
-        potiz = zmer_stromy(mista, stromu)
+        postup.enter_progress_frame(1, "Stavím lampy, lavičky a auta")
+        kusu, mista_kusu = vzhled.rozmisti_vybaveni(svet, os.path.join(DATA, "vybaveni.json"), typy_ulic)
+        potiz = zmer_porost(mista, stromu + kusu) or zmer_porost(mista_kusu, stromu + kusu)
         if potiz:
             v_poradku = False
             zapis(potiz, "log_error")
         else:
-            zapis("Stromy a keře: {}, stojí na zemi.".format(stromu))
+            zapis("Stromy a keře: {}, lampy, lavičky, koše a auta: {}. Stojí na zemi.".format(stromu, kusu))
         if not subsystem(unreal.LevelEditorSubsystem).save_current_level():
             v_poradku = False
             zapis("Mapu se nepodařilo uložit, ulož ji ručně přes Ctrl+S.", "log_warning")

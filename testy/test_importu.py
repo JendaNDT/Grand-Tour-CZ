@@ -7,6 +7,7 @@ import json
 import runpy
 import sys
 import types
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +18,7 @@ from pipeline import glb  # noqa: E402
 
 DATA = KOREN / "vystup" / "plzen_centrum"
 STROMU = len(json.loads((DATA / "stromy.json").read_text(encoding="utf-8"))["stromy"])
+VYBAVENI = {m: len(k) for m, k in json.loads((DATA / "vybaveni.json").read_text(encoding="utf-8"))["kusy"].items()}
 SOUBORY = {s["slozka"]: len(s["bloky"]) for s in json.loads((DATA / "unreal_import.json").read_text(encoding="utf-8"))["soubory"]}
 MODELU = sum(SOUBORY.values())
 STARY_SNIMEK = "/Game/GrandTour/plzen_centrum/teren/teren"
@@ -139,7 +141,7 @@ def napodobenina(rezim):
         with open(soubor, "rb") as f:
             hlavicka = f.read(20); popis = json.loads(f.read(int.from_bytes(hlavicka[12:16], "little")))
         slot = {m["name"]: [popis["materials"][p["material"]]["name"] for p in m["primitives"]] for m in popis["meshes"]}
-        if soubor.endswith("stromy.glb"):       # stromy se nezkoušejí na špatné rozměry, jen na úplnost
+        if soubor.endswith(("stromy.glb", "ulice.glb", "auta.glb")):       # tyhle se nezkoušejí na špatné rozměry, jen na úplnost
             for n, (b, t) in glb.precti(soubor).items():
                 stav["assety"][f"{slozka}/StaticMeshes/{n}"] = StaticMesh(n, b.astype(float)[:, [0, 2, 1]] * 100.0, t, slot[n])
             return
@@ -240,7 +242,7 @@ def napodobenina(rezim):
             for h in stav["herci"]:
                 if h.model is None or h in ignoruj or h.dil and h.dil.kolize == "NoCollision": continue
                 zpet = (h.model.body + [h.misto.x, h.misto.y, h.misto.z])[:, [0, 2, 1]]
-                v = nejvyssi({"m": (zpet, h.model.troj)}, a.x, a.y)
+                v = nejvyssi({"m": (zpet, h.model.troj)}, a.x, a.y, a.z)
                 nej = v if nej is None else nej if v is None else max(nej, v)
             if nej is None: return None
             return types.SimpleNamespace(to_tuple=lambda: (True, False, 0.5, 1.0, None, Vector(a.x, a.y, nej)))
@@ -264,7 +266,7 @@ def napodobenina(rezim):
         setattr(u, n, Vycet())
     for n in ("MaterialFactoryNew", "MaterialInstanceConstantFactoryNew", "FoliageType_InstancedStaticMeshFactory", "CustomInput",
               *["MaterialExpression" + x for x in ("Multiply", "Constant", "Constant3Vector", "TextureSampleParameter2D", "Power", "VertexColor", "TextureCoordinate",
-                "ScalarParameter", "LinearInterpolate", "Add", "Panner", "PerInstanceRandom", "TwoSidedSign", "Custom", "WorldPosition")]):
+                "ScalarParameter", "LinearInterpolate", "Add", "Panner", "PerInstanceRandom", "TwoSidedSign", "Custom", "WorldPosition", "ComponentMask")]):
         setattr(u, n, type(n, (Asset,), {}))
     u.LinearColor = u.Vector4 = lambda *a: a
     class KAggregateGeom:
@@ -295,40 +297,54 @@ def spust(rezim, opakovani=1):
     return u.stav
 
 
-def hlavni():
-    zprava = KOREN / "do_unrealu" / "posledni_import.txt"
-    puvodni = zprava.read_bytes() if zprava.exists() else None
-    selhalo = 0
-    # režim, čím má začínat výsledné okno, počet modelů v mapě
-    for rezim, nadpis, modelu in [("spravne", "Mapa je hotová", MODELU), ("spojene", "Mapa je hotová", len(SOUBORY)),
-                                  ("vycentrovane", "Mapa je hotová", MODELU), ("zrcadlo", "Import se nepovedl", 0),
-                                  ("otocene", "Import se nepovedl", 0), ("metry", "Import se nepovedl", 0),
-                                  ("bez_kolizi", "Mapa je v editoru, ale", MODELU), ("zruseno", "Import se nepovedl", 0),
-                                  ("cizi_material", "Import se nepovedl", 0), ("ztraceny_strom", "Mapa je v editoru, ale", MODELU)]:
-        stav = spust(rezim)
-        pocet = sum(h.model is not None for h in stav["herci"])
-        ok = stav["okna"][0][0].startswith(nadpis) and pocet == modelu
-        selhalo += not ok
-        print("OK   " if ok else "CHYBA", rezim, "→", stav["okna"][0][0], "| modelů v mapě:", pocet)
-        if not ok:
-            print(stav["okna"][0][1])
+# režim, čím má začínat výsledné okno, počet modelů v mapě
+REZIMY = [("spravne", "Mapa je hotová", MODELU), ("spojene", "Mapa je hotová", len(SOUBORY)), ("vycentrovane", "Mapa je hotová", MODELU),
+          ("zrcadlo", "Import se nepovedl", 0), ("otocene", "Import se nepovedl", 0), ("metry", "Import se nepovedl", 0),
+          ("bez_kolizi", "Mapa je v editoru, ale", MODELU), ("zruseno", "Import se nepovedl", 0),
+          ("cizi_material", "Import se nepovedl", 0), ("ztraceny_strom", "Mapa je v editoru, ale", MODELU)]
+
+
+def zkus(rezim, nadpis, modelu):
+    stav = spust(rezim)
+    pocet = sum(h.model is not None for h in stav["herci"])
+    ok = stav["okna"][0][0].startswith(nadpis) and pocet == modelu
+    return ok, f"{rezim} → {stav['okna'][0][0]} | modelů v mapě: {pocet}" + ("" if ok else "\n" + stav["okna"][0][1])
+
+
+def dvakrat():
+    """Druhé spuštění musí všechno nahradit, ne přidat podruhé."""
     stav = spust("spravne", 2)
     presne = all(h.model.get_editor_property("body_setup").get_editor_property("collision_trace_flag") == "presne"
                  and h.model.nanite.get_editor_property("enabled") is False for h in stav["herci"] if h.model)
     stromy = [h for h in stav["herci"] if type(h).__name__ == "InstancedFoliageActor"]
     zasazeno = sum(len(v) for h in stromy for v in h.porost.values())
     sm = {c: a for c, a in stav["assety"].items() if "/Stromy/SM_" in c}
-    stromy_ok = zasazeno == STROMU and len(sm) == 11 and all(
+    stromy_ok = zasazeno == STROMU + sum(VYBAVENI.values()) and len(sm) == 11 and all(
         len(a.podrobnosti) == 3 and a.podrobnosti[0] > a.podrobnosti[1] > a.podrobnosti[2]
         and a.obarveno() for a in sm.values())
+    podle_typu = {c.split("/FT_")[-1]: len(v) for h in stromy for c, v in h.porost.items() if "/Ulice/" in c}
+    ulice = [a for c, a in stav["assety"].items() if "/Ulice/Modely_" in c and type(a).__name__ == "StaticMesh"]
+    ulice_ok = podle_typu == VYBAVENI and len(ulice) == 12 and all(a.obarveno() and a.nanite.get_editor_property("enabled") for a in ulice)
     modely = [h for h in stav["herci"] if h.model]
     obarveno = all(h.model.obarveno() for h in modely)
     # Do čar a kolejí se nenaráží, do všeho ostatního ano.
     kolize_ok = all((h.dil is not None and h.dil.kolize == "NoCollision") == h.model.jmeno.startswith("znaceni") for h in modely)
     uklizeno = not any(c.endswith("/ortofoto.ortofoto") for c in stav["assety"])
-    ok = len(stav["herci"]) == MODELU + 6 + 1 and presne and stromy_ok and obarveno and kolize_ok and uklizeno and stav["poradi"] == ["dotaz", "nova", "ulozena", "dotaz", "otevrena", "ulozena"]
-    selhalo += not ok
-    print("OK   " if ok else "CHYBA", "dvakrát po sobě → objektů v mapě:", len(stav["herci"]), "| stromů:", zasazeno, stav["poradi"])
+    ok = len(stav["herci"]) == MODELU + 6 + 1 and presne and stromy_ok and ulice_ok and obarveno and kolize_ok and uklizeno and stav["poradi"] == ["dotaz", "nova", "ulozena", "dotaz", "otevrena", "ulozena"]
+    return ok, (f"dvakrát po sobě → objektů v mapě: {len(stav['herci'])} | stromů: {STROMU} | lamp, laviček, košů a aut: {sum(podle_typu.values())} "
+                f"| {stav['poradi']}")
+
+
+def hlavni():
+    zprava = KOREN / "do_unrealu" / "posledni_import.txt"
+    puvodni = zprava.read_bytes() if zprava.exists() else None
+    selhalo = 0
+    with ProcessPoolExecutor(4) as procesy:                 # každá zkouška má vlastní napodobeninu, můžou běžet naráz
+        ulohy = [procesy.submit(dvakrat)] + [procesy.submit(zkus, *r) for r in REZIMY]
+        for uloha in ulohy[1:] + ulohy[:1]:
+            ok, text = uloha.result()
+            selhalo += not ok
+            print("OK   " if ok else "CHYBA", text)
     if puvodni is None:
         zprava.unlink(missing_ok=True)
     else:

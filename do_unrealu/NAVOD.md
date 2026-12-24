@@ -78,6 +78,6 @@ Skript sám měří, jestli modely mají správnou polohu a velikost. Když něc
 
 ## Co v mapě zatím není
 
-Chybí doprava i lidé, značky, semafory a lavičky. Na mostech nejsou zvednuté chodníky.
+Chybí jedoucí auta, lidé a semafory. Lampy zatím nesvítí a do zaparkovaných aut se nedá nastoupit. Na mostech nejsou zvednuté chodníky.
 
-Tvary domů a poloha stromů odpovídají skutečnosti. Barvy domů, okna, obchody, druhy stromů, přechody a čáry na silnicích jsou vymyšlené, šířky silnic odhadnuté.
+Tvary domů, poloha stromů, lamp a dopravních značek odpovídají skutečnosti. Barvy domů, okna, obchody, druhy stromů a lamp, lavičky, zaparkovaná auta, přechody a čáry na silnicích jsou vymyšlené, šířky silnic odhadnuté.

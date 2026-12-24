@@ -10,7 +10,7 @@ Hra ve stylu GTA ve skutečné České republice, Unreal Engine 5.9. Stav, dalš
 ## Příkazy
 
 - `pip install -r requirements.txt` a `python priprav_mapu.py`: stáhne data, připraví mapu a zkontroluje ji (Python 3.12 nebo novější, naposledy vyzkoušeno na 3.15)
-- `python testy/test_importu.py`: zkouška importního skriptu bez Unrealu
+- `python testy/test_importu.py`: zkouška importního skriptu bez Unrealu (asi minuta). Nepouštěj ji zároveň se skutečným importem, obojí zapisuje do `do_unrealu/posledni_import.txt`. Výsledek ze zkoušky má na druhém řádku „napodobenina“
 
 ## Import do Unrealu na Jendově počítači
 
@@ -51,9 +51,17 @@ Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes př�
 - Modely stromů: `python stromy/modely.py`. Kde stromy stojí, počítá `pipeline/stromy.py`. Materiály a rozmístění v Unrealu má `do_unrealu/vzhled.py`.
 - Import mapy zkoušej v plném editoru (`UnrealEditor.exe <projekt> -RenderOffscreen -unattended -ExecCmds="py <soubor>"`). V `-run=pythonscript` chybí `StaticMeshEditorSubsystem` a import tam neprojde.
 
+## Lampy, značky, lavičky a zaparkovaná auta
+
+- Kde co stojí, počítá `pipeline/vybaveni.py`. Lampy a značky bere z otevřených dat Plzně, lavičky, koše a obsazení parkovacích míst odhaduje. Stejné zadání dá vždy stejný výsledek.
+- Modely: `python ulice/modely.py` (lampy, lavička, koš, obrázek SPZ), `ulice/znacky.py` (značky podle označení a textu, `python ulice/znacky.py SOUBOR.png` vykreslí ukázku). Po změně `auta/radbuza.py` pusť i `blender --background --factory-startup --python ulice/auta.py`, zaparkovaná auta jsou z ní odvozená.
+- V modelech je barva v bodech a místo souřadnic obrázku drsnost a kovovost, lak má k drsnosti přičtené 2. Barvu laku a SPZ vybírá materiál podle kusu (`materialy_ulic` v `do_unrealu/vzhled.py`).
+- Narážení se řídí jednoduchými tvary z `ulice.json` a `auta.json`, ne tvarem modelu. Co je nižší než 45 cm nad zemí, na to postava při chůzi sama vyleze.
+- Jména skutečných firem na značkách nahrazuje `bez_firem`. Když přibude nový čtverec, projdi nápisy znovu (i kvůli registračním značkám a jménům lidí).
+
 ## Zem, obrubníky a značení
 
-- Pořadí v `priprav_mapu.py` je důležité: `vozovky.srovnej` → `hladina.srovnej` → `povrchy.urci` (co kde leží) → `Znaceni` (u přechodů snižuje obrubníky, proto před zemí) → `Zem` (rozřezaná síť a výšky) → domy, stromy, kontrola.
+- Pořadí v `priprav_mapu.py` je důležité: `vozovky.srovnej` → `hladina.srovnej` → `povrchy.urci` (co kde leží) → `Znaceni` (u přechodů snižuje obrubníky, proto před zemí) → `Zem` (rozřezaná síť a výšky) → domy, stromy, vybavení ulic, kontrola.
 - Obrázky povrchů: `python zem/povrchy.py` (4 s). Barvy povrchů jsou v `POVRCHY` v `pipeline/povrchy.py`, výška obrubníku nahoře v `pipeline/zem.py`, materiály v Unrealu dělá `materialy_zeme` v `do_unrealu/vzhled.py`.
 - Vozovky musí zůstat přesně ve výšce z `vozovky.srovnej`, zvedá se jen okolí. Značení je tenká vrstva 4 až 15 mm nad zemí bez kolizí.
 

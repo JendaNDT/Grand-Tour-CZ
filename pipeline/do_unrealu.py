@@ -1,4 +1,4 @@
-"""Soubory pro import do Unrealu: zem, značení a budovy po blocích a údaje pro kontrolu po importu."""
+"""Soubory pro import do Unrealu: zem, značení, budovy a dopravní značky po blocích a údaje pro kontrolu po importu."""
 import json
 
 import numpy as np
@@ -37,8 +37,8 @@ def _stavby(pilot, objekty):
     return modely
 
 
-def nejvyssi_plocha(modely, x, z):
-    """Výška nejvyšší plochy nad bodem – to, co uvidí paprsek puštěný shora. Bez zásahu vrátí None."""
+def nejvyssi_plocha(modely, x, z, pod=np.inf):
+    """Výška nejvyšší plochy nad bodem – to, co uvidí paprsek puštěný shora z výšky `pod`. Bez zásahu vrátí None."""
     nej = None
     for body, troj in modely.values():
         if not (body[:, 0].min() <= x <= body[:, 0].max() and body[:, 2].min() <= z <= body[:, 2].max()):
@@ -51,8 +51,10 @@ def nejvyssi_plocha(modely, x, z):
         v = ((c[:, 2] - a[:, 2]) * (x - c[:, 0]) + (a[:, 0] - c[:, 0]) * (z - c[:, 2])) / d
         ok = (u >= 0) & (v >= 0) & (u + v <= 1)
         if ok.any():
-            h = float((u * a[:, 1] + v * b[:, 1] + (1 - u - v) * c[:, 1])[ok].max())
-            nej = h if nej is None else max(nej, h)
+            h = (u * a[:, 1] + v * b[:, 1] + (1 - u - v) * c[:, 1])[ok]
+            h = float(h[h <= pod].max(initial=-np.inf))
+            if h > -np.inf:
+                nej = h if nej is None else max(nej, h)
     return nej
 
 
@@ -110,11 +112,12 @@ def _bile(modely):
     return dict.fromkeys(sorted({c[0] for casti in modely.values() for c in casti}), (255, 255, 255))
 
 
-def uloz(pilot, zem, znaceni, budovy, stavby, mosty):
+def uloz(pilot, zem, znaceni, budovy, stavby, mosty, znacky):
     povrch, navrch = zem.bloky(BLOKU), znaceni.bloky(zem, BLOKU)
     soubory = {"teren": glb.zapis(pilot.vystup / "teren.glb", povrch, _bile(povrch)),
                "budovy": glb.zapis(pilot.vystup / "budovy.glb", _stavby(pilot, stavby), fasady.BARVY),
-               "znaceni": glb.zapis(pilot.vystup / "znaceni.glb", navrch, _bile(navrch))}
+               "znaceni": glb.zapis(pilot.vystup / "znaceni.glb", navrch, _bile(navrch)),
+               "znacky": glb.zapis(pilot.vystup / "znacky.glb", znacky, _bile(znacky))}
     modely = {n: glb.precti(s) for n, s in soubory.items()}
     vse = {k: v for n, m in modely.items() if n != "znaceni" for k, v in m.items()}      # do značení se narazit nedá
 

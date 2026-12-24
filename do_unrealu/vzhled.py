@@ -1,4 +1,4 @@
-"""Vzhled mapy v Unrealu: materiály fasád, střech a země, modely stromů a jejich rozmístění.
+"""Vzhled mapy v Unrealu: materiály fasád, střech a země, stromy, lampy, lavičky a zaparkovaná auta a jejich rozmístění.
 
 Samostatně se nespouští, používá ho importuj.py. Opakované spuštění stávající materiály a stromy nahradí.
 """
@@ -11,8 +11,10 @@ KOREN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OBRAZKY_FASAD = os.path.join(KOREN, "vystup", "fasady")
 MODELY_STROMU = os.path.join(KOREN, "vystup", "stromy")
 OBRAZKY_ZEME = os.path.join(KOREN, "vystup", "zem")
+MODELY_ULIC = os.path.join(KOREN, "vystup", "ulice")
 MATERIALY = "/Game/GrandTour/Materialy"
 STROMY = "/Game/GrandTour/Stromy"
+ULICE = "/Game/GrandTour/Ulice"
 VELIKOST_LOD = (1.0, 0.32, 0.12)        # od jaké velikosti na obrazovce se strom kreslí podrobně, středně a hrubě
 DOHLED_VETRU = 9000                     # cm, dál se listí nehýbe
 
@@ -47,7 +49,7 @@ def obrazky(slozka, jmena, kam):
     for jmeno in jmena:
         cesta = os.path.join(slozka, jmeno + ".png")
         if not os.path.isfile(cesta):
-            raise ChybaVzhledu("Chybí obrázek {}. Vyrobí ho skripty ve složkách fasady, stromy a zem.".format(cesta))
+            raise ChybaVzhledu("Chybí obrázek {}. Vyrobí ho skripty ve složkách fasady, stromy, ulice a zem.".format(cesta))
         u = unreal.AssetImportTask()
         nastav(u, dict(filename=cesta, destination_path=kam, destination_name=jmeno, automated=True, replace_existing=True, save=False, async_=False))
         ulohy.append(u)
@@ -395,12 +397,14 @@ def vyber_model(druh, vyska, otoceni):
     return druh + "_" + dvojice
 
 
-def smaz_stromy(svet):
-    if L.does_directory_exist(STROMY):
-        for cesta in L.list_assets(STROMY, recursive=False):
-            t = L.load_asset(cesta)
-            if isinstance(t, unreal.FoliageType):
-                unreal.InstancedFoliageActor.remove_all_instances(svet, t)
+def smaz_porost(svet):
+    """Odstraní z mapy stromy a vybavení ulic z minulého importu."""
+    for slozka in (STROMY, ULICE):
+        if L.does_directory_exist(slozka):
+            for cesta in L.list_assets(slozka, recursive=False):
+                t = L.load_asset(cesta)
+                if isinstance(t, unreal.FoliageType):
+                    unreal.InstancedFoliageActor.remove_all_instances(svet, t)
 
 
 def rozmisti_stromy(svet, soubor, typy, popis):
@@ -420,3 +424,122 @@ def rozmisti_stromy(svet, soubor, typy, popis):
     for jmeno, transformace in sorted(podle_modelu.items()):
         unreal.InstancedFoliageActor.add_instances(svet, typy[jmeno], transformace)
     return len(mista), mista
+
+
+# ---------------------------------------------------------------- vybavení ulic
+
+LAKY = [(0.62, 0.63, 0.63), (0.62, 0.63, 0.63), (0.33, 0.345, 0.36), (0.33, 0.345, 0.36), (0.075, 0.08, 0.088), (0.075, 0.08, 0.088), (0.012, 0.012, 0.014),
+        (0.012, 0.012, 0.014), (0.016, 0.05, 0.16), (0.10, 0.20, 0.34), (0.30, 0.012, 0.014), (0.03, 0.075, 0.05), (0.42, 0.36, 0.25)]      # barvy laků, častější jsou dvakrát
+SPZ_V_OBRAZKU = 8
+
+
+def materialy_ulic():
+    """Vrátí {jméno části modelu: materiál} pro značky, lampy, lavičky a zaparkovaná auta."""
+    t = obrazky(MODELY_ULIC, ["T_znacky", "T_spz"], ULICE)
+    m = Material("M_Znacky")
+    m.vystup((m.obrazek("Barva", t["T_znacky"]), "RGB"), V.MP_BASE_COLOR)
+    m.vystup(m.cislo(0.42), V.MP_ROUGHNESS)
+    hotove = {"znacky": m.hotovo()}
+
+    # Barva je v bodech modelu, drsnost a kovovost v souřadnicích obrázku. Lak má k drsnosti přičtené 2 a barvu dostane podle kusu.
+    m = Material("M_Ulice")
+    uv = m.uzel("TextureCoordinate")
+    m.vystup(m.barva_bodu(), V.MP_BASE_COLOR)
+    m.vystup(m.uzel("ComponentMask", {"": uv}, r=True, g=False, b=False, a=False), V.MP_ROUGHNESS)
+    m.vystup(m.uzel("ComponentMask", {"": uv}, r=False, g=True, b=False, a=False), V.MP_METALLIC)
+    hotove["ulice"] = m.hotovo()
+
+    m = Material("M_ZaparkovaneAuto")
+    uv, nahoda = m.uzel("TextureCoordinate"), m.uzel("PerInstanceRandom")
+    barvy = ", ".join("float3({}, {}, {})".format(*b) for b in LAKY)
+    m.vystup(m.vypocet("Lak", "const float3 p[{0}] = {{ {1} }};\nreturn U.x > 1.5 ? p[min((int)(N * {0}), {2})] : B;".format(len(LAKY), barvy, len(LAKY) - 1), 3,
+                       U=uv, N=nahoda, B=m.barva_bodu()), V.MP_BASE_COLOR)
+    m.vystup(m.uzel("ComponentMask", {"": m.vypocet("Drsnost", "return float2(U.x > 1.5 ? U.x - 2.0 : U.x, 0);", 2, U=uv)}, r=True, g=False, b=False, a=False), V.MP_ROUGHNESS)
+    m.vystup(m.uzel("ComponentMask", {"": uv}, r=False, g=True, b=False, a=False), V.MP_METALLIC)
+    hotove["auto"] = m.hotovo()
+
+    m = Material("M_ZaparkovaneSPZ")
+    kde = m.vypocet("VyberSPZ", "return float2(U.x, (saturate(U.y) + floor(frac(N * 7.31) * {0}.0)) / {0}.0);".format(SPZ_V_OBRAZKU), 2,
+                    U=m.uzel("TextureCoordinate"), N=m.uzel("PerInstanceRandom"))
+    m.vystup((m.obrazek("Barva", t["T_spz"], kde), "RGB"), V.MP_BASE_COLOR)
+    m.vystup(m.cislo(0.4), V.MP_ROUGHNESS)
+    hotove["spz"] = m.hotovo()
+    return hotove
+
+
+def _jednoduche_kolize(model, tvary):
+    """Do lamp, laviček a aut se naráží podle kvádrů a válců z popisu modelů, je to rychlejší než podle celého tvaru."""
+    kvadry, valce = [], []
+    for i, t in enumerate(tvary):
+        x, y, z = (v * 100 for v in t["stred"])
+        if t["tvar"] == "kvadr":
+            a, b, c = (v * 100 for v in t["rozmer"])
+            kvadry.append("(Center=(X={},Y={},Z={}),X={},Y={},Z={},Name=\"k{}\")".format(x, y, z, a, b, c, i))
+        else:
+            r, h = t["polomer"] * 100, t["vyska"] * 100
+            valce.append("(Center=(X={},Y={},Z={}),Radius={},Length={},Name=\"v{}\")".format(x, y, z, r, max(h - 2 * r, 1), i))
+    casti = ["{}=({})".format(jmeno, ",".join(kusy)) for jmeno, kusy in (("BoxElems", kvadry), ("SphylElems", valce)) if kusy]
+    tvar = unreal.KAggregateGeom()
+    tvar.import_text("({})".format(",".join(casti)))
+    telo = model.get_editor_property("body_setup")
+    telo.set_editor_property("agg_geom", tvar)
+    telo.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX)
+
+
+def modely_ulic(importuj_soubor, materialy):
+    """Naimportuje lampy, lavičky, koše a auta. Vrátí {jméno: typ porostu}."""
+    nastroj = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    typy = {}
+    for soubor in ("ulice", "auta"):
+        for pripona in (".json", ".glb"):
+            if not os.path.isfile(os.path.join(MODELY_ULIC, soubor + pripona)):
+                raise ChybaVzhledu("Chybí soubor vystup/ulice/{}. Vyrobí ho ulice/{}.py.".format(soubor + pripona, "modely" if soubor == "ulice" else "auta"))
+        with open(os.path.join(MODELY_ULIC, soubor + ".json"), encoding="utf-8") as f:
+            popis = json.load(f)["modely"]
+        modely = {m.get_name(): m for m in importuj_soubor(os.path.join(MODELY_ULIC, soubor + ".glb"), "{}/Modely_{}".format(ULICE, soubor))}
+        for jmeno, p in sorted(popis.items()):
+            model = modely.get(jmeno)
+            if model is None:
+                raise ChybaVzhledu("V souboru {}.glb chybí model {}.".format(soubor, jmeno))
+            k = model.get_bounding_box()
+            rozdil = max(abs(a - b * 100) for a, b in zip((k.min.x, k.min.y, k.max.x, k.max.y), p["od"][:2] + p["do"][:2]))
+            if rozdil > 5:
+                raise ChybaVzhledu("Model {} má po importu jiné rozměry nebo otočení, než má mít (o {:.0f} cm).".format(jmeno, rozdil))
+            obarvi(model, materialy)
+            _jednoduche_kolize(model, p["kolize"])
+            # Kusů jsou stovky a auta mají desítky tisíc trojúhelníků: Nanite je v dálce sám zjednoduší.
+            nanite = nastroj.get_nanite_settings(model)
+            nanite.set_editor_property("enabled", True)
+            nastroj.set_nanite_settings(model, nanite, apply_changes=True)
+            uloz(model)
+            typy[jmeno] = _typ_vybaveni(jmeno, model, bool(p["kolize"]))
+    return typy
+
+
+def _typ_vybaveni(jmeno, model, prekazi):
+    cesta = ULICE + "/FT_" + jmeno
+    t = L.load_asset(cesta) if L.does_asset_exist(cesta) else nastroje().create_asset(
+        "FT_" + jmeno, ULICE, unreal.FoliageType_InstancedStaticMesh, unreal.FoliageType_InstancedStaticMeshFactory())
+    t.set_editor_property("mesh", model)
+    telo = t.get_editor_property("body_instance")
+    telo.set_editor_property("collision_profile_name", "BlockAll" if prekazi else "NoCollision")
+    nastav(t, dict(body_instance=telo, affect_distance_field_lighting=jmeno.startswith("auto"), mobility=unreal.ComponentMobility.STATIC))
+    uloz(t)
+    return t
+
+
+def rozmisti_vybaveni(svet, soubor, typy):
+    """Vrátí počet kusů a místa lamp a košů pro kontrolu, že stojí na zemi."""
+    with open(soubor, encoding="utf-8") as f:
+        kusy = json.load(f)["kusy"]
+    pocet, mista = 0, []
+    for jmeno, seznam in sorted(kusy.items()):
+        if jmeno not in typy:
+            raise ChybaVzhledu("Pro vybavení {} chybí model.".format(jmeno))
+        unreal.InstancedFoliageActor.add_instances(svet, typy[jmeno], [unreal.Transform(
+            location=unreal.Vector(x * 100, y * 100, z * 100), rotation=unreal.Rotator(roll=naklon, pitch=predklon, yaw=otoceni),
+            scale=unreal.Vector(1, 1, 1)) for x, y, z, otoceni, predklon, naklon in seznam])
+        pocet += len(seznam)
+        if jmeno == "kos" or jmeno.startswith("lampa") and "nastenna" not in jmeno:
+            mista += [(x * 100, y * 100, z * 100) for x, y, z, *_ in seznam]
+    return pocet, mista

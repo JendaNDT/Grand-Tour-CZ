@@ -762,4 +762,5 @@ def hlavni():
     print("HOTOVO", CIL)
 
 
-hlavni()
+if __name__ == "__main__":
+    hlavni()

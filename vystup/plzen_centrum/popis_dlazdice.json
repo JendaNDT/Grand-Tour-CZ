@@ -45,7 +45,15 @@
     },
     "obrubniku_m": 29705,
     "prechodu": 81,
-    "stani": 222
+    "stani": 222,
+    "vybaveni": {
+      "lamp": 927,
+      "znacek": 1447,
+      "sloupku_se_znackami": 871,
+      "lavicek": 117,
+      "kosu": 63,
+      "aut": 403
+    }
   },
   "kontroly": [
     {
@@ -207,6 +215,70 @@
       "mez": 0.5,
       "v_poradku": true,
       "vysvetleni": "Plocha bílého značení, která neleží na asfaltu nebo na mostě."
+    },
+    {
+      "nazev": "Lampy, značky a lavičky ve vozovce",
+      "hodnota": 0.0,
+      "jednotka": "kusů",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Sloupků a laviček ve vozovce, na parkovišti nebo v kolejích."
+    },
+    {
+      "nazev": "Lampy, značky a lavičky v domech",
+      "hodnota": 0.0,
+      "jednotka": "kusů",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Kusů uvnitř půdorysu domu."
+    },
+    {
+      "nazev": "Sloupky v sobě",
+      "hodnota": 0.0,
+      "jednotka": "dvojic",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Dvojic lamp nebo značek blíž než 30 cm."
+    },
+    {
+      "nazev": "Auta v jízdním pruhu",
+      "hodnota": 0.0,
+      "jednotka": "aut",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Zaparkovaných aut, která zasahují do cesty jedoucím."
+    },
+    {
+      "nazev": "Auta v sobě",
+      "hodnota": 0.0,
+      "jednotka": "dvojic",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Dvojic zaparkovaných aut, která se překrývají."
+    },
+    {
+      "nazev": "Kola aut mimo zem",
+      "hodnota": 3.737,
+      "jednotka": "cm",
+      "mez": 6,
+      "v_poradku": true,
+      "vysvetleni": "Nejvyšší mezera nebo zaboření kola u zaparkovaného auta."
+    },
+    {
+      "nazev": "Lampy z dat města, které chybí",
+      "hodnota": 1.633,
+      "jednotka": "%",
+      "mez": 5,
+      "v_poradku": true,
+      "vysvetleni": "Podíl z 980 lamp, pro které se nenašlo volné místo do 4 m."
+    },
+    {
+      "nazev": "Značky z dat města, které chybí",
+      "hodnota": 9.336,
+      "jednotka": "%",
+      "mez": 15,
+      "v_poradku": true,
+      "vysvetleni": "Podíl z 1596 značek a tabulek, které skript neumí nakreslit nebo je neměl kam postavit."
     }
   ],
   "objekty_nad_zemi": [
@@ -287,6 +359,6 @@
   },
   "zdroje": [
     "Terén, ortofoto, silnice a zeleň © ČÚZK, CC BY 4.0",
-    "3D model budov 2024: Město Plzeň, otevřená data"
+    "3D model budov 2024, světelná místa a svislé dopravní značení: Město Plzeň, otevřená data"
   ]
 }

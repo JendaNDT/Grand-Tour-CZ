@@ -15,6 +15,8 @@ Nástroj, který z veřejných dat připraví jeden čtverec mapy (1008 × 1008 
 | `znaceni.glb` | přechody, čáry, parkovací stání, tramvajové a železniční koleje, asfalt na mostech; tenká vrstva bez kolizí |
 | `budovy.glb` | budovy s českými fasádami a střechami, mosty a zdi, 16 bloků |
 | `stromy.json` | poloha, druh, výška a šířka koruny každého stromu a keře |
+| `znacky.glb` | dopravní značky a tabule podle dat města, i s nápisy |
+| `vybaveni.json` | poloha a natočení každé lampy, lavičky, koše a zaparkovaného auta |
 | `unreal_import.json` | očekávané rozměry a výšky, podle kterých import kontroluje sám sebe |
 | `silnice_x0_y0.json` | silnice, ulice s názvy, koleje, cesty, voda a zeleň; na mostech vedou ve výšce mostovky |
 | `ortofoto_x0_y0.jpg` | letecký snímek, podle kterého se pozná tráva a štěrk (ve hře vidět není) |
@@ -64,6 +66,16 @@ Kde je vozovka, park, voda, parkoviště nebo koleje, říká ZABAGED, trávu a 
 
 Šířky vozovek, přechody, čáry, parkovací pruhy a druhy dlažby jsou odhad: otevřená data je neobsahují.
 
+## Lampy, značky, lavičky a zaparkovaná auta
+
+Polohy lamp a značek a nápisy na značkách jsou z otevřených dat města Plzně. Když by sloupek vyšel do vozovky nebo do zdi, skript ho posune na nejbližší volné místo na chodníku, nejvýš asi o 4 metry. Jména firem na tabulkách nahrazuje obecným nápisem. Odhad jsou druhy lamp, natočení značek (data ho neobsahují, počítá se ze směru jízdy), všechny lavičky a koše a to, na kterých parkovacích místech zrovna stojí auto.
+
+Modely jsou vlastní a hotové soubory jsou ve `vystup/ulice/`. Lampy, lavičky a koše vyrobí `python ulice/modely.py`, značky nakreslí `ulice/znacky.py` (oboje pouští příprava mapy sama). Zaparkovaná auta vznikají z Radbuzy v Blenderu ve čtyřech karoseriích, po změně Radbuzy je proto vyrob znovu:
+
+```bash
+blender --background --factory-startup --python ulice/auta.py
+```
+
 ## Prohlížení
 
 Stáhni si projekt a dvojklikem otevři `nahled/index.html`. Potřebuješ jen prohlížeč a internet.
@@ -94,6 +106,7 @@ python testy/test_importu.py
 
 - Terén (DMR 5G), povrch (DMP OK), ortofoto a ZABAGED: © ČÚZK, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.cs). Terén je pod silnicemi, u mostů a v řekách upravený.
 - 3D model budov 2024: [město Plzeň, otevřená data](https://opendata.plzen.eu/public/opendata/detail/238)
+- Lampy a dopravní značky: [světelná místa](https://opendata.plzen.eu/public/opendata/detail/130) a [svislé dopravní značení](https://opendata.plzen.eu/public/opendata/detail/6), město Plzeň, otevřená data. Město upozorňuje, že u silnic I. až III. třídy nemusí být značky aktuální.
 - Korekční mřížka pro převod souřadnic: ČÚZK přes [cdn.proj.org](https://cdn.proj.org), CC BY 4.0
 
 Uvedení ČÚZK jako zdroje je podmínka licence a musí být i v titulcích hry.

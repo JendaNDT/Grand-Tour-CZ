@@ -7,10 +7,11 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 from pipeline import budovy as B
-from pipeline import do_unrealu, fasady, hladina, kontrola, nahled, nastaveni, povrchy, silnice, souradnice, stromy, teren as T, vozovky
+from pipeline import do_unrealu, fasady, hladina, kontrola, nahled, nastaveni, povrchy, silnice, souradnice, stromy, teren as T, vozovky, vybaveni
 from pipeline.zem import Zem
 from pipeline.znaceni import Znaceni
 from stromy import modely as modely_stromu
+from ulice import modely as modely_ulic
 from zem import povrchy as obrazky_zeme
 
 
@@ -20,7 +21,7 @@ def stahni_vse(pilot):
     with ThreadPoolExecutor(4) as vlakna:
         for uloha in [vlakna.submit(lambda: (T.nacti_teren(pilot), T.nacti_povrch(pilot), T.nacti_povrch_cely(pilot))),
                       vlakna.submit(T.stahni_ortofoto, pilot),
-                      vlakna.submit(B.stahni_modely),
+                      vlakna.submit(lambda: (B.stahni_modely(), vybaveni.stahni_vse())),
                       vlakna.submit(silnice.stahni_vse, pilot)]:
             uloha.result()
 
@@ -33,29 +34,33 @@ def hlavni():
 
     print("Stahování (při dalším spuštění se přeskočí)")
     stahni_vse(pilot)
-    print("1/8 Budovy, mosty a zdi")
+    print("1/9 Budovy, mosty a zdi")
     budovy, ostatni = B.nacti_budovy(pilot), B.nacti_mosty_a_zdi(pilot)
-    print("2/8 Silnice, voda a zeleň")
+    print("2/9 Silnice, voda a zeleň")
     linie, plochy = silnice.nacti_linie(pilot), silnice.nacti_plochy(pilot)
-    print("3/8 Terén srovnaný pod silnicemi a u mostů")
+    print("3/9 Terén srovnaný pod silnicemi a u mostů")
     teren, mosty = vozovky.srovnej(pilot, T.nacti_teren(pilot), linie, ostatni)
     s_kopci = teren
     teren, voda, rovna_voda = hladina.srovnej(pilot, teren, plochy, linie, mosty)
     hladina.protahni_pilire(pilot, ostatni, s_kopci, voda)
     png, meritko_z = T.uloz_vyskovou_mapu(pilot, teren)
-    print("4/8 Povrchy: vozovky, chodníky, dlažba, tráva a značení")
+    print("4/9 Povrchy: vozovky, chodníky, dlažba, tráva a značení")
     ortofoto = T.uloz_ortofoto(pilot)
     obrazky_zeme.hlavni()
     povrch = povrchy.urci(pilot, teren, budovy, linie, plochy, mosty, ortofoto, silnice.nacti_namesti(pilot), rovna_voda)
     znaceni = Znaceni(pilot, povrch, linie, mosty, povrchy.pudorysy(pilot, budovy))      # u přechodů sníží obrubníky, proto je před zemí
     zem = Zem(pilot, teren, povrch, mosty, ortofoto)
-    print("5/8 Fasády, střechy a modely pro Unreal")
+    print("5/9 Fasády a střechy")
     stavby, vzhled = fasady.postav(pilot, teren + zem.zvednuti_mapy(), budovy, linie, ortofoto)       # dveře patří na chodník, ne pod něj
-    do_unrealu.uloz(pilot, zem, znaceni, budovy, stavby + fasady.postav_ostatni(pilot, ostatni), mosty)
-    print("6/8 Stromy")
+    print("6/9 Stromy")
     modely_stromu.hlavni()
     porost, hledani = stromy.najdi(pilot, teren, budovy, ostatni, linie, plochy, ortofoto, zem)
     stromy.uloz(pilot, porost)
+    print("7/9 Lampy, dopravní značky, lavičky, zaparkovaná auta a modely pro Unreal")
+    modely_ulic.hlavni()
+    ulice = vybaveni.Vybaveni(pilot, povrch, linie, mosty, budovy, ostatni, zem, znaceni, porost)
+    ulice.uloz()
+    do_unrealu.uloz(pilot, zem, znaceni, budovy, stavby + fasady.postav_ostatni(pilot, ostatni), mosty, ulice.modely_znacek(do_unrealu.BLOKU))
 
     def body(souradnice, vysky=None):
         e, n = np.asarray(souradnice, float).T
@@ -69,8 +74,8 @@ def hlavni():
                      diry=[body(d.coords) for d in p["geometrie"].interiors]) for p in plochy if p["druh"] != "budova_zabaged"]),
         ensure_ascii=False), encoding="utf-8")
 
-    print("7/8 Kontrola")
-    kontroly, dalsi = kontrola.zkontroluj(pilot, teren, png, budovy, linie, plochy, mosty, stavby, porost, hledani, zem, znaceni)
+    print("8/9 Kontrola")
+    kontroly, dalsi = kontrola.zkontroluj(pilot, teren, png, budovy, linie, plochy, mosty, stavby, porost, hledani, zem, znaceni, ulice)
     ulice_km = sum(l["geometrie"].length for l in linie if l["druh"] in ("silnice", "silnice_neevidovana", "ulice")) / 1000
     nejvyssi = max(budovy, key=lambda o: o.atributy["vyska_m"])
     souhrn = dict(
@@ -80,7 +85,7 @@ def hlavni():
         objektu_nad_zemi=len(dalsi["nad_zemi"]), stromu=sum(s["druh"] != "ker" for s in porost), keru=sum(s["druh"] == "ker" for s in porost),
         domy=vzhled["styly"],
         povrchy_m2={d: round(g.area) for d, g in sorted(povrch.podle_druhu.items(), key=lambda x: -x[1].area)},
-        obrubniku_m=round(zem.delka_obrubniku), prechodu=len(znaceni.prechody), stani=znaceni.stani)
+        obrubniku_m=round(zem.delka_obrubniku), prechodu=len(znaceni.prechody), stani=znaceni.stani, vybaveni=ulice.pocty())
     pul = pilot.velikost_m * 50
     popis = dict(
         nazev=pilot.nazev, popis=pilot.popis, souradnicovy_system="ETRS89 / UTM 33N (EPSG:25833), výšky Bpv",
@@ -89,10 +94,10 @@ def hlavni():
         landscape=dict(poznamka="Jen pro ruční založení terénu typu Landscape. Běžný import používá unreal_import.json.",
                     vyskova_mapa=png.name, landscape_scale=[100, 100, meritko_z],
                     landscape_location_cm=[-pul, -pul, ((pilot.vyska_min_m + pilot.vyska_max_m) / 2 - pilot.vyska_pocatku_m) * 100]),
-        zdroje=["Terén, ortofoto, silnice a zeleň © ČÚZK, CC BY 4.0", "3D model budov 2024: Město Plzeň, otevřená data"])
+        zdroje=["Terén, ortofoto, silnice a zeleň © ČÚZK, CC BY 4.0", "3D model budov 2024, světelná místa a svislé dopravní značení: Město Plzeň, otevřená data"])
     (pilot.vystup / "popis_dlazdice.json").write_text(json.dumps(popis, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    print("8/8 Náhled do prohlížeče")
+    print("9/9 Náhled do prohlížeče")
     nahled.uloz(pilot, teren, budovy, ostatni, linie, plochy, popis, mosty)
 
     print()
