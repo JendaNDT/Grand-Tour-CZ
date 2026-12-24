@@ -16,7 +16,7 @@ Hra ve stylu GTA ve skutečné České republice, Unreal Engine 5.9. Stav, dalš
 
 Ruční postup je v `do_unrealu/NAVOD.md`. Když běžíš přímo na počítači s Unrealem, udělej ho za Jendu:
 
-1. **Najdi engine a projekt.** Instalace z Launcheru bývá na Windows v `C:\Program Files\Epic Games\UE_5.9`, přesnou cestu má `C:\ProgramData\Epic\UnrealEngineLauncher\LauncherInstalled.dat`. Zjisti, který `.uproject` je otevřený. Když jich je víc, zeptej se, do kterého importovat. Když žádný není, nech Jendu založit **Games > Third Person > Blueprint**.
+1. **Najdi engine a projekt.** Instalace z Launcheru bývá na Windows v `C:\Program Files\Epic Games\UE_5.9`, přesnou cestu má `C:\ProgramData\Epic\UnrealEngineLauncher\LauncherInstalled.dat`. Zjisti, který `.uproject` je otevřený. Když jich je víc, zeptej se, do kterého importovat. Když žádný není, nech Jendu založit prázdný projekt **Games > Blank > Blueprint** a zapnout v něm ChaosVehiclesPlugin.
 2. **Spusť ho v otevřeném editoru** (takhle prošel 24. 12. 2026). Unreal MCP běží na `http://127.0.0.1:8000/mcp` a v 5.9 je zapnutý rovnou, stejně jako plugin All Toolsets, který zapíná i Python. `.uproject` se proto upravovat nemusí. Přes `call_tool` zavolej `execute_python` ze sady `editor_toolset.toolsets.python_scripting.PythonScriptingTools` s kódem, který spustí `do_unrealu/importuj.py` přes `runpy.run_path`:
    - Začni řádkem `await asyncio.sleep(0)`, jinak se celý import zabalí do jedné vratné operace.
    - Skript na konci ukáže okno a čeká na potvrzení. Buď ho potvrdí Jenda, nebo po dobu běhu nahraď `unreal.EditorDialog` třídou, která `show_message` jen zapíše do logu.
@@ -31,9 +31,14 @@ Ruční postup je v `do_unrealu/NAVOD.md`. Když běžíš přímo na počítač
 
 Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes příkazovou řádku (krok 3) zatím vyzkoušená není. Po každé úpravě skriptu pusť i `testy/test_importu.py`. Po změně terénu nebo mostů nech ve spuštěné hře postavu přejít konce mostů: zaseknutí o hranu kontroly v Pythonu neodhalí.
 
-## Auto a zkoušky ve hře
+## Postava, auto a zkoušky ve hře
 
-- Model: `blender --background --factory-startup --python auta/radbuza.py` (Blender je v `C:\Program Files\Blender Foundation\Blender 5.3`), s `-- --obrazky SLOŽKA` ho i vykreslí. Pak pusť `do_unrealu/auto.py` v editoru, výsledek je v `do_unrealu/posledni_auto.txt`.
+- **Jen vlastní modely:** postavy, auta ani jiný obsah ze šablon a ukázek Epicu do projektu nepatří. Z Unrealu se používá jen engine a jeho pluginy. Když by se cizí obsah hodil, nejdřív se Jendy zeptej.
+- Pořadí v editoru: `importuj.py` (mapa) → `hrac.py` (postava, ovládání, ukazatel rychlosti, pravidla hry, úvodní mapa) → `auto.py`. Společné nástroje mají v `stavebnice.py`. Všechny jdou pouštět opakovaně, výsledky jsou v `do_unrealu/posledni_*.txt`.
+- Postava: `blender --background --factory-startup --python postava/clovek.py` (12 s), s `-- --obrazky SLOŽKA` ji i vykreslí. Rychlost chůze a běhu musí být stejná v `clovek.py` i v `hrac.py`, jinak podkluzují nohy. Ciferník rychloměru kreslí `python auta/ukazatel.py`.
+- Model auta: `blender --background --factory-startup --python auta/radbuza.py` (Blender je v `C:\Program Files\Blender Foundation\Blender 5.3`), s `-- --obrazky SLOŽKA` ho i vykreslí. Pak pusť `do_unrealu/auto.py` v editoru, výsledek je v `do_unrealu/posledni_auto.txt`.
+- `auto.py` auto v mapě vymění za nové na stejném místě: postavený kus si jinak pamatuje staré nastavení. Zkušební auta proto nikdy nenechávej v mapě, kterou pak skript uloží.
+- Mazání assetů přes `delete_directory` je u stovek souborů neúměrně pomalé. Rychlejší je smazat na disku to, co editor nedrží, a přes editor jen zbytek.
 - Větší změny zkoušej v kopii projektu (`git clone` složky `GrandTourCZ` do dočasné složky), ne v Jendově otevřeném editoru. Skript bez okna pustí `UnrealEditor-Cmd.exe <projekt> -run=pythonscript -script=<soubor> -AllowCommandletRendering -unattended`, hru `UnrealEditor.exe <projekt> -RenderOffscreen -unattended -ExecCmds="py <soubor>"`. Klávesy ve hře mačká konzolový příkaz `Input.+key W 1` a `Input.-key W`.
 - Projekt `GrandTourCZ` má vlastní místní Git. Před změnou a po ní v něm udělej commit, do veřejného repozitáře ho neposílej.
 

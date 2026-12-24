@@ -6,8 +6,8 @@ Hra ve stylu GTA ve skutečné České republice, postavená z otevřených geod
 Stack: Unreal Engine 5.9 + Unreal MCP + Claude Code, příprava dat v Pythonu, vlastní modely skriptem v Blenderu 5.3.
 
 ## ⏭️ Příští krok
-**Projet a projít novou zem a říct, co nesedí** (barvy, šířky ulic, kde mají být kostky a přechody). Pak oživit ulice: značky, lampy, lavičky a zaparkovaná auta, nebo rovnou doprava. Jízdu Radbuzy doladit podle Jendova pocitu, čísla pro motor, brzdy, přilnavost a kameru jsou nahoře v `do_unrealu/auto.py`. Projekt v Unrealu má zálohu jen na stejném disku, chybí kopie mimo počítač.
-Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,33 TB volno) v projektu `GrandTourCZ` (Third Person, Blueprint), mapa `/Game/GrandTour/Mapy/plzen_centrum`. Výsledek posledního importu je v `do_unrealu/posledni_import.txt`.
+**Vyzkoušet novou postavu a jízdu a říct, co nesedí** (vzhled postavy, rychlost běhu, kamera, chování auta), a projít novou zem (barvy, šířky ulic, kde mají být kostky a přechody). Pak oživit ulice: značky, lampy, lavičky a zaparkovaná auta, nebo rovnou doprava. Jízdu Radbuzy doladit podle Jendova pocitu, čísla pro motor, brzdy, přilnavost a kameru jsou nahoře v `do_unrealu/auto.py`. Projekt v Unrealu má zálohu jen na stejném disku, chybí kopie mimo počítač.
+Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,33 TB volno) v projektu `GrandTourCZ` (Blueprint, bez obsahu šablon), mapa `/Game/GrandTour/Mapy/plzen_centrum`. Výsledek posledního importu je v `do_unrealu/posledni_import.txt`.
 
 ## ✅ Hotovo
 - Příprava mapy jedním příkazem (`python priprav_mapu.py`): stažení, převod, kontrola, náhled
@@ -16,9 +16,12 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Terén srovnaný pro jízdu (24. 12. 2026, `pipeline/vozovky.py`): největší schod na vozovce klesl z 5,97 m na 14 cm, díry mezi břehem a mosty jsou zasypané, vozovky vyhlazené, silnice v datech vedou po mostech ve výšce mostovky
 - Nová mapa naimportovaná a vyzkoušená ve hře: postava přešla 120× konce mostů (tři stopy, oba směry) a přeběhla šest velkých mostů bez zaseknutí, ze 4610 bodů silnic a mostů změřených paprskem se jen jeden liší o víc než 5 cm (chodník u opěrné zdi, 12 cm)
 - 3D náhled v prohlížeči i na mobilu
+- Vlastní postava (24. 12. 2026, `postava/clovek.py`, `do_unrealu/hrac.py`): člověk v mikině a džínách vyrobený skriptem v Blenderu, vlastní kostra s 23 kostmi v Unrealu a pohyby stání, chůze, běh a skok. W A S D běh, levý Ctrl chůze, mezerník skok, myš kamera; gamepad je přiřazený, ale nevyzkoušený
+- Radbuza je celá vlastní (24. 12. 2026): vlastní kostra, tvar pro fyziku, kola, ovládání, kamery, světla, ukazatel rychlosti i nastupování. Na kolech drží i při plném zatáčení ve 110 km/h, 0–100 za 8,5 s, brzdění ze 155 km/h na 64 m (měřeno na zkušební rovině)
+- Z projektu `GrandTourCZ` zmizel všechen obsah šablon Epicu (24. 12. 2026): 287 souborů, zbylo 251 vlastních. Záloha v místním Gitu (`1ddce0d`), kopie z ní obnovená prošla ve hře: 398 z 400 tras pěšky (zbylé dvě jsou jedno místo u zdi), 12 z 12 přejezdů mostů, nastoupení, jízda, světla, převrácení i vystoupení, 120 snímků za sekundu
+- Celý postup `importuj.py` → `hrac.py` → `auto.py` vyzkoušený i v prázdném projektu (mapa 44 s, hráč a auto dohromady 13 s)
 - První auto Radbuza (24. 12. 2026): smyšlený český liftback, model vyrábí `auta/radbuza.py` v Blenderu, do Unrealu ho postaví `do_unrealu/auto.py`. Klávesa E nastoupí a vystoupí, W/S plyn a brzda, A/D řízení, mezerník ruční brzda, Tab kamera, L světla, Backspace postaví převrácené auto na kola
-- Auto změřené ve hře (ve zkušební kopii projektu): 0–100 za 8,9 s, ze 100 na 0 za 28,5 m, po 42 s 164 km/h. Autopilot projel 6 mostů oběma směry bez nárazu. Z 87 tras po městě (16,5 km) dojel 81, na terénu se nezasekl ani jednou: 4 trasy skončily o dům, u 2 vypršel čas těsně před cílem
-- Auto je i ve skutečném projektu `GrandTourCZ` (24. 12. 2026): přenesené jako hotové soubory ze zkušební kopie, plugin ChaosVehiclesPlugin zapnutý, v editoru vyzkoušené nastoupení, rozjezd, ruční brzda a brzdová světla. Spuštění `auto.py` z menu v otevřeném editoru zatím vyzkoušené není, stavba běžela jen z příkazové řádky
+- První verze auta (ještě se základem ze šablony) změřená ve hře: 0–100 za 8,9 s, ze 100 na 0 za 28,5 m, po 42 s 164 km/h. Autopilot projel 6 mostů oběma směry bez nárazu. Z 87 tras po městě (16,5 km) dojel 81, na terénu se nezasekl ani jednou: 4 trasy skončily o dům, u 2 vypršel čas těsně před cílem
 - České fasády a střechy (24. 12. 2026, `pipeline/fasady.py`): všech 829 domů má okna, dveře, římsy, tašky nebo plech. 557 činžáků, 89 moderních domů, 153 kůlen a garáží, 14 hal, 13 cihlových budov a 3 kostely. V přízemí do ulice jsou obchody s českými nápisy
 - Stromy (24. 12. 2026, `pipeline/stromy.py`, `stromy/modely.py`): 1 285 stromů a 412 keřů na místech a ve výškách podle měření ČÚZK, 11 vlastních modelů, kmen auto zastaví, listí se hýbe ve větru
 - Fasády a stromy jsou i ve skutečném projektu `GrandTourCZ`: import přes MCP trval 38 s, rozměry i výšky sedí na 0,0 cm, všech 1 697 stromů a keřů stojí na zemi
@@ -40,6 +43,7 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 ## 📝 TODO
 ### MVP (nutné pro v1)
 - Doladit jízdu auta (zatím hodně drží a málo se naklání)
+- Vlastní animace nastupování (postava teď při nastoupení jen zmizí), kroky slyšet nejsou
 - Zvuk motoru a interiér auta (skla jsou neprůhledná, řidič není vidět)
 - Víc druhů výkladů: všechny obchody mají podobné zboží, liší se hlavně nápisem a barvou
 
@@ -85,7 +89,9 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - **Konec mostovky překrývá zem o 1 cm:** se zemí o 3 cm níž se o hranu na jednom mostě zasekl chodec
 - **Nájezd v Lochotínské je doplněný ručně** (`nasypy` v `pilot.json`): v terénu ČÚZK chybí, výšky jsou podle opěrných zdí v modelu města
 - **Auto je smyšlené:** skutečné značky a loga by potřebovaly licenci
-- **Základ jízdy je ze šablony aut v enginu:** do veřejného repozitáře ji nedáváme, `auto.py` si ji zkopíruje z instalace Unrealu
+- **Jen vlastní modely a Blueprinty, nic ze šablon Epicu:** Jenda to tak chce od začátku. Z Unrealu se používá jen engine a jeho pluginy (fyzika aut Chaos, Enhanced Input)
+- **Pohyby postavy míchá Blend Space přímo z Blueprintu hráče:** animační Blueprint se skriptem z Pythonu složit nedá
+- **Kola na obrazovce natáčí Blueprint auta podle fyziky:** ze stejného důvodu, kostra auta je neviditelná
 - **Blender na auta, fasády, stromy a pouliční vybavení, mapa zůstává v Pythonu:** oboje jde pouštět skriptem bez klikání
 - **Fasády jsou obrázky na rovných stěnách, vystupují jen římsy:** domů je hodně a tvar stěn dává město, jednotlivá okna jako modely by hru zpomalila
 - **Barvy, okna, obchody a druhy stromů jsou vymyšlené:** otevřená data je neobsahují a fotky z Google nebo Mapy.com použít nesmíme. Dům má při každé přípravě stejný vzhled
@@ -105,8 +111,9 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - `fasady/` – skripty na obrázky fasád a střech (první běží v Blenderu)
 - `stromy/` – skript na modely stromů
 - `vystup/` – hotová data pro Unreal (167 MB, z toho 44 MB budovy, 42 MB obrázky povrchů a 33 MB obrázky fasád)
-- `auta/` – skript na model auta pro Blender
-- `do_unrealu/` – import mapy, materiály a stromy, stavba auta a návod
+- `auta/` – skript na model auta pro Blender a na ciferník rychloměru
+- `postava/` – skript na postavu, její kostru, pohyby a látky (Blender)
+- `do_unrealu/` – import mapy, materiály a stromy, stavba hráče a auta, společné nástroje a návod
 - `testy/` – zkouška importu bez Unrealu
 - `nahled/` – 3D náhled do prohlížeče
 - `data/` – stažená surová data (nejsou v Gitu, stáhnou se znovu)

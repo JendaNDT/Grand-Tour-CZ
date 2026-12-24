@@ -406,42 +406,34 @@ def kolo():
 
 
 def kostra():
-    """Neviditelná kostra pro fyziku Unrealu, v centimetrech. Jména kostí má stejná jako sportovní auto ze šablony."""
+    """Neviditelná kostra pro fyziku Unrealu, v centimetrech: Telo a čtyři kola (P/Z = přední/zadní, L/P = levé/pravé).
+
+    Každé kolo má uvnitř neviditelný kvádr, podle kterého Unreal pozná, že má kolem kosti udělat těleso pro fyziku.
+    """
     cm = 100
-    data = bpy.data.armatures.new("Root")
-    o = bpy.data.objects.new("Root", data)
+    data = bpy.data.armatures.new("Telo")
+    o = bpy.data.objects.new("Telo", data)
     bpy.context.collection.objects.link(o)
     bpy.context.view_layer.objects.active = o
     bpy.ops.object.mode_set(mode="EDIT")
-
-    def kost(jmeno, misto, konec, rodic=None):
+    mista = {f"Kolo_{n}{s}": (x, y * ROZCHOD, KOLO) for n, x in (("P", NAPRAVA), ("Z", -NAPRAVA)) for s, y in (("L", 1), ("P", -1))}
+    for jmeno, misto in mista.items():
         k = data.edit_bones.new(jmeno)
-        k.head, k.tail, k.parent = Vector(misto) * cm, (Vector(misto) + Vector(konec)) * cm, rodic
-        return k
-    nahoru = (0, 0, 0.1)
-    for konec, x in (("B", -NAPRAVA), ("F", NAPRAVA)):
-        for strana, y in (("L", 1), ("R", -1)):
-            kost(f"Phys_Wheel_{konec}{strana}", (x, y * ROZCHOD, KOLO), nahoru)
-    for jmeno, konec, x in (("Axle_Front", "F", NAPRAVA), ("Axle_Back", "B", -NAPRAVA)):
-        osa = kost(jmeno, (x, ROZCHOD, KOLO), nahoru)
-        for strana, y in (("L", 1), ("R", -1)):
-            kost(f"Axle_Damper_{konec}{strana}", (x, y * (ROZCHOD - 0.2), KOLO + 0.1), nahoru, osa)
-            kost(f"Damper_{konec}{strana}", (x, y * (ROZCHOD - 0.2), KOLO + 0.4), (0, 0.1, 0.007 * y))
+        k.head, k.tail = Vector(misto) * cm, (Vector(misto) + Vector((0, 0.1, 0))) * cm      # kost ve směru Y nemá žádné natočení
     bpy.ops.object.mode_set(mode="OBJECT")
     bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=0.02 * cm)
+    for misto in mista.values():
+        bmesh.ops.create_cube(bm, size=cm, matrix=Matrix.Translation(Vector(misto) * cm) @ Matrix.Diagonal((0.40, 0.16, 0.40, 1)))
     sit = bpy.data.meshes.new("SKM_Radbuza")
     bm.to_mesh(sit)
     bm.free()
     m = bpy.data.objects.new("SKM_Radbuza", sit)
     bpy.context.collection.objects.link(m)
     sit.materials.append(material("Plast"))
-    m.location = (0, 0, 0.5 * cm)
     m.parent = o
     m.modifiers.new("kostra", "ARMATURE").object = o
-    # Kostička patří ke kostem kol, ale je schovaná uvnitř karoserie.
-    skupina = m.vertex_groups.new(name="Axle_Front")
-    skupina.add(range(len(sit.vertices)), 1.0, "REPLACE")
+    for i, jmeno in enumerate(mista):
+        m.vertex_groups.new(name=jmeno).add(range(8 * i, 8 * i + 8), 1.0, "REPLACE")
     return o, m
 
 
@@ -456,7 +448,7 @@ def uloz(jmeno, *objekty):
     vyber(*objekty)
     CIL.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.fbx(filepath=str(CIL / f"{jmeno}.fbx"), use_selection=True, object_types={"MESH", "ARMATURE"},
-                             mesh_smooth_type="FACE", add_leaf_bones=True, bake_anim=False, use_mesh_modifiers=True)
+                             mesh_smooth_type="FACE", add_leaf_bones=False, bake_anim=False, use_mesh_modifiers=True)
 
 
 def obrazky(slozka, auto, svetla, vzor):

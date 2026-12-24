@@ -24,6 +24,16 @@ Nástroj, který z veřejných dat připraví jeden čtverec mapy (1008 × 1008 
 
 Postup krok za krokem je v [do_unrealu/NAVOD.md](do_unrealu/NAVOD.md).
 
+## Postava
+
+Postavu, její kostru, látky a pohyby (stání, chůze, běh, skok) vyrobí Blender, hotové soubory jsou ve `vystup/postava/`:
+
+```bash
+blender --background --factory-startup --python postava/clovek.py
+```
+
+Do Unrealu ji i s ovládáním a ukazatelem rychlosti přidá skript `do_unrealu/hrac.py`. Ovládání: W A S D běh, levý Ctrl chůze, mezerník skok, myš kamera. V projektu není nic ze šablon Unrealu, všechny modely a Blueprinty jsou vlastní.
+
 ## Auto
 
 Radbuza je smyšlené české auto. Model vyrobí Blender (vyzkoušeno na 5.3), hotové soubory jsou ve `vystup/auta/radbuza/`:
@@ -32,7 +42,7 @@ Radbuza je smyšlené české auto. Model vyrobí Blender (vyzkoušeno na 5.3), 
 blender --background --factory-startup --python auta/radbuza.py
 ```
 
-Do Unrealu ho postaví skript `do_unrealu/auto.py`, spouští se stejně jako import mapy. V projektu musí být zapnutý plugin ChaosVehiclesPlugin. Ovládání: E nastoupit a vystoupit, W/S plyn a brzda, A/D řízení, mezerník ruční brzda, Tab kamera, L světla, Backspace postaví auto zpátky na kola.
+Do Unrealu ho postaví skript `do_unrealu/auto.py`, spouští se po `hrac.py` stejně jako import mapy. Ciferník rychloměru kreslí `python auta/ukazatel.py`. V projektu musí být zapnutý plugin ChaosVehiclesPlugin. Ovládání: E nastoupit a vystoupit, W/S plyn a brzda, A/D řízení, mezerník ruční brzda, Tab kamera, L světla, Backspace postaví auto zpátky na kola.
 
 ## Fasády a stromy
 

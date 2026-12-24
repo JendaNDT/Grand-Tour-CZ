@@ -6,7 +6,7 @@ Všechno klikáš jen jednou. Umět programovat nepotřebuješ.
 
 1. Otevři **Epic Games Launcher**, vlevo **Unreal Engine**, nahoře **Library**.
 2. U **Engine Versions** má být **5.9** bez slova **Preview**. Jestli tam máš Preview, nainstaluj přes **+** ostrou verzi.
-3. Klikni na šipku vedle **Launch**, vyber **Options** a zkontroluj, že je zaškrtnuté **Templates and Feature Packs**. Bez toho nepůjde založit projekt s postavou.
+3. Klikni na šipku vedle **Launch**, vyber **Options** a zkontroluj, že je zaškrtnuté **Templates and Feature Packs**. Zakládají se z něj nové projekty, i ten prázdný.
 
 ## 2. Stáhni si mapu
 
@@ -16,14 +16,15 @@ Všechno klikáš jen jednou. Umět programovat nepotřebuješ.
 
 ## 3. Založ projekt
 
-1. Spusť Unreal Engine 5.9 a vyber **Games** a **Third Person**. Získáš tím postavu, se kterou se dá chodit.
+1. Spusť Unreal Engine 5.9 a vyber **Games** a **Blank** (prázdný projekt). Postavu, auto i ovládání si hra přinese vlastní.
 2. Vyber **Blueprint**. C++ přidáme, až ho budeme potřebovat, projekt se kvůli tomu nezakládá znovu.
 3. Pojmenuj ho `GrandTourCZ`, ulož také na cestu bez háčků a klikni na **Create**.
 
-## 4. Zapni Python
+## 4. Zapni dva doplňky
 
 1. V menu **Edit > Plugins** najdi **Python Editor Script Plugin** a zaškrtni ho.
-2. Klikni na **Restart Now**. Pokud už zaškrtnutý byl, nic dalšího neřeš.
+2. Tamtéž najdi a zaškrtni **ChaosVehiclesPlugin**. Bez něj auto nejezdí.
+3. Klikni na **Restart Now**. Pokud už bylo obojí zaškrtnuté, nic dalšího neřeš.
 
 ## 5. Spusť import
 
@@ -32,19 +33,29 @@ Všechno klikáš jen jednou. Umět programovat nepotřebuješ.
 3. Pokud se Unreal zeptá na uložení rozdělané práce, ulož ji.
 4. Počkej, až se objeví okno s výsledkem. Editor mezitím může vypadat zamrzle.
 
-## 6. Projdi se po Plzni
+## 6. Přidej postavu a auto
 
-Když okno hlásí **Mapa je hotová**, klikni nahoře na zelený trojúhelník (**Play**). Stojíš na náměstí Republiky a koukáš na katedrálu. Chodí se klávesami **W A S D**, skáče mezerníkem a hru ukončíš klávesou **Esc**.
+Když okno hlásí **Mapa je hotová**, spusť stejným způsobem (**Tools > Execute Python Script…**) ještě dva soubory ze složky `do_unrealu`, v tomhle pořadí:
 
-## 7. Přidej auto
+1. `hrac.py` přidá postavu, ovládání a ukazatel rychlosti.
+2. `auto.py` přidá auto.
 
-1. V menu **Edit > Plugins** najdi **ChaosVehiclesPlugin**, zaškrtni ho a klikni na **Restart Now**. Bez něj auto nejezdí.
-2. V menu **Tools** vyber **Execute Python Script…** a otevři soubor `auto.py` ze složky `do_unrealu`. Žádné okno na konci neukáže, výsledek je v souboru `do_unrealu\posledni_auto.txt`. První řádek má být **Auto je hotové.**
-3. Klikni na **Play**. Červená Radbuza stojí pět metrů před tebou.
+Žádné okno na konci neukážou. Výsledek je v souborech `posledni_hrac.txt` a `posledni_auto.txt` tamtéž, první řádek má být **Hráč je hotový.** a **Auto je hotové.**
 
-| Klávesa | Co dělá |
+## 7. Projdi a projeď se po Plzni
+
+Klikni nahoře na zelený trojúhelník (**Play**). Stojíš na náměstí Republiky, koukáš na katedrálu a pět metrů před tebou stojí červená Radbuza. Hru ukončíš klávesou **Esc**.
+
+| Klávesa pěšky | Co dělá |
 |---|---|
-| **E** | nastoupit a vystoupit (vystoupit jde, až když auto skoro stojí) |
+| **W A S D** | běh, myší se otáčí kamera |
+| **levý Ctrl** | drž a postava půjde krokem |
+| **mezerník** | skok |
+| **E** | nastoupit do auta, když stojíš u něj |
+
+| Klávesa v autě | Co dělá |
+|---|---|
+| **E** | vystoupit, když auto skoro stojí |
 | **W**, **S** | plyn a brzda, vestoje couvání |
 | **A**, **D** | řízení |
 | **mezerník** | ruční brzda |
@@ -63,6 +74,7 @@ Skript sám měří, jestli modely mají správnou polohu a velikost. Když něc
 | „Nenašel jsem data“ | Složky `do_unrealu` a `vystup` nejsou vedle sebe. Rozbal ZIP znovu celý. |
 | Obraz je první minuty tmavý, šedý nebo se seká | Unreal připravuje materiály. Počkej, až dole vpravo zmizí počítadlo. |
 | Chceš import zopakovat | Spusť skript znovu. Své objekty nahradí, tvoje i auto nechá být. |
+| Chceš mít projekt úplně bez obsahu šablon, ale zakládal jsi ho z **Third Person** | Napiš Claudovi, ať ho uklidí. Skripty ho nepotřebují. |
 
 ## Co v mapě zatím není
 

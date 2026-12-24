@@ -303,7 +303,12 @@ def spust():
     text = "\n".join(zprava)
     with open(ZPRAVA, "w", encoding="utf-8") as f:
         f.write(nadpis + "\n" + unreal.SystemLibrary.get_engine_version() + "\n\n" + text + "\n")
-    dovetek = "Spusť hru zeleným trojúhelníkem nahoře." if v_poradku else "Pošli Claudovi obsah souboru:\n" + ZPRAVA
+    if not v_poradku:
+        dovetek = "Pošli Claudovi obsah souboru:\n" + ZPRAVA
+    elif unreal.EditorAssetLibrary.does_asset_exist("/Game/GrandTour/Postava/BP_Hrac"):
+        dovetek = "Spusť hru zeleným trojúhelníkem nahoře."
+    else:
+        dovetek = "Teď stejným způsobem spusť hrac.py a po něm auto.py."
     unreal.EditorDialog.show_message(nadpis, text + "\n\n" + dovetek, unreal.AppMsgType.OK)
     return v_poradku
 
