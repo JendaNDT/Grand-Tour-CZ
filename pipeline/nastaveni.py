@@ -17,6 +17,8 @@ class Pilot:
     vyska_min_m: float     # společný výškový rozsah pro celou ČR
     vyska_max_m: float
     vyska_pocatku_m: float # nadmořská výška, která bude v Unrealu Z = 0
+    start_x: float         # kde ve hře začíná hráč: metry od středu na východ
+    start_y: float         # a na jih
 
     @property
     def vystup(self) -> Path:

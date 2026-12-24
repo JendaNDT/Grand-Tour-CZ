@@ -5,7 +5,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from pipeline import budovy as B
-from pipeline import kontrola, nahled, nastaveni, silnice, souradnice, teren as T
+from pipeline import do_unrealu, kontrola, nahled, nastaveni, silnice, souradnice, teren as T
 
 
 def stahni_vse(pilot):
@@ -31,10 +31,10 @@ def hlavni():
     teren = T.nacti_teren(pilot)
     png, meritko_z = T.uloz_vyskovou_mapu(pilot, teren)
     print("2/6 Letecký snímek")
-    T.uloz_ortofoto(pilot)
+    ortofoto = T.uloz_ortofoto(pilot)
     print("3/6 Budovy, mosty a zdi")
     budovy, ostatni = B.nacti_budovy(pilot), B.nacti_mosty_a_zdi(pilot)
-    B.uloz_glb(pilot, budovy, ostatni, pilot.vystup / "budovy_x0_y0.glb")
+    do_unrealu.uloz(pilot, teren, budovy, ostatni, ortofoto)
     print("4/6 Silnice, voda a zeleň")
     linie, plochy = silnice.nacti_linie(pilot), silnice.nacti_plochy(pilot)
 
@@ -63,7 +63,7 @@ def hlavni():
         nazev=pilot.nazev, popis=pilot.popis, souradnicovy_system="ETRS89 / UTM 33N (EPSG:25833), výšky Bpv",
         roh_jihozapad=[pilot.vychod_0, pilot.sever_0], velikost_m=pilot.velikost_m, souhrn=souhrn, kontroly=kontroly,
         objekty_nad_zemi=dalsi["nad_zemi"],
-        unreal=dict(poznamka="Zatím nevyzkoušeno v editoru, ověříme při prvním importu.",
+        landscape=dict(poznamka="Jen pro ruční založení terénu typu Landscape. Běžný import používá unreal_import.json.",
                     vyskova_mapa=png.name, landscape_scale=[100, 100, meritko_z],
                     landscape_location_cm=[-pul, -pul, ((pilot.vyska_min_m + pilot.vyska_max_m) / 2 - pilot.vyska_pocatku_m) * 100]),
         zdroje=["Terén, ortofoto, silnice a zeleň © ČÚZK, CC BY 4.0", "3D model budov 2024: Město Plzeň, otevřená data"])

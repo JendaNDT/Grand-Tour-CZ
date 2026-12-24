@@ -3,11 +3,11 @@
 
 ## 🎯 Co to je
 Hra ve stylu GTA ve skutečné České republice, postavená z otevřených geodat.
-Stack: Unreal Engine 5.8 (C++ projekt) + Unreal MCP + Claude Code, příprava dat v Pythonu.
+Stack: Unreal Engine 5.8 + Unreal MCP + Claude Code, příprava dat v Pythonu.
 
 ## ⏭️ Příští krok
-**Nainstalovat Unreal Engine 5.8 a dostat do něj terén a budovy pilotního čtverce.**
-Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,33 TB volno). Hodnoty pro import jsou ve `vystup/plzen_centrum/popis_dlazdice.json`, v editoru ještě nejsou vyzkoušené.
+**Spustit import v Unrealu 5.8 podle `do_unrealu/NAVOD.md` a projít se po náměstí.**
+Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,33 TB volno). Skript je vyzkoušený jen na napodobenině Unrealu, ve skutečném editoru ještě ne. Když něco nesedí, výsledek je v `do_unrealu/posledni_import.txt`.
 
 ## ✅ Hotovo
 - Příprava mapy jedním příkazem (`python priprav_mapu.py`): stažení, převod, kontrola, náhled
@@ -15,9 +15,12 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - 7 automatických kontrol přesnosti, všechny v pořádku (budovy sedí na 11 cm vodorovně a 9 cm výškově)
 - 3D náhled v prohlížeči i na mobilu
 
+## 🔄 Rozjeté (nedodělané)
+- **Import do Unrealu** – skript, návod a test jsou hotové, chybí první spuštění ve skutečném editoru
+
 ## 📝 TODO
 ### MVP (nutné pro v1)
-- Import do Unrealu a ověření, že orientace a měřítko sedí
+- Propojení Claude Code s editorem přes Unreal MCP
 - Srovnání terénu pod silnicemi a kolem mostů
 - Jízda autem a chůze po pilotním čtverci
 - Stromy (z rozdílu povrchu a terénu)
@@ -39,6 +42,8 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - **Unreal 5.8, ne 5.9:** ukázkové město City Sample PCG připravil Epic pro 5.8, podpora 5.9 není ověřená
 - **Pilot 1 × 1 km v centru Plzně:** Plzeň má otevřený 3D model, čtverec má historii i průmysl a je dost malý na doladění
 - **Měřítko 1:1, souřadnice EPSG:25833, výšky Bpv 80–1680 m:** stejné pro celou ČR, aby na sebe další čtverce navazovaly
+- **Terén zatím jako 3D model, ne Landscape:** Landscape v 5.8 z Pythonu založit nejde, model se importuje sám; k Landscape nebo Mesh Terrain se vrátíme při úpravách terénu
+- **Začínáme Blueprint projektem:** C++ přidáme, až začne herní jádro, projekt se kvůli tomu nezakládá znovu
 - **Přesný převod s mřížkou ČÚZK:** běžný převod by byl v Plzni vedle o 24 cm
 - **ZABAGED místo OpenStreetMap:** stačí a má jednodušší licenci (CC BY 4.0)
 - **Hunyuan3D nepoužívat:** licence výslovně vylučuje EU
@@ -50,5 +55,7 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - `pilot.json` – umístění čtverce
 - `pipeline/` – stahování, terén, budovy, silnice, kontroly, náhled
 - `vystup/` – hotová data pro Unreal
+- `do_unrealu/` – importní skript a návod
+- `testy/` – zkouška importu bez Unrealu
 - `nahled/` – 3D náhled do prohlížeče
 - `data/` – stažená surová data (nejsou v Gitu, stáhnou se znovu)

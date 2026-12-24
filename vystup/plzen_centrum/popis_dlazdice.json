@@ -137,8 +137,8 @@
     "00000002023001985",
     "00000002023001961"
   ],
-  "unreal": {
-    "poznamka": "Zatím nevyzkoušeno v editoru, ověříme při prvním importu.",
+  "landscape": {
+    "poznamka": "Jen pro ruční založení terénu typu Landscape. Běžný import používá unreal_import.json.",
     "vyskova_mapa": "teren_x0_y0.png",
     "landscape_scale": [
       100,

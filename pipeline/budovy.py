@@ -6,7 +6,6 @@ from dataclasses import dataclass, field
 import mapbox_earcut
 import numpy as np
 import pyogrio
-import trimesh
 
 from .nastaveni import SUROVA
 from .souradnice import jtsk_na_utm, ramecek_jtsk
@@ -171,30 +170,3 @@ def nacti_budovy(pilot):
 def nacti_mosty_a_zdi(pilot):
     return _nacti(pilot, DOPLNENE_OBJEKTY, "doplnene_objekty", {})
 
-
-def uloz_glb(pilot, budovy, ostatni, cil):
-    """Model v metrech, osa Y nahoru. X = východ, Z = jih, počátek ve středu čtverce."""
-    barvy = {"stena": (222, 207, 180), "strecha": (158, 84, 62), "ostatni": (150, 150, 148)}
-    materialy = {k: trimesh.visual.material.PBRMaterial(
-        name=k, baseColorFactor=(*v, 255), metallicFactor=0.0, roughnessFactor=0.9) for k, v in barvy.items()}
-    scena = trimesh.Scene()
-
-    def pridej(o, predpona, poradi, casti):
-        x, y = pilot.mistni(o.body[:, 0], o.body[:, 1])
-        body = np.column_stack([x, o.body[:, 2] - pilot.vyska_pocatku_m, y])
-        for nazev, troj in casti:
-            if len(troj):
-                # sever→jih zrcadlí souřadnice a výměna os Y/Z je zrcadlí zpět: pořadí bodů zůstává
-                m = trimesh.Trimesh(body, troj, process=False)
-                m.remove_unreferenced_vertices()
-                m.unmerge_vertices()
-                m.visual = trimesh.visual.TextureVisuals(material=materialy[nazev])
-                jmeno = f"{predpona}_{poradi:04d}_{o.id}_{nazev}"
-                scena.add_geometry(m, node_name=jmeno, geom_name=jmeno)
-
-    for i, o in enumerate(budovy):
-        pridej(o, "budova", i, (("stena", o.steny), ("strecha", o.strechy)))
-    for i, o in enumerate(ostatni):
-        pridej(o, "objekt", i, (("ostatni", o.trojuhelniky),))
-    scena.export(cil)
-    return cil

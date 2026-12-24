@@ -10,11 +10,17 @@ Nástroj, který z veřejných dat připraví jeden čtverec mapy (1008 × 1008 
 
 | Soubor ve `vystup/plzen_centrum/` | Co obsahuje |
 |---|---|
-| `teren_x0_y0.png` | výšková mapa pro Unreal, 1009 × 1009 bodů po 1 m, 16 bitů |
-| `budovy_x0_y0.glb` | 3D model budov, mostů a zdí v metrech |
+| `teren_x0_y0.png` | výšková mapa pro ruční založení terénu typu Landscape, 1009 × 1009 bodů po 1 m |
+| `teren.glb` | terén s leteckým snímkem jako 3D model, 16 bloků |
+| `budovy.glb` | budovy, mosty a zdi, 16 bloků |
+| `unreal_import.json` | očekávané rozměry a výšky, podle kterých import kontroluje sám sebe |
 | `silnice_x0_y0.json` | silnice, ulice s názvy, koleje, cesty, voda a zeleň |
 | `ortofoto_x0_y0.jpg` | letecký snímek |
-| `popis_dlazdice.json` | hodnoty pro import do Unrealu a výsledky kontrol |
+| `popis_dlazdice.json` | souhrn a výsledky kontrol |
+
+## Import do Unrealu
+
+Postup krok za krokem je v [do_unrealu/NAVOD.md](do_unrealu/NAVOD.md).
 
 ## Prohlížení
 
@@ -35,6 +41,12 @@ python priprav_mapu.py
 ```
 
 Skript data stáhne, převede, zkontroluje a obnoví náhled. Na konci vypíše u každé kontroly OK, nebo CHYBA. Co už jednou stáhl, podruhé nestahuje. Umístění čtverce se mění v `pilot.json`; budovy se zatím umí načíst jen pro Plzeň.
+
+Importní skript se dá zkontrolovat i bez Unrealu:
+
+```bash
+python testy/test_importu.py
+```
 
 ## Zdroje dat
 
