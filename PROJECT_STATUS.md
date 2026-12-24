@@ -6,23 +6,25 @@ Hra ve stylu GTA ve skutečné České republice, postavená z otevřených geod
 Stack: Unreal Engine 5.9 + Unreal MCP + Claude Code, příprava dat v Pythonu.
 
 ## ⏭️ Příští krok
-**Spustit import v Unrealu 5.9 podle `do_unrealu/NAVOD.md` a projít se po náměstí.**
-Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,33 TB volno). Skript je vyzkoušený jen na napodobenině Unrealu, ve skutečném editoru ještě ne. Když něco nesedí, výsledek je v `do_unrealu/posledni_import.txt`.
+**Vybrat další krok z MVP níže.** Mapa je naimportovaná a dá se po ní chodit.
+Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,33 TB volno) v projektu `GrandTourCZ` (Third Person, Blueprint), mapa `/Game/GrandTour/Mapy/plzen_centrum`. Výsledek posledního importu je v `do_unrealu/posledni_import.txt`.
 
 ## ✅ Hotovo
 - Příprava mapy jedním příkazem (`python priprav_mapu.py`): stažení, převod, kontrola, náhled
 - Pilotní čtverec 1008 × 1008 m: terén, 829 budov, 234 mostů, zdí a dalších staveb, 18,6 km silnic a ulic s názvy
 - 7 automatických kontrol přesnosti, všechny v pořádku (budovy sedí na 11 cm vodorovně a 9 cm výškově)
 - 3D náhled v prohlížeči i na mobilu
+- Import do Unrealu 5.9 (24. 12. 2026): prošel napoprvé za 38 s bez úprav skriptu, 32 modelů, odchylka rozměrů i výšek 0,0 cm
+- Vyzkoušeno ve spuštěné hře: chůze, skok a náraz do zdi katedrály; letecký snímek sedí s domy (kontrola pohledem shora)
+- Propojení Claude Code s editorem přes Unreal MCP: import šel spustit nástrojem `execute_python` v otevřeném editoru, bez úpravy `.uproject` (Python zapíná plugin All Toolsets). Skript musí začínat `await asyncio.sleep(0)`, jinak se zabalí do jedné vratné operace
 
 ## 🔄 Rozjeté (nedodělané)
-- **Import do Unrealu** – skript, návod a test jsou hotové, chybí první spuštění ve skutečném editoru
+- Nic
 
 ## 📝 TODO
 ### MVP (nutné pro v1)
-- Propojení Claude Code s editorem přes Unreal MCP
 - Srovnání terénu pod silnicemi a kolem mostů
-- Jízda autem a chůze po pilotním čtverci
+- Jízda autem po pilotním čtverci
 - Stromy (z rozdílu povrchu a terénu)
 - České fasády a střechy místo jednobarevných ploch
 
@@ -37,6 +39,8 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - 60 objektů se nedotýká země (například přístřešky nástupišť) – seznam je v `popis_dlazdice.json`, projít ručně
 - Zdi a mosty na okraji přesahují čtverec, nejdelší asi o 200 m – oříznout při napojování dalších čtverců
 - Šířky silnic jsou odhad podle typu, ne změřené
+- Za okrajem čtverce není zem ani zábrana, z náměstí je to na západ jen asi 160 m
+- Unreal při importu hlásí u budov „nearly zero tangents“ (plochy s nulovou velikostí v datech města), na pohled to nevadí
 
 ## 🏗️ Klíčová rozhodnutí
 - **Unreal 5.9:** Jenda ho má nainstalovaný, je to ostrá verze a Unreal MCP je v ní zapnutý rovnou. Ukázkové město City Sample PCG Epic připravil pro 5.8 a podpora 5.9 není potvrzená; kdyby nešlo otevřít, nainstaluje se 5.8 vedle jen na prohlížení

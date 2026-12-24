@@ -17,8 +17,10 @@ Hra ve stylu GTA ve skutečné České republice, Unreal Engine 5.9. Stav, dalš
 Ruční postup je v `do_unrealu/NAVOD.md`. Když běžíš přímo na počítači s Unrealem, udělej ho za Jendu:
 
 1. **Najdi engine a projekt.** Instalace z Launcheru bývá na Windows v `C:\Program Files\Epic Games\UE_5.9`, přesnou cestu má `C:\ProgramData\Epic\UnrealEngineLauncher\LauncherInstalled.dat`. Zjisti, který `.uproject` je otevřený. Když jich je víc, zeptej se, do kterého importovat. Když žádný není, nech Jendu založit **Games > Third Person > Blueprint**.
-2. **Zkus otevřený editor.** Unreal MCP je v 5.9 zapnutý rovnou a běží na `http://127.0.0.1:8000/mcp`. Potřebuje zapnutý plugin All Toolsets. Jestli některý nástroj umí spustit soubor s Pythonem, spusť přes něj `do_unrealu/importuj.py`.
-3. **Jinak přes příkazovou řádku.** Editor nikdy nezavírej násilím. Popros Jendu, ať práci uloží a editor zavře. Zálohuj `.uproject` a v poli `Plugins` zapni `PythonScriptPlugin` a `EditorScriptingUtilities`. Pak spusť:
+2. **Spusť ho v otevřeném editoru** (takhle prošel 24. 12. 2026). Unreal MCP běží na `http://127.0.0.1:8000/mcp` a v 5.9 je zapnutý rovnou, stejně jako plugin All Toolsets, který zapíná i Python. `.uproject` se proto upravovat nemusí. Přes `call_tool` zavolej `execute_python` ze sady `editor_toolset.toolsets.python_scripting.PythonScriptingTools` s kódem, který spustí `do_unrealu/importuj.py` přes `runpy.run_path`:
+   - Začni řádkem `await asyncio.sleep(0)`, jinak se celý import zabalí do jedné vratné operace.
+   - Skript na konci ukáže okno a čeká na potvrzení. Buď ho potvrdí Jenda, nebo po dobu běhu nahraď `unreal.EditorDialog` třídou, která `show_message` jen zapíše do logu.
+3. **Když MCP neběží, použij příkazovou řádku.** Editor nikdy nezavírej násilím. Popros Jendu, ať práci uloží a editor zavře. Zálohuj `.uproject` a v poli `Plugins` zapni `PythonScriptPlugin` a `EditorScriptingUtilities`. Pak spusť:
 
    ```
    UnrealEditor.exe "<cesta>\Projekt.uproject" -ExecutePythonScript="<cesta>\do_unrealu\importuj.py"
@@ -27,7 +29,7 @@ Ruční postup je v `do_unrealu/NAVOD.md`. Když běžíš přímo na počítač
    Spouštěj plný editor, ne `-run=pythonscript`: skript zakládá mapu a nastavuje kameru. Na konci ukáže okno, které musí Jenda potvrdit. Pokud se editor potom sám zavře, otevři ho znovu s mapou `/Game/GrandTour/Mapy/plzen_centrum`.
 4. **Zkontroluj výsledek** v `do_unrealu/posledni_import.txt`. První řádek má být „Mapa je hotová“.
 
-Skript ve skutečném editoru ještě neběžel, počítej s opravami. Po opravě pusť i `testy/test_importu.py`.
+Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes příkazovou řádku (krok 3) zatím vyzkoušená není. Po každé úpravě skriptu pusť i `testy/test_importu.py`.
 
 ## Pravidla
 
