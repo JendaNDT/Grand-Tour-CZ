@@ -1,6 +1,6 @@
 """Silnice, ulice, cesty, koleje, voda a zeleň ze ZABAGED (ČÚZK)."""
 import numpy as np
-from shapely.geometry import LineString, Polygon, box
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import linemerge, unary_union
 
 from .nastaveni import SUROVA
@@ -71,6 +71,12 @@ def _usecky(g, nejmene=0.5):
     return [c for c in casti if c.length > nejmene]
 
 
+def _po_smeru(g, vzor):
+    """Řez a spojení čar umí otočit pořadí bodů. Jednosměrka podle něj pozná směr, tak ho srovná podle původní čáry."""
+    a, b = (vzor.project(Point(g.coords[i])) for i in (0, -1))
+    return g if a <= b else g.reverse()
+
+
 def _sluc_zdvojene(linie, blizko=0.5, spolecne=2.0):
     """ZABAGED vede tutéž vozovku jako silnici (s číslem) i jako ulici (s názvem).
 
@@ -89,14 +95,14 @@ def _sluc_zdvojene(linie, blizko=0.5, spolecne=2.0):
             stejne = [g for g in _usecky(zbytek.intersection(pas)) if g.length > spolecne]
             if not stejne:
                 continue          # jen se kříží
-            vysledek += [c | dict(geometrie=g, nazev=u["nazev"] or c["nazev"]) for g in stejne]
+            vysledek += [c | dict(geometrie=_po_smeru(g, c["geometrie"]), nazev=u["nazev"] or c["nazev"]) for g in stejne]
             spolecny_pas = unary_union(stejne).buffer(blizko)
             prekryte.setdefault(i, []).append(spolecny_pas)
             zbytek = zbytek.difference(spolecny_pas)
         vysledek += [u | dict(geometrie=g) for g in _usecky(zbytek)]
     for i, c in enumerate(cesty):
         zbytek = c["geometrie"].difference(unary_union(prekryte[i])) if i in prekryte else c["geometrie"]
-        vysledek += [c | dict(geometrie=g) for g in _usecky(zbytek)]
+        vysledek += [c | dict(geometrie=_po_smeru(g, c["geometrie"])) for g in _usecky(zbytek)]
     return vysledek
 
 

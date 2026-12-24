@@ -19,7 +19,7 @@ from pipeline import glb  # noqa: E402
 from ulice.znacky import _pismo  # noqa: E402
 
 VYSTUP = KOREN / "vystup" / "ulice"
-SPZ = 8                                  # kolik různých značek SPZ je pod sebou v obrázku
+SPZ = 4, 16                 # sloupců a řad značek v obrázku, stejně jako SPZ_V_OBRAZKU v do_unrealu/vzhled.py
 
 # povrch: (barva, drsnost, kovovost)
 ZINEK, GRAFIT, LITINA = ((148, 153, 156), .48, .75), ((58, 62, 65), .5, .4), ((26, 32, 30), .46, .35)
@@ -274,20 +274,19 @@ MODELY = dict(lampa_silnicni=lampa_silnicni, lampa_ulicni=lampa_ulicni, lampa_hi
 def obrazek_spz():
     """Smyšlené značky aut. Písmeno G se na českých značkách nepoužívá, takže žádná z nich nemůže patřit skutečnému autu."""
     r, w, h = np.random.default_rng(2026), 512, 128
-    o = Image.new("RGB", (w, h * SPZ), (240, 240, 236))
+    o = Image.new("RGB", (w * SPZ[0], h * SPZ[1]), (16, 16, 16))
     d = ImageDraw.Draw(o)
-    for i in range(SPZ):
-        y = i * h
-        d.rectangle([0, y, w - 1, y + h - 1], fill=(16, 16, 16))
-        d.rounded_rectangle([5, y + 11, w - 6, y + h - 12], 10, fill=(240, 240, 236))
-        d.rectangle([5, y + 11, 48, y + h - 12], fill=(10, 45, 140))
+    for i in range(SPZ[0] * SPZ[1]):
+        l, y = i % SPZ[0] * w, i // SPZ[0] * h
+        d.rounded_rectangle([l + 5, y + 11, l + w - 6, y + h - 12], 10, fill=(240, 240, 236))
+        d.rectangle([l + 5, y + 11, l + 48, y + h - 12], fill=(10, 45, 140))
         for k in range(12):
             a = k * math.pi / 6
-            x, z = 27 + 13 * math.cos(a), y + 42 + 13 * math.sin(a)
+            x, z = l + 27 + 13 * math.cos(a), y + 42 + 13 * math.sin(a)
             d.ellipse([x - 2, z - 2, x + 2, z + 2], fill=(250, 205, 20))
-        d.text((27, y + 91), "CZ", font=_pismo(26), fill=(240, 240, 236), anchor="mm")
+        d.text((l + 27, y + 91), "CZ", font=_pismo(26), fill=(240, 240, 236), anchor="mm")
         for x, text in ((165, f"{r.integers(1, 9)}G{r.integers(0, 10)}"), (362, f"{r.integers(1000, 9999)}")):
-            d.text((x, y + h / 2), text, font=_pismo(92), fill=(16, 16, 16), anchor="mm")
+            d.text((l + x, y + h / 2), text, font=_pismo(92), fill=(16, 16, 16), anchor="mm")
     o.save(VYSTUP / "T_spz.png", optimize=True)
 
 

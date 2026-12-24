@@ -53,6 +53,16 @@
       "lavicek": 117,
       "kosu": 63,
       "aut": 403
+    },
+    "provoz": {
+      "jizdnich_pruhu": 180,
+      "prujezdu_krizovatkami": 253,
+      "pruhu_km": 16.3,
+      "mist_pro_prechazeni": 161,
+      "jednosmerek": 51,
+      "okruhu_pro_chodce": 260,
+      "okruhy_km": 111.3,
+      "pouzitych_prechodu": 75
     }
   },
   "kontroly": [
@@ -122,7 +132,7 @@
     },
     {
       "nazev": "Hrbolaté vozovky",
-      "hodnota": 0.13,
+      "hodnota": 0.126,
       "jednotka": "%",
       "mez": 0.5,
       "v_poradku": true,
@@ -154,7 +164,7 @@
     },
     {
       "nazev": "Vysoká zeleň bez stromu",
-      "hodnota": 11.86,
+      "hodnota": 11.87,
       "jednotka": "%",
       "mez": 20,
       "v_poradku": true,
@@ -279,6 +289,86 @@
       "mez": 15,
       "v_poradku": true,
       "vysvetleni": "Podíl z 1596 značek a tabulek, které skript neumí nakreslit nebo je neměl kam postavit."
+    },
+    {
+      "nazev": "Pruhy příliš blízko u sebe",
+      "hodnota": 0.0,
+      "jednotka": "dvojic",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Pruhů, mezi kterými je méně než 1.95 m."
+    },
+    {
+      "nazev": "Průjezdy přes cizí pruh",
+      "hodnota": 0.0,
+      "jednotka": "dvojic",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Průjezdů křižovatkou, které zasahují do pruhu, se kterým nesouvisejí."
+    },
+    {
+      "nazev": "Auta mimo vozovku",
+      "hodnota": 40.99,
+      "jednotka": "cm",
+      "mez": 60,
+      "v_poradku": true,
+      "vysvetleni": "O kolik nejvíc projíždějící auto přečnívá přes obrubník."
+    },
+    {
+      "nazev": "Pruhy přes zaparkovaná auta a sloupky",
+      "hodnota": 0.0,
+      "jednotka": "kusů",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Zaparkovaných aut, lamp a značek, do kterých by projíždějící auto narazilo."
+    },
+    {
+      "nazev": "Pruhy bez pokračování",
+      "hodnota": 0.0,
+      "jednotka": "pruhů",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Pruhů, ze kterých auto nemá kam jet."
+    },
+    {
+      "nazev": "Schody na pruzích",
+      "hodnota": 22.493,
+      "jednotka": "cm",
+      "mez": 25,
+      "v_poradku": true,
+      "vysvetleni": "Největší výškový rozdíl mezi dvěma body pruhu (1.5 m)."
+    },
+    {
+      "nazev": "Trasy chodců přes stromy a sloupy",
+      "hodnota": 0.0,
+      "jednotka": "kusů",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Stromů, lamp, značek a košů, kterými by člověk na své trase prošel."
+    },
+    {
+      "nazev": "Trasy chodců mimo chodník",
+      "hodnota": 0.036,
+      "jednotka": "%",
+      "mez": 0.5,
+      "v_poradku": true,
+      "vysvetleni": "Podíl tras, které vedou přes překážku, dům nebo vozovku mimo místo pro přecházení."
+    },
+    {
+      "nazev": "Schody na trasách chodců",
+      "hodnota": 38.43,
+      "jednotka": "cm",
+      "mez": 40,
+      "v_poradku": true,
+      "vysvetleni": "Největší výškový rozdíl na metr chůze."
+    },
+    {
+      "nazev": "Mezery na trasách chodců",
+      "hodnota": 1.005,
+      "jednotka": "m",
+      "mez": 1.6,
+      "v_poradku": true,
+      "vysvetleni": "Největší vzdálenost dvou bodů trasy, které mají být po metru."
     }
   ],
   "objekty_nad_zemi": [

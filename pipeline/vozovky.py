@@ -249,12 +249,15 @@ def srovnej_pod_mostovkami(pilot, teren, mosty):
     return novy
 
 
-def vyska_na_moste(mosty, body, smery):
-    """Výška mostovky v bodech cesty, která po mostě vede. Jinde (i pod mostem) NaN."""
+def vyska_na_moste(mosty, body, smery, vedle=0.0):
+    """Výška mostovky v bodech cesty, která po mostě vede. Jinde (i pod mostem) NaN.
+
+    `vedle`: vezme i body do téhle vzdálenosti od mostovky, s výškou nejbližšího místa na ní.
+    """
     v = np.full(len(body), np.nan)
     bod = shapely.points(body)
     for most in mosty:
-        blizko = shapely.dwithin(most.deska, bod, 0.0)
+        blizko = shapely.dwithin(most.deska, bod, vedle)
         if not blizko.any():
             continue
         s = shapely.line_locate_point(most.osa, bod[blizko])
@@ -263,7 +266,10 @@ def vyska_na_moste(mosty, body, smery):
         podel /= np.maximum(np.linalg.norm(podel, axis=1, keepdims=True), 1e-9)
         ano = np.nonzero(blizko)[0][np.abs((podel * smery[blizko]).sum(1)) > 0.85]       # křížící cesty vedou pod mostem
         if len(ano):
-            v[ano] = np.fmax(v[ano], vyska_mostovky(most.objekty, *body[ano].T))
+            na_desce = body[ano]
+            if vedle:
+                na_desce = shapely.get_coordinates(shapely.shortest_line(most.deska.buffer(-0.3), bod[ano])).reshape(-1, 2, 2)[:, 0]
+            v[ano] = np.fmax(v[ano], vyska_mostovky(most.objekty, *na_desce.T))
     return v
 
 
@@ -278,17 +284,19 @@ def _profily(pilot, teren, linie, mosty):
         s, b, smer = _body_podel(l["geometrie"], 1.0)
         kolmo, pul = np.column_stack([-smer[:, 1], smer[:, 0]]), l["sirka"] / 2
         most = vyska_na_moste(mosty, b, smer)
+        # Silnice bývá širší než mostek pod ní. Kus vedle něj by se propadl k podchodu, patří do výšky mostovky.
+        pevne = np.where(np.isfinite(most), most, vyska_na_moste(mosty, b, smer, pul) if pro_auta(l) else np.nan)
         kroky = np.arange(1, int(pul) + 1)
         vlevo, vpravo = (np.array([T.vyska_v(pilot, teren, *(b + kolmo * q * z).T) for q in kroky]) for z in (1, -1))
         sklon = np.median((vlevo - vpravo) / (2 * kroky[:, None]), axis=0)
-        sklon = np.where(np.isfinite(most), 0, np.clip(sklon, -0.06, 0.06))
+        sklon = np.where(np.isfinite(pevne), 0, np.clip(sklon, -0.06, 0.06))
         sklon = gaussian_filter1d(sklon, 8, mode="nearest")
         cary.append(dict(cara=l["geometrie"], pul=pul, auta=pro_auta(l), s=s, body=b, smer=smer, sklon=sklon, na_moste=np.isfinite(most),
-                         mereno=np.where(np.isfinite(most), most, T.vyska_v(pilot, teren, *b.T))))
+                         pevne=np.isfinite(pevne), mereno=np.where(np.isfinite(pevne), pevne, T.vyska_v(pilot, teren, *b.T))))
     zac = np.cumsum([0] + [len(c["s"]) for c in cary])
     mereno, body = np.concatenate([c["mereno"] for c in cary]), np.concatenate([c["body"] for c in cary])
     patri = np.repeat(np.arange(len(cary)), np.diff(zac))
-    vaha = np.where(np.concatenate([c["na_moste"] for c in cary]), 1e4, 1.0)
+    vaha = np.where(np.concatenate([c["pevne"] for c in cary]), 1e4, 1.0)
 
     radky, tuhost = [], (VLNA / (2 * np.pi)) ** 4        # při této tuhosti se vlna délky VLNA zmenší na polovinu
     for a, b in zip(zac[:-1], zac[1:]):

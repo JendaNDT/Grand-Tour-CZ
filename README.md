@@ -17,6 +17,7 @@ Nástroj, který z veřejných dat připraví jeden čtverec mapy (1008 × 1008 
 | `stromy.json` | poloha, druh, výška a šířka koruny každého stromu a keře |
 | `znacky.glb` | dopravní značky a tabule podle dat města, i s nápisy |
 | `vybaveni.json` | poloha a natočení každé lampy, lavičky, koše a zaparkovaného auta |
+| `provoz.json` | jízdní pruhy, průjezdy křižovatkami, přednosti, přechody a trasy chodců |
 | `unreal_import.json` | očekávané rozměry a výšky, podle kterých import kontroluje sám sebe |
 | `silnice_x0_y0.json` | silnice, ulice s názvy, koleje, cesty, voda a zeleň; na mostech vedou ve výšce mostovky |
 | `ortofoto_x0_y0.jpg` | letecký snímek, podle kterého se pozná tráva a štěrk (ve hře vidět není) |
@@ -45,7 +46,7 @@ blender --background --factory-startup --python auta/radbuza.py
 python auta/zvuky.py
 ```
 
-Druhý skript spočítá zvuky motoru, startéru a dveří do `vystup/auta/zvuky/` (žádné nahrávky), s `--ukazka SOUBOR.wav` přidá krátkou jízdu na poslech. Pohyb nastupování je spočítaný přesně na dveře a volant Radbuzy: když se změní jejich rozměry, pusť po `radbuza.py` i `postava/clovek.py`.
+Druhý skript spočítá zvuky motoru, startéru, dveří, projíždějících aut, klaksonu a nárazu do `vystup/auta/zvuky/` (žádné nahrávky), s `--ukazka SOUBOR.wav` přidá krátkou jízdu na poslech. Pohyb nastupování je spočítaný přesně na dveře a volant Radbuzy: když se změní jejich rozměry, pusť po `radbuza.py` i `postava/clovek.py`.
 
 Do Unrealu ho postaví skript `do_unrealu/auto.py`, spouští se po `hrac.py` stejně jako import mapy. Ciferník rychloměru kreslí `python auta/ukazatel.py`. V projektu musí být zapnutý plugin ChaosVehiclesPlugin. Ovládání: E nastoupit a vystoupit (postava si ke dveřím dojde sama), W/S plyn a brzda, A/D řízení, mezerník ruční brzda, Tab kamera, L světla, Backspace postaví auto zpátky na kola.
 
@@ -74,6 +75,22 @@ Modely jsou vlastní a hotové soubory jsou ve `vystup/ulice/`. Lampy, lavičky 
 
 ```bash
 blender --background --factory-startup --python ulice/auta.py
+```
+
+## Doprava a chodci
+
+Po ulicích jezdí auta a chodí lidé. Kudy, počítá příprava mapy (`pipeline/doprava.py` a `pipeline/chodci.py`) ze silnic, značek a chodníků. Pruhy, přednosti a trasy chodců jsou proto odhad, semafory zatím chybí.
+
+Jak se auta a lidé chovají, je v jediném souboru `provoz/logika.py`. Do Unrealu ho převede skript `do_unrealu/doprava.py`, který se spouští jako poslední po `auto.py`. Stejný soubor se dá vyzkoušet i bez Unrealu:
+
+```bash
+python testy/test_provozu.py --minut 3
+```
+
+Osm různých chodců vyrobí Blender z hráčovy postavy, hotové soubory jsou ve `vystup/postava/chodci/`:
+
+```bash
+blender --background --factory-startup --python postava/chodci.py
 ```
 
 ## Prohlížení

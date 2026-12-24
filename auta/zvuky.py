@@ -1,4 +1,5 @@
-"""Vyrobí zvuky Radbuzy: motor ve čtyřech otáčkách, startování, vypnutí a dveře. Všechno je spočítané, žádná nahrávka.
+"""Vyrobí zvuky Radbuzy: motor ve čtyřech otáčkách, startování, vypnutí a dveře, a k tomu projíždějící auto a klakson
+pro ostatní řidiče. Všechno je spočítané, žádná nahrávka.
 
 Spuštění:  python auta/zvuky.py [-- --ukazka SOUBOR.wav]        (stačí numpy, trvá pár vteřin)
 Motor je čtyřválec: na dvě otáčky připadají čtyři zážehy. Každý zážeh je krátký tlakový pulz, který rozezní výfuk, sání a plech.
@@ -151,6 +152,34 @@ def dvere_zavrit():
                        (0.034, [(1250, .010, .07), (2350, .006, .05)], .16, (900, 5000), .010)])
 
 
+def projizdejici():
+    """Auto slyšené z ulice: hlavně hukot pneumatik a pod ním tichý motor. Smyčka."""
+    y = smycka(1700) / 0.20
+    n = len(y)
+    t = np.arange(n) / n
+    guma = pasmo(NAHODA.normal(size=n), 260, 1500, 1) + 0.35 * pasmo(NAHODA.normal(size=n), 1500, 5200, 1)
+    guma *= 1 + 0.10 * np.sin(2 * np.pi * 3 * t) + 0.07 * np.sin(2 * np.pi * 7 * t + 1)
+    hluk = pasmo(NAHODA.normal(size=n), 45, 160)
+    y = 0.42 * pasmo(y, None, 900) + guma / guma.std() + 0.45 * hluk / hluk.std()
+    return y * 0.16 / np.sqrt(np.mean(y ** 2))
+
+
+def klakson():
+    """Dva tóny najednou, jak troubí obyčejné auto, krátké dvojité zatroubení."""
+    t = np.arange(int(0.75 * SR)) / SR
+    y = sum(a * np.sign(np.sin(2 * np.pi * f * t)) * (0.6 + 0.4 * np.abs(np.sin(2 * np.pi * f * t))) for f, a in ((415, 1.0), (523, 0.9)))
+    y = pasmo(y, 380, 3600)
+    obalka = plynule(t / 0.012) * (1 - plynule((t - 0.17) / 0.03)) + plynule((t - 0.29) / 0.012) * (1 - plynule((t - 0.66) / 0.06))
+    return 0.24 * y / np.sqrt(np.mean(y ** 2)) * obalka
+
+
+def naraz():
+    """Rána plechu do plechu a za ní drobné sklo."""
+    return 0.7 * rana(1.1, [(0.000, [(62, .110, .55), (97, .080, .42), (171, .055, .25), (263, .040, .18), (447, .028, .14), (883, .020, .08)], .60, (120, 2600), .045),
+                            (0.018, [(1430, .030, .06), (2210, .022, .05), (3320, .016, .03)], .26, (900, 6500), .060),
+                            (0.090, [(3900, .050, .02), (5200, .040, .02), (6100, .030, .015)], .07, (3500, 9000), .160)])
+
+
 # ---------------------------------------------------------------- ukázka jízdy, míchá se stejně jako ve hře
 
 def smichej(smycky, otacky, plyn):
@@ -191,7 +220,8 @@ def zapis(soubor, y):
 def hlavni():
     CIL.mkdir(parents=True, exist_ok=True)
     zvuky = {f"S_Motor_{o}": smycka(o) for o in OTACKY}
-    zvuky.update(S_Startovani=startovani(), S_Vypnuti=vypnuti(), S_DvereOtevrit=dvere_otevrit(), S_DvereZavrit=dvere_zavrit())
+    zvuky.update(S_Startovani=startovani(), S_Vypnuti=vypnuti(), S_DvereOtevrit=dvere_otevrit(), S_DvereZavrit=dvere_zavrit(),
+                 S_Projizdejici=projizdejici(), S_Klakson=klakson(), S_Naraz=naraz())
     for jmeno, y in zvuky.items():
         zapis(CIL / f"{jmeno}.wav", y)
         popis = f"{len(y) / SR:.2f} s, špička {np.abs(y).max():.2f}"

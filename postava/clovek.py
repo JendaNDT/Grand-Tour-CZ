@@ -524,7 +524,7 @@ def osatky(o, cast, hladit):
     """Přiřadí body kostem a rozloží na ně látku (1 obrázek = 10 cm)."""
     s = o.data
     p = body_site(s)
-    w = vahy(cast, p)
+    w = cast(p) if callable(cast) else vahy(cast, p)
     if hladit:
         h = np.empty(len(s.edges) * 2, np.int32)
         s.edges.foreach_get("vertices", h)
@@ -576,24 +576,31 @@ def vyber(*objekty):
     bpy.context.view_layer.objects.active = objekty[0]
 
 
-def model():
+def model(casti=CASTI, nazev="SKM_Hrac", tvar=None):
+    """Složí postavu z částí. Část může mít navíc jméno části (nebo funkci), po které převezme váhy kostí.
+
+    tvar: funkce, která hotové body posune (jiná postava na stejné kostře)."""
     dily = []
-    for jmeno, f, od, do, h, ratio, l, hladit in CASTI:
+    for jmeno, f, od, do, h, ratio, l, hladit, *vazba in casti:
         o = objekt(jmeno, *povrch(f, od, do, h), (l,))
         vyber(o)
         d = o.modifiers.new("mene", "DECIMATE")
         d.ratio = ratio
         bpy.ops.object.modifier_apply(modifier="mene")
-        p = osatky(o, jmeno, hladit)
+        osatky(o, vazba[0] if vazba else jmeno, hladit)
         print(f"  {jmeno}: {len(o.data.vertices)} bodů")
         dily.append(o)
     o = oci()
     osatky(o, "oci", 0)
     dily.append(o)
+    if tvar:
+        for o in dily:
+            o.data.vertices.foreach_set("co", tvar(body_site(o.data)).ravel())
+            o.data.update()
     vyber(*dily)
     bpy.ops.object.join()
     o = bpy.context.view_layer.objects.active
-    o.name = o.data.name = "SKM_Hrac"
+    o.name = o.data.name = nazev
     return o
 
 
@@ -1123,4 +1130,5 @@ def hlavni():
     print("HOTOVO", CIL)
 
 
-hlavni()
+if __name__ == "__main__":
+    hlavni()

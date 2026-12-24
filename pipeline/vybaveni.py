@@ -130,8 +130,8 @@ class Vybaveni:
         shapely.prepare(self.vozovky)
         koleje = [d[k] for k in ("voda", "tramvaj", "kolejiste") if k in d]
         stavby = [mistni(self.pilot, vozovky._pudorys(o)) for o in ostatni if len(o.strechy)]
-        kmeny = [Point(s["x"], s["y"]).buffer(0.55) for s in porost if s["druh"] != "ker"]
-        self.zakaz = self._rastr([self.vozovky.buffer(OD_OBRUBNIKU)] + [g.buffer(0.35) for g in koleje] + self.podjezdy + [g.buffer(0.25) for g in self.domy + stavby] + kmeny)
+        self.stromy = [Point(s["x"], s["y"]) for s in porost if s["druh"] != "ker"]
+        self.zakaz = self._rastr([self.vozovky.buffer(OD_OBRUBNIKU)] + [g.buffer(0.35) for g in koleje] + self.podjezdy + [g.buffer(0.25) for g in self.domy + stavby] + [s.buffer(0.55) for s in self.stromy])
         self.dalka, self.nejblizsi = distance_transform_edt(self.zakaz, return_indices=True)
         self.dalka *= KROK
         # Jak daleko je volno, když se políčko samo počítá jako volné: kvůli lavičkám.

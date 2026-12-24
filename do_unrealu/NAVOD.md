@@ -33,18 +33,21 @@ Všechno klikáš jen jednou. Umět programovat nepotřebuješ.
 3. Pokud se Unreal zeptá na uložení rozdělané práce, ulož ji.
 4. Počkej, až se objeví okno s výsledkem. Editor mezitím může vypadat zamrzle.
 
-## 6. Přidej postavu a auto
+## 6. Přidej postavu, auto a provoz
 
-Když okno hlásí **Mapa je hotová**, spusť stejným způsobem (**Tools > Execute Python Script…**) ještě dva soubory ze složky `do_unrealu`, v tomhle pořadí:
+Když okno hlásí **Mapa je hotová**, spusť stejným způsobem (**Tools > Execute Python Script…**) ještě tři soubory ze složky `do_unrealu`, v tomhle pořadí:
 
 1. `hrac.py` přidá postavu, ovládání a ukazatel rychlosti.
 2. `auto.py` přidá auto.
+3. `doprava.py` přidá jedoucí auta a chodce. Trvá asi minutu.
 
-Žádné okno na konci neukážou. Výsledek je v souborech `posledni_hrac.txt` a `posledni_auto.txt` tamtéž, první řádek má být **Hráč je hotový.** a **Auto je hotové.**
+Žádné okno na konci neukážou. Výsledek je v souborech `posledni_hrac.txt`, `posledni_auto.txt` a `posledni_doprava.txt` tamtéž, první řádek má být **Hráč je hotový.**, **Auto je hotové.** a **Doprava a chodci jsou hotoví.**
 
 ## 7. Projdi a projeď se po Plzni
 
 Klikni nahoře na zelený trojúhelník (**Play**). Stojíš na náměstí Republiky, koukáš na katedrálu a pět metrů před tebou stojí červená Radbuza. Hru ukončíš klávesou **Esc**.
+
+Po ulicích jezdí auta a chodí lidé. Když se autu postavíš do cesty, zastaví a po chvíli zatroubí. Do aut i do lidí se dá narazit.
 
 | Klávesa pěšky | Co dělá |
 |---|---|
@@ -78,6 +81,6 @@ Skript sám měří, jestli modely mají správnou polohu a velikost. Když něc
 
 ## Co v mapě zatím není
 
-Chybí jedoucí auta, lidé a semafory. Lampy zatím nesvítí a do zaparkovaných aut se nedá nastoupit. Na mostech nejsou zvednuté chodníky.
+Chybí semafory, tramvaje a řidiči v jedoucích autech. Lampy zatím nesvítí a do zaparkovaných aut se nedá nastoupit. Na mostech nejsou zvednuté chodníky.
 
 Tvary domů, poloha stromů, lamp a dopravních značek odpovídají skutečnosti. Barvy domů, okna, obchody, druhy stromů a lamp, lavičky, zaparkovaná auta, přechody a čáry na silnicích jsou vymyšlené, šířky silnic odhadnuté.

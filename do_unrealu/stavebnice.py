@@ -96,11 +96,11 @@ def importuj_model(soubor, slozka, jmeno):
     return model
 
 
-def importuj_postavu(soubor, slozka, jmeno):
-    """Model s vlastní kostrou a s tvarem pro fyziku."""
+def importuj_postavu(soubor, slozka, jmeno, kostra=None):
+    """Model s kostrou a s tvarem pro fyziku. Bez `kostra` dostane vlastní."""
     cesta = slozka + "/" + jmeno
     stary = L.load_asset(cesta) if L.does_asset_exist(cesta) else None
-    kostra = stary.get_editor_property("skeleton") if stary else None
+    kostra = kostra or (stary.get_editor_property("skeleton") if stary else None)
     volby = nastav(unreal.FbxImportUI(), dict(
         import_mesh=True, import_materials=False, import_textures=False, import_animations=False, import_as_skeletal=True,
         automated_import_should_detect_type=False, mesh_type_to_import=unreal.FBXImportType.FBXIT_SKELETAL_MESH, create_physics_asset=False))
@@ -213,10 +213,19 @@ class Material:
                 self.spoj(co, u, kam)
         return u
 
+    def vypocet(self, popis, kod, vysledek, **vstupy):
+        """Uzel s vlastním výpočtem. `vysledek`: kolik čísel vrací (1 až 3)."""
+        u = self.uzel("Custom", code=kod, description=popis, output_type=getattr(unreal.CustomMaterialOutputType, "CMOT_FLOAT{}".format(vysledek)))
+        u.set_editor_property("inputs", [nastav(unreal.CustomInput(), dict(input_name=j)) for j in vstupy])
+        for jmeno, zdroj in vstupy.items():
+            self.spoj(zdroj, u, jmeno)
+        return u
+
     def vystup(self, odkud, vlastnost, vyvod=""):
         if isinstance(odkud, tuple):
             odkud, vyvod = odkud
-        self.E.connect_material_property(odkud, vyvod, getattr(unreal.MaterialProperty, "MP_" + vlastnost))
+        if not self.E.connect_material_property(odkud, vyvod, getattr(unreal.MaterialProperty, "MP_" + vlastnost)):
+            raise Chyba("V materiálu {} nejde připojit výstup {}.".format(self.m.get_name(), vlastnost))
 
     def hotovo(self, **hodnoty):
         nastav(self.m, hodnoty)

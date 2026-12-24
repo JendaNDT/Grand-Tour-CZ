@@ -430,7 +430,12 @@ def rozmisti_stromy(svet, soubor, typy, popis):
 
 LAKY = [(0.62, 0.63, 0.63), (0.62, 0.63, 0.63), (0.33, 0.345, 0.36), (0.33, 0.345, 0.36), (0.075, 0.08, 0.088), (0.075, 0.08, 0.088), (0.012, 0.012, 0.014),
         (0.012, 0.012, 0.014), (0.016, 0.05, 0.16), (0.10, 0.20, 0.34), (0.30, 0.012, 0.014), (0.03, 0.075, 0.05), (0.42, 0.36, 0.25)]      # barvy laků, častější jsou dvakrát
-SPZ_V_OBRAZKU = 8
+SPZ_V_OBRAZKU = 4, 16        # sloupců a řad v obrázku T_spz
+
+
+def vyber_spz(kolikata):
+    """Výpočet pro materiál: místo v obrázku značek pro značku číslo `kolikata` (vzorec)."""
+    return "const float n = {2};\nreturn (saturate(U) + float2(fmod(n, {0}.0), floor(n / {0}.0))) / float2({0}.0, {1}.0);".format(*SPZ_V_OBRAZKU, kolikata)
 
 
 def materialy_ulic():
@@ -442,6 +447,7 @@ def materialy_ulic():
     hotove = {"znacky": m.hotovo()}
 
     # Barva je v bodech modelu, drsnost a kovovost v souřadnicích obrázku. Lak má k drsnosti přičtené 2 a barvu dostane podle kusu.
+    # Ke kovovosti aut je přičtené, co se na jedoucím autě hýbe nebo svítí (viz ulice/auta.py), tady se to jen odečte.
     m = Material("M_Ulice")
     uv = m.uzel("TextureCoordinate")
     m.vystup(m.barva_bodu(), V.MP_BASE_COLOR)
@@ -455,11 +461,11 @@ def materialy_ulic():
     m.vystup(m.vypocet("Lak", "const float3 p[{0}] = {{ {1} }};\nreturn U.x > 1.5 ? p[min((int)(N * {0}), {2})] : B;".format(len(LAKY), barvy, len(LAKY) - 1), 3,
                        U=uv, N=nahoda, B=m.barva_bodu()), V.MP_BASE_COLOR)
     m.vystup(m.uzel("ComponentMask", {"": m.vypocet("Drsnost", "return float2(U.x > 1.5 ? U.x - 2.0 : U.x, 0);", 2, U=uv)}, r=True, g=False, b=False, a=False), V.MP_ROUGHNESS)
-    m.vystup(m.uzel("ComponentMask", {"": uv}, r=False, g=True, b=False, a=False), V.MP_METALLIC)
+    m.vystup(m.uzel("ComponentMask", {"": m.vypocet("Kovovost", "return float2(U.y - 2.0 * floor((U.y + 0.02) / 2.0), 0);", 2, U=uv)}, r=True, g=False, b=False, a=False), V.MP_METALLIC)
     hotove["auto"] = m.hotovo()
 
     m = Material("M_ZaparkovaneSPZ")
-    kde = m.vypocet("VyberSPZ", "return float2(U.x, (saturate(U.y) + floor(frac(N * 7.31) * {0}.0)) / {0}.0);".format(SPZ_V_OBRAZKU), 2,
+    kde = m.vypocet("VyberSPZ", vyber_spz("floor(frac(N * 7.31) * {}.0)".format(SPZ_V_OBRAZKU[0] * SPZ_V_OBRAZKU[1])), 2,
                     U=m.uzel("TextureCoordinate"), N=m.uzel("PerInstanceRandom"))
     m.vystup((m.obrazek("Barva", t["T_spz"], kde), "RGB"), V.MP_BASE_COLOR)
     m.vystup(m.cislo(0.4), V.MP_ROUGHNESS)
@@ -468,17 +474,19 @@ def materialy_ulic():
 
 
 def _jednoduche_kolize(model, tvary):
-    """Do lamp, laviček a aut se naráží podle kvádrů a válců z popisu modelů, je to rychlejší než podle celého tvaru."""
-    kvadry, valce = [], []
+    """Do lamp, laviček a aut se naráží podle kvádrů, válců a koulí z popisu modelů, je to rychlejší než podle celého tvaru."""
+    kvadry, valce, koule = [], [], []
     for i, t in enumerate(tvary):
         x, y, z = (v * 100 for v in t["stred"])
         if t["tvar"] == "kvadr":
             a, b, c = (v * 100 for v in t["rozmer"])
             kvadry.append("(Center=(X={},Y={},Z={}),X={},Y={},Z={},Name=\"k{}\")".format(x, y, z, a, b, c, i))
+        elif t["tvar"] == "koule":
+            koule.append("(Center=(X={},Y={},Z={}),Radius={},Name=\"o{}\")".format(x, y, z, t["polomer"][0] * 100, i))
         else:
             r, h = t["polomer"] * 100, t["vyska"] * 100
             valce.append("(Center=(X={},Y={},Z={}),Radius={},Length={},Name=\"v{}\")".format(x, y, z, r, max(h - 2 * r, 1), i))
-    casti = ["{}=({})".format(jmeno, ",".join(kusy)) for jmeno, kusy in (("BoxElems", kvadry), ("SphylElems", valce)) if kusy]
+    casti = ["{}=({})".format(jmeno, ",".join(kusy)) for jmeno, kusy in (("BoxElems", kvadry), ("SphylElems", valce), ("SphereElems", koule)) if kusy]
     tvar = unreal.KAggregateGeom()
     tvar.import_text("({})".format(",".join(casti)))
     telo = model.get_editor_property("body_setup")

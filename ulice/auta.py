@@ -1,8 +1,9 @@
-"""Vyrobí zaparkovaná auta: čtyři karoserie odvozené z naší Radbuzy (auta/radbuza.py), nic cizího.
+"""Vyrobí auta do ulic, zaparkovaná i jezdící: čtyři karoserie odvozené z naší Radbuzy (auta/radbuza.py), nic cizího.
 
 Spuštění:  blender --background --factory-startup --python ulice/auta.py
 Výsledek je ve vystup/ulice: auta.glb a auta.json. Auta jsou z jednoho kusu, bez vnitřku a s tmavými skly. Barvu laku a SPZ
-vybírá až materiál v Unrealu pro každý kus zvlášť: lak má v souřadnicích obrázku drsnost zvětšenou o 2.
+vybírá až materiál v Unrealu pro každý kus zvlášť: lak má v souřadnicích obrázku drsnost zvětšenou o 2. Ke kovovosti je
+přičtené, co se na jedoucím autě hýbe nebo svítí: 2 = kolo, 4 = zadní světlo, 6 = přední světlo, 8 = blinkr.
 Názvy karoserií jsou po plzeňských řekách. Osy modelu: x = dopředu, y = doprava, z = nahoru.
 """
 import json
@@ -21,6 +22,7 @@ from pipeline import glb  # noqa: E402
 
 CIL = KOREN / "vystup" / "ulice"
 VNITREK = ("Vnitrek", "Calouneni")
+KOLO, ZADNI_SVETLO, PREDNI_SVETLO, BLINKR = 2, 4, 6, 8
 KONEC, ZACATEK = -2.19, -0.30            # konec auta a místo za prostředním sloupkem, odkud se karoserie začíná lišit
 
 
@@ -84,7 +86,9 @@ def _zjednodus():
 
 
 def cele_auto():
-    """Postaví Radbuzu stejně jako pro hráče, ale spojí ji do jednoho kusu a zahodí, co zvenku vidět není."""
+    """Postaví Radbuzu stejně jako pro hráče, ale spojí ji do jednoho kusu a zahodí, co zvenku vidět není.
+
+    Vrátí i číslo, které u každého trojúhelníku říká, co se na jedoucím autě hýbe nebo svítí."""
     _zjednodus()
     telo, dvere = R.karoserie()
     dily, dily_dveri, skla, sklo_dveri, svetla = R.ozdoby()
@@ -95,13 +99,17 @@ def cele_auto():
         b, n, uv, latka = _pole(o)
         s = b.mean(1)
         uvnitr = np.isin(latka, VNITREK) | ((np.abs(s[:, 1]) < .775) & (s[:, 0] > -.35) & (s[:, 0] < .70) & (s[:, 2] > .29) & (s[:, 2] < .80))
-        casti.append(tuple(p[~uvnitr] for p in (b, n, uv, latka)))
+        vpredu = s[:, 0] > 0
+        kod = np.select([latka == "SvetloZadni", (latka == "SvetloPredni") & vpredu, (latka == "Blinkr") | (latka == "SvetloPredni")],
+                        [ZADNI_SVETLO, PREDNI_SVETLO, BLINKR], 0)               # světlý pruh v zadním světle slouží jako blinkr
+        casti.append(tuple(p[~uvnitr] for p in (b, n, uv, latka, kod)))
     R.vyhlad(kolo)
     for x in (R.NAPRAVA, -R.NAPRAVA):
         for strana in (1, -1):
             kolo.matrix_world = Matrix.Translation((x, strana * R.ROZCHOD, R.KOLO)) @ Matrix.Rotation(math.pi if strana > 0 else 0, 4, "Z")
-            casti.append(_pole(kolo))
-    return tuple(np.concatenate([c[i] for c in casti]) for i in range(4))
+            pole = _pole(kolo)
+            casti.append((*pole, np.full(len(pole[0]), KOLO)))
+    return tuple(np.concatenate([c[i] for c in casti]) for i in range(5))
 
 
 def pretvor(f, b, n):
@@ -126,13 +134,14 @@ def cast(material, b, n, uv, barvy):
 
 def hlavni():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    b, n, uv, latka = cele_auto()
+    b, n, uv, latka, kod = cele_auto()
     barvy, vlastnosti = np.zeros((len(b), 3)), np.zeros((len(b), 2))
     for jmeno, (barva, kov, drsnost, _) in R.MATERIALY.items():
         ano = latka == jmeno
         lak = jmeno in ("Lak", "LakStrechy")
         barvy[ano] = 255 if lak else 255 * np.power(barva, 1 / 2.2)
         vlastnosti[ano] = (drsnost + (2 if lak else 0), kov)
+    vlastnosti[:, 1] += kod
     spz = latka == "Znacka"
     rohy = lambda p: np.repeat(p[:, None], 3, 1)
     modely, popis = {}, {}
@@ -147,12 +156,13 @@ def hlavni():
         zad = float(f(np.array([[R.KABINA.zadek(np.array(1.25)), 0, 1.25]]))[0, 0])
         kolize = [dict(tvar="kvadr", stred=[(lo[0] + hi[0]) / 2, 0, .58], rozmer=[hi[0] - lo[0], 1.72, .76]),
                   dict(tvar="kvadr", stred=[(zad + .45) / 2, 0, (.90 + strecha) / 2], rozmer=[.45 - zad, 1.36, strecha - .90])]
+        kolize += [dict(tvar="koule", stred=[x, y, R.KOLO], polomer=[R.KOLO]) for x in (-R.NAPRAVA, R.NAPRAVA) for y in (-R.ROZCHOD, R.ROZCHOD)]
         popis[jmeno] = dict(od=[round(float(lo[0]), 3), round(float(-hi[1]), 3), 0.0], do=[round(float(hi[0]), 3), round(float(-lo[1]), 3), round(strecha, 3)],
                             trojuhelniku=sum(len(c[4]) for c in casti), kolize=[{k: v if k == "tvar" else [round(float(q), 3) for q in v] for k, v in c.items()} for c in kolize])
         print(f"AUTO {jmeno}: {popis[jmeno]['trojuhelniku']} trojúhelníků, délka {hi[0] - lo[0]:.2f} m, šířka {hi[1] - lo[1]:.2f} m, střecha {strecha:.2f} m")
     CIL.mkdir(parents=True, exist_ok=True)
     glb.zapis(CIL / "auta.glb", modely, {"auto": (255, 255, 255), "spz": (255, 255, 255)})
-    (CIL / "auta.json").write_text(json.dumps(dict(jednotky="metry", naprava=R.NAPRAVA, rozchod=R.ROZCHOD, modely=popis), ensure_ascii=False, indent=1), encoding="utf-8")
+    (CIL / "auta.json").write_text(json.dumps(dict(jednotky="metry", naprava=R.NAPRAVA, rozchod=R.ROZCHOD, polomer_kola=R.KOLO, modely=popis), ensure_ascii=False, indent=1), encoding="utf-8")
     print("HOTOVO", CIL / "auta.glb")
 
 
