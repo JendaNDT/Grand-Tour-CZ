@@ -31,6 +31,12 @@ Ruční postup je v `do_unrealu/NAVOD.md`. Když běžíš přímo na počítač
 
 Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes příkazovou řádku (krok 3) zatím vyzkoušená není. Po každé úpravě skriptu pusť i `testy/test_importu.py`. Po změně terénu nebo mostů nech ve spuštěné hře postavu přejít konce mostů: zaseknutí o hranu kontroly v Pythonu neodhalí.
 
+## Auto a zkoušky ve hře
+
+- Model: `blender --background --factory-startup --python auta/radbuza.py` (Blender je v `C:\Program Files\Blender Foundation\Blender 5.3`), s `-- --obrazky SLOŽKA` ho i vykreslí. Pak pusť `do_unrealu/auto.py` v editoru, výsledek je v `do_unrealu/posledni_auto.txt`.
+- Větší změny zkoušej v kopii projektu (`git clone` složky `GrandTourCZ` do dočasné složky), ne v Jendově otevřeném editoru. Skript bez okna pustí `UnrealEditor-Cmd.exe <projekt> -run=pythonscript -script=<soubor> -AllowCommandletRendering -unattended`, hru `UnrealEditor.exe <projekt> -RenderOffscreen -unattended -ExecCmds="py <soubor>"`. Klávesy ve hře mačká konzolový příkaz `Input.+key W 1` a `Input.-key W`.
+- Projekt `GrandTourCZ` má vlastní místní Git. Před změnou a po ní v něm udělej commit, do veřejného repozitáře ho neposílej.
+
 ## Pravidla
 
 - Když neprojde kontrola, hledej příčinu. Limity a `TOLERANCE_CM` nezvyšuj jen proto, aby prošla.

@@ -36,6 +36,22 @@ Všechno klikáš jen jednou. Umět programovat nepotřebuješ.
 
 Když okno hlásí **Mapa je hotová**, klikni nahoře na zelený trojúhelník (**Play**). Stojíš na náměstí Republiky a koukáš na katedrálu. Chodí se klávesami **W A S D**, skáče mezerníkem a hru ukončíš klávesou **Esc**.
 
+## 7. Přidej auto
+
+1. V menu **Edit > Plugins** najdi **ChaosVehiclesPlugin**, zaškrtni ho a klikni na **Restart Now**. Bez něj auto nejezdí.
+2. V menu **Tools** vyber **Execute Python Script…** a otevři soubor `auto.py` ze složky `do_unrealu`. Žádné okno na konci neukáže, výsledek je v souboru `do_unrealu\posledni_auto.txt`. První řádek má být **Auto je hotové.**
+3. Klikni na **Play**. Červená Radbuza stojí pět metrů před tebou.
+
+| Klávesa | Co dělá |
+|---|---|
+| **E** | nastoupit a vystoupit (vystoupit jde, až když auto skoro stojí) |
+| **W**, **S** | plyn a brzda, vestoje couvání |
+| **A**, **D** | řízení |
+| **mezerník** | ruční brzda |
+| **Tab** | kamera za autem, nebo zepředu bez auta v záběru |
+| **L** | světla |
+| **Backspace** | postaví převrácené auto na kola |
+
 ## Když se něco nepovede
 
 Skript sám měří, jestli modely mají správnou polohu a velikost. Když něco nesedí, napíše to do okna i do souboru `do_unrealu\posledni_import.txt`. Pošli Claudovi jeho obsah.
@@ -46,8 +62,8 @@ Skript sám měří, jestli modely mají správnou polohu a velikost. Když něc
 | Položku v menu pořád nevidíš | Do pole **Cmd** dole v editoru napiš `py "C:\cesta\k\do_unrealu\importuj.py"` se svou skutečnou cestou. |
 | „Nenašel jsem data“ | Složky `do_unrealu` a `vystup` nejsou vedle sebe. Rozbal ZIP znovu celý. |
 | Obraz je první minuty tmavý, šedý nebo se seká | Unreal připravuje materiály. Počkej, až dole vpravo zmizí počítadlo. |
-| Chceš import zopakovat | Spusť skript znovu. Své objekty nahradí, tvoje nechá být. |
+| Chceš import zopakovat | Spusť skript znovu. Své objekty nahradí, tvoje i auto nechá být. |
 
 ## Co v mapě zatím není
 
-Domy mají jednobarevné zdi a střechy, chybí stromy, auta i lidé. Silnice vidíš jen na leteckém snímku, takže zblízka je zem rozmazaná.
+Domy mají jednobarevné zdi a střechy, chybí stromy, doprava i lidé. Silnice vidíš jen na leteckém snímku, takže zblízka je zem rozmazaná.

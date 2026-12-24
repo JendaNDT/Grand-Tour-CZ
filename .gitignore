@@ -5,3 +5,4 @@ __pycache__/
 venv/
 .venv/
 do_unrealu/posledni_import.txt
+do_unrealu/posledni_auto.txt

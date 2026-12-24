@@ -22,6 +22,16 @@ Nástroj, který z veřejných dat připraví jeden čtverec mapy (1008 × 1008 
 
 Postup krok za krokem je v [do_unrealu/NAVOD.md](do_unrealu/NAVOD.md).
 
+## Auto
+
+Radbuza je smyšlené české auto. Model vyrobí Blender (vyzkoušeno na 5.3), hotové soubory jsou ve `vystup/auta/radbuza/`:
+
+```bash
+blender --background --factory-startup --python auta/radbuza.py
+```
+
+Do Unrealu ho postaví skript `do_unrealu/auto.py`, spouští se stejně jako import mapy. V projektu musí být zapnutý plugin ChaosVehiclesPlugin. Ovládání: E nastoupit a vystoupit, W/S plyn a brzda, A/D řízení, mezerník ruční brzda, Tab kamera, L světla, Backspace postaví auto zpátky na kola.
+
 ## Prohlížení
 
 Stáhni si projekt a dvojklikem otevři `nahled/index.html`. Potřebuješ jen prohlížeč a internet.
