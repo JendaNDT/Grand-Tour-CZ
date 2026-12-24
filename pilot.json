@@ -1,0 +1,10 @@
+{
+  "nazev": "plzen_centrum",
+  "popis": "Centrum Plzně od náměstí Republiky po Plzeňský Prazdroj",
+  "vychod_0": 382976,
+  "sever_0": 5511336,
+  "velikost_m": 1008,
+  "vyska_min_m": 80,
+  "vyska_max_m": 1680,
+  "vyska_pocatku_m": 300
+}

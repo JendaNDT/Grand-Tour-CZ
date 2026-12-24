@@ -1,0 +1,158 @@
+{
+  "nazev": "plzen_centrum",
+  "popis": "Centrum Plzně od náměstí Republiky po Plzeňský Prazdroj",
+  "souradnicovy_system": "ETRS89 / UTM 33N (EPSG:25833), výšky Bpv",
+  "roh_jihozapad": [
+    382976,
+    5511336
+  ],
+  "velikost_m": 1008,
+  "souhrn": {
+    "budov": 829,
+    "mostu_a_zdi": 234,
+    "ulic_km": 18.6,
+    "teren_od_m": 299.8,
+    "teren_do_m": 321.9,
+    "nejvyssi_budova_m": 100.7,
+    "zastaveno_procent": 24.0,
+    "objektu_nad_zemi": 60
+  },
+  "kontroly": [
+    {
+      "nazev": "Přesnost převodu souřadnic",
+      "hodnota": 3.5,
+      "jednotka": "cm",
+      "mez": 5,
+      "v_poradku": true,
+      "vysvetleni": "Udávaná přesnost převodu s korekční mřížkou ČÚZK."
+    },
+    {
+      "nazev": "Ztráta při uložení výškové mapy",
+      "hodnota": 1.221,
+      "jednotka": "cm",
+      "mez": 1.3,
+      "v_poradku": true,
+      "vysvetleni": "Největší rozdíl mezi terénem a uloženým souborem pro Unreal."
+    },
+    {
+      "nazev": "Úroveň země pod budovami",
+      "hodnota": 0.113,
+      "jednotka": "m",
+      "mez": 0.5,
+      "v_poradku": true,
+      "vysvetleni": "Typický rozdíl mezi zemí podle města Plzně a terénem ČÚZK."
+    },
+    {
+      "nazev": "Vodorovný posun střech",
+      "hodnota": 0.107,
+      "jednotka": "m",
+      "mez": 0.75,
+      "v_poradku": true,
+      "vysvetleni": "Proti nezávislému povrchu ČÚZK, porovnáno 220151 míst."
+    },
+    {
+      "nazev": "Výškový rozdíl střech",
+      "hodnota": -0.093,
+      "jednotka": "m",
+      "mez": 0.5,
+      "v_poradku": true,
+      "vysvetleni": "Typický rozdíl výšky střech proti povrchu ČÚZK."
+    },
+    {
+      "nazev": "Ulice vedoucí skrz domy",
+      "hodnota": 0.427,
+      "jednotka": "%",
+      "mez": 3,
+      "v_poradku": true,
+      "vysvetleni": "Podíl délky ulic pod půdorysem budovy (průjezdy a podloubí jsou v pořádku)."
+    },
+    {
+      "nazev": "Zdvojené vozovky",
+      "hodnota": 0.07,
+      "jednotka": "%",
+      "mez": 1,
+      "v_poradku": true,
+      "vysvetleni": "Podíl délky, kde by dvě vozovky ležely na sobě."
+    }
+  ],
+  "objekty_nad_zemi": [
+    "00000002023002092",
+    "00000002023002091",
+    "00000002023002090",
+    "00000002023002089",
+    "00000002023002088",
+    "00000002023002087",
+    "00000002023002079",
+    "00000002023002078",
+    "00000002023002077",
+    "00000002023003077",
+    "00000002023003076",
+    "00000002023003074",
+    "00000002023003073",
+    "00000002023003072",
+    "00000002023003071",
+    "00000002023003070",
+    "00000002023003069",
+    "00000002023003068",
+    "00000002023003067",
+    "00000002023003066",
+    "00000002023003065",
+    "00000002023003064",
+    "00000002023003063",
+    "00000002023003062",
+    "00000002023003061",
+    "00000002023003060",
+    "00000002023003059",
+    "00000002023003058",
+    "00000002023003057",
+    "00000002023003056",
+    "00000002023003055",
+    "00000002023003054",
+    "00000002023003053",
+    "00000002023003052",
+    "00000002023003051",
+    "00000002023003050",
+    "00000002023003049",
+    "00000002023003048",
+    "00000002023003047",
+    "00000002023003046",
+    "00000002023003045",
+    "00000002023003018",
+    "00000002023003017",
+    "00000002023001995",
+    "00000002023001994",
+    "00000002023001993",
+    "00000002023001992",
+    "00000002023200023",
+    "00000002023200024",
+    "00000000000306347",
+    "00000000000306346",
+    "00000000000306345",
+    "00000000000306344",
+    "00000002023200009",
+    "00000002023200022",
+    "00000002023200012",
+    "00000002023002000",
+    "00000002023200026",
+    "00000002023001985",
+    "00000002023001961"
+  ],
+  "unreal": {
+    "poznamka": "Zatím nevyzkoušeno v editoru, ověříme při prvním importu.",
+    "vyskova_mapa": "teren_x0_y0.png",
+    "landscape_scale": [
+      100,
+      100,
+      312.5
+    ],
+    "landscape_location_cm": [
+      -50400,
+      -50400,
+      58000.0
+    ]
+  },
+  "zdroje": [
+    "Terén, ortofoto, silnice a zeleň © ČÚZK, CC BY 4.0",
+    "3D model budov 2024: Město Plzeň, otevřená data"
+  ]
+}

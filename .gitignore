@@ -1,0 +1,6 @@
+# Stažená surová data – kdykoli je lze stáhnout znovu příkazem priprav_mapu.py
+data/
+__pycache__/
+*.pyc
+venv/
+.venv/

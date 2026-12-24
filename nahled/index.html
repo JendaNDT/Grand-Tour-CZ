@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Centrum Plzně ve 3D</title>
+<meta name="claude:search" content="Otáčecí 3D mapa jednoho čtverečního kilometru centra Plzně z otevřených dat, od náměstí Republiky po Prazdroj. Dá se posouvat a přibližovat, zapínat letecký snímek, budovy, silnice a názvy ulic a klepnutím zjistit výšku budovy. Pod mapou jsou výsledky kontroly přesnosti. Vypadá jako model města s modrými dopravními cedulemi.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1420);--ink:light-dark(#10202f,#eef4fa);--sky:light-dark(#b9d9ee,#152739);--blue:#0b56a4;--blue2:light-dark(#0b56a4,#7db8f2);--line:light-dark(#c9d6e2,#2a3d50);--yellow:#ffd100}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Segoe UI",sans-serif;overflow-x:clip}
+#mapa{position:relative;height:74svh;min-height:420px;background:var(--sky);overflow:hidden}
+#mapa canvas{display:block;width:100%;height:100%}
+header{position:absolute;left:12px;top:12px;max-width:min(420px,calc(100% - 24px));background:var(--blue);color:#fff;border:2px solid #fff;border-radius:10px;padding:10px 16px 12px;pointer-events:none}
+h1,h2{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(26px,5vw,38px)}
+header p{margin:4px 0 0;font-size:15px;line-height:1.35}
+#info{position:absolute;left:12px;bottom:12px;max-width:calc(100% - 24px);background:var(--yellow);color:#10202f;border-radius:8px;padding:8px 14px;font-weight:600;pointer-events:none}
+#stav{position:absolute;inset:0;display:grid;place-items:center;font-weight:600;pointer-events:none;text-align:center;padding:24px}
+nav{display:flex;flex-wrap:wrap;gap:8px;padding:12px max(12px,2vw);background:var(--blue)}
+button{font:600 16px Barlow,"Segoe UI",sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:2px solid #fff;background:transparent;color:#fff;cursor:pointer}
+button[aria-pressed=true]{background:#fff;color:#0b56a4}
+button:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+nav span{flex:1 1 12px}
+@media(max-width:700px){nav span{flex:1 0 100%;height:0}nav button{padding:0 10px;flex:1 1 auto}}
+main{padding:clamp(24px,4vw,48px) max(16px,4vw);max-width:1240px;margin:auto;display:grid;gap:clamp(28px,5vw,64px);grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+h2{font-size:clamp(24px,3.4vw,32px);margin-bottom:12px}
+dl{margin:0}
+dl div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 16px;padding:10px 0;border-top:1px solid var(--line)}
+dt{font-weight:600}dd{margin:0}
+dd.h{font:600 22px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;color:var(--blue2);white-space:nowrap;text-align:right}
+dd.v{grid-column:1/-1;font-size:15px}
+footer{padding:0 max(16px,4vw) 32px;max-width:1240px;margin:auto;font-size:14px}
+</style>
+</head>
+<body>
+<section id="mapa" aria-label="3D mapa centra Plzně">
+  <header><h1>Centrum Plzně ve 3D</h1><p>Od náměstí Republiky po Prazdroj, 1 × 1 km skutečných dat</p></header>
+  <div id="stav">Načítám mapu…</div>
+  <div id="info">Klepni na budovu a uvidíš její výšku</div>
+</section>
+<nav aria-label="Ovládání mapy">
+  <button id="v-foto" aria-pressed="true">Letecký snímek</button>
+  <button id="v-domy" aria-pressed="true">Budovy</button>
+  <button id="v-silnice" aria-pressed="true">Silnice</button>
+  <button id="v-nazvy" aria-pressed="true">Názvy ulic</button>
+  <span></span>
+  <button id="k-celek">Celek</button>
+  <button id="k-namesti">Náměstí</button>
+  <button id="k-prazdroj">Prazdroj</button>
+</nav>
+<main>
+  <section><h2>Sedí to na sebe?</h2><dl id="kontroly"></dl></section>
+  <section><h2>Co v mapě je</h2><dl id="souhrn"></dl></section>
+</main>
+<footer>Terén, letecký snímek, silnice a voda © ČÚZK, CC BY 4.0. Budovy, mosty a zdi: 3D model 2024, otevřená data města Plzně. Šířky silnic jsou zatím odhad podle typu.</footer>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="data.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),M=window.MAPA,cislo=(v,d)=>v.toLocaleString('cs-CZ',{maximumFractionDigits:d});
+const radek=(cil,nazev,hodnota,popis)=>{const d=document.createElement('div');for(const[t,c,x]of[['dt','',nazev],['dd','h',hodnota],['dd','v',popis]]){if(!x)continue;const e=document.createElement(t);e.className=c;e.textContent=x;d.append(e)}cil.append(d)};
+if(!M||!window.THREE){$('stav').textContent='Mapu se nepodařilo načíst. Zkontroluj připojení k internetu.'}
+else{
+for(const k of M.kontroly)radek($('kontroly'),k.nazev,cislo(k.hodnota,2)+' '+k.jednotka,(k.v_poradku?'V pořádku':'Nesedí')+', limit '+cislo(k.mez,2)+' '+k.jednotka+'. '+k.vysvetleni);
+const s=M.souhrn;
+for(const r of[['Budovy',cislo(s.budov)],['Mosty, zdi a další stavby',cislo(s.mostu_a_zdi)],['Silnice a ulice',cislo(s.ulic_km,1)+' km'],['Zastavěná plocha',cislo(s.zastaveno_procent,1)+' %'],['Nadmořská výška',cislo(s.teren_od_m,0)+' až '+cislo(s.teren_do_m,0)+' m'],['Nejvyšší stavba',cislo(s.nejvyssi_budova_m,1)+' m','Věž katedrály sv. Bartoloměje.'],['Objekty nad zemí',cislo(s.objektu_nad_zemi),'Nedotýkají se terénu, například přístřešky. Projdeme je ručně.']])radek($('souhrn'),...r);
+
+const bajty=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0)).buffer,V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const T=new Int16Array(bajty(M.teren)),N=M.n,P=M.velikost/2;
+const vyska=(x,y)=>{const u=Math.min(Math.max((x+P)/M.krok,0),N-1.001),v=Math.min(Math.max((y+P)/M.krok,0),N-1.001),i=u|0,j=v|0,a=u-i,b=v-j,t=(q,r)=>T[r*N+q]/100;return(t(i,j)*(1-a)+t(i+1,j)*a)*(1-b)+(t(i,j+1)*(1-a)+t(i+1,j+1)*a)*b};
+
+const box=$('mapa'),R=new THREE.WebGLRenderer({antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=THREE.sRGBEncoding;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
+box.prepend(R.domElement);
+const S=new THREE.Scene(),K=new THREE.PerspectiveCamera(45,1,2,6000);
+S.fog=new THREE.Fog(0,1100,3200);
+S.add(new THREE.HemisphereLight(0xffffff,0x9a9384,.75));
+const slunce=new THREE.DirectionalLight(0xfff2dc,.75);slunce.position.set(-420,760,620);slunce.castShadow=true;slunce.shadow.mapSize.set(4096,4096);slunce.shadow.bias=-.0006;slunce.shadow.normalBias=.6;
+Object.assign(slunce.shadow.camera,{left:-760,right:760,top:760,bottom:-760,near:100,far:2200});S.add(slunce);
+
+const g=new THREE.PlaneGeometry(M.velikost,M.velikost,N-1,N-1);g.rotateX(-Math.PI/2);
+for(let i=0;i<N*N;i++)g.attributes.position.setY(i,T[i]/100);
+g.computeVertexNormals();
+const foto=new THREE.TextureLoader().load(M.foto,()=>kresli());foto.encoding=THREE.sRGBEncoding;foto.anisotropy=8;
+const mFoto=new THREE.MeshLambertMaterial({map:foto}),mHole=new THREE.MeshLambertMaterial({color:new THREE.Color('#b9c79a').convertSRGBToLinear()}),teren=new THREE.Mesh(g,mFoto);teren.receiveShadow=true;S.add(teren);
+
+const sit=(b64,barva)=>{const q=new Int16Array(bajty(b64)),f=new Float32Array(q.length);for(let i=0;i<q.length;i++)f[i]=q[i]*M.kvant;const x=new THREE.BufferGeometry();x.setAttribute('position',new THREE.BufferAttribute(f,3));x.computeVertexNormals();const c=new Float32Array(q.length);if(barva)barva(c);x.setAttribute('color',new THREE.BufferAttribute(c,3));const m=new THREE.Mesh(x,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));m.castShadow=m.receiveShadow=true;S.add(m);return m};
+const lin=h=>new THREE.Color(h).convertSRGBToLinear().toArray(),napln=(c,od,po,b)=>{for(let i=od*9;i<po*9;i+=3)c.set(b,i)};
+const omitky=['#e9dcc0','#dccdb2','#efe6d6','#d9c4a3','#e3d3c4','#cfc6b4'].map(lin),strechy=['#a4573f','#8f4b38','#b0644a','#7c5a4c'].map(lin),zluta=lin('#ffd100'),sediva=lin('#9a9a96');
+const obarvi=(c,k)=>{const[z,st,n]=M.casti[k];napln(c,z,z+st,omitky[k*7%6]);napln(c,z+st,z+n,strechy[k*5%4])};
+const domy=sit(M.budovy,c=>M.casti.forEach((_,k)=>obarvi(c,k))),stavby=sit(M.ostatni,c=>napln(c,0,c.length/9,sediva));
+// dlouhé zdi a mosty přesahují čtverec, v náhledu je na okraji uřízneme
+R.localClippingEnabled=true;stavby.material.clippingPlanes=[[1,0],[-1,0],[0,1],[0,-1]].map(([x,z])=>new THREE.Plane(V(x,0,z),P));
+
+const silnice=new THREE.Group(),barvy={silnice:'#2f3640',silnice_neevidovana:'#454d57',ulice:'#59626d',cesta:'#b09a74',pesina:'#c9b48c',lavka:'#c9b48c',tramvaj:'#c8102e',zeleznice:'#1d1d1d',vlecka:'#1d1d1d'},body={};
+for(const[druh,w,,b]of M.linie){const o=body[druh]=body[druh]||[];for(let i=1;i<b.length;i++){const[x0,y0]=b[i-1],[x1,y1]=b[i],d=Math.hypot(x1-x0,y1-y0);if(d<.05)continue;const n=Math.ceil(d/4),p=-(y1-y0)/d*w/2,q=(x1-x0)/d*w/2,h=.25+(druh==='tramvaj'?.12:0),pruhu=Math.ceil(w/3),r=(t,m)=>{const x=x0+(x1-x0)*t+p*m,y=y0+(y1-y0)*t+q*m;return[x,vyska(x,y)+h,y]};for(let k=0;k<n;k++)for(let j=0;j<pruhu;j++){const m0=1-2*j/pruhu,m1=1-2*(j+1)/pruhu,a=r(k/n,m0),c=r(k/n,m1),e=r((k+1)/n,m0),f=r((k+1)/n,m1);o.push(...a,...e,...c,...c,...e,...f)}}}
+for(const d in body){const x=new THREE.BufferGeometry();x.setAttribute('position',new THREE.Float32BufferAttribute(body[d],3));x.computeVertexNormals();const m=new THREE.Mesh(x,new THREE.MeshLambertMaterial({color:new THREE.Color(barvy[d]).convertSRGBToLinear(),side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));m.receiveShadow=true;silnice.add(m)}
+S.add(silnice);
+
+const voda=new THREE.Group();
+for(const[o,...diry]of M.voda){const bod=b=>b.map(([x,y])=>new THREE.Vector2(x,-y)),t=new THREE.Shape(bod(o));t.holes=diry.map(d=>new THREE.Path(bod(d)));const x=new THREE.ShapeGeometry(t);x.rotateX(-Math.PI/2);const p=x.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,vyska(p.getX(i),p.getZ(i))+.15);voda.add(new THREE.Mesh(x,new THREE.MeshBasicMaterial({color:new THREE.Color('#4b93c4').convertSRGBToLinear(),polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})))}
+voda.visible=false;S.add(voda);
+
+const cedule=new THREE.Group(),nej={};
+for(const[d,,n,b]of M.linie){if(!n||!/^(ulice|silnice)/.test(d))continue;let l=0;for(let i=1;i<b.length;i++)l+=Math.hypot(b[i][0]-b[i-1][0],b[i][1]-b[i-1][1]);if(!nej[n]||l>nej[n][0])nej[n]=[l,b[b.length>>1],b[(b.length>>1)-1]]}
+const popisky=()=>{for(const n in nej){const[,a,b]=nej[n],x=(a[0]+b[0])/2,y=(a[1]+b[1])/2,c=document.createElement('canvas'),k=c.getContext('2d'),f='600 44px "Barlow Semi Condensed",Barlow,sans-serif';k.font=f;c.width=k.measureText(n).width+44;c.height=72;k.fillStyle='#fff';k.beginPath();k.roundRect?k.roundRect(0,0,c.width,72,12):k.rect(0,0,c.width,72);k.fill();k.fillStyle='#0b56a4';k.beginPath();k.roundRect?k.roundRect(4,4,c.width-8,64,9):k.rect(4,4,c.width-8,64);k.fill();k.font=f;k.fillStyle='#fff';k.textBaseline='middle';k.fillText(n,22,38);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;const m=new THREE.Sprite(new THREE.SpriteMaterial({map:t,sizeAttenuation:false,depthTest:false,fog:false}));m.scale.set(.034*c.width/72,.034,1);m.position.set(x,vyska(x,y)+26,y);cedule.add(m)}kresli()};
+S.add(cedule);
+
+const O=new THREE.MapControls(K,R.domElement);O.maxPolarAngle=1.5;O.minDistance=25;O.maxDistance=2200;O.screenSpacePanning=false;
+const pohledy={celek:[[-10,0,75],[-400,770,1060]],namesti:[[-358,14,20],[-250,150,330]],prazdroj:[[395,8,-20],[180,150,300]]};
+let beh=0;
+const naPohled=(n,hned)=>{const[c,k]=pohledy[n].map(a=>V(...a)),c0=O.target.clone(),k0=K.position.clone(),t0=performance.now(),me=++beh;if(n==='celek'&&K.aspect<1)k.multiplyScalar(1.25);if(hned||matchMedia('(prefers-reduced-motion: reduce)').matches){O.target.copy(c);K.position.copy(k);O.update();kresli();return}const krok=t=>{if(me!==beh)return;const a=Math.min((t-t0)/900,1),e=a*a*(3-2*a);O.target.lerpVectors(c0,c,e);K.position.lerpVectors(k0,k,e);O.update();if(a<1)requestAnimationFrame(krok)};requestAnimationFrame(krok)};
+R.domElement.addEventListener('pointerdown',()=>beh++);
+
+// blízké cedule mají přednost, překryté se schovají
+const ukazCedule=()=>{const h=box.clientHeight,w=box.clientWidth,mista=[],f=1/Math.tan(K.fov*Math.PI/360);K.updateMatrixWorld();for(const m of[...cedule.children].sort((a,b)=>a.position.distanceToSquared(K.position)-b.position.distanceToSquared(K.position))){const b=m.position.clone().project(K),vy=m.scale.y*f*h/2,si=m.scale.x*f*h/2,x=(b.x+1)*w/2,y=(1-b.y)*h/2;m.visible=m.position.distanceTo(K.position)<620&&b.z<1&&!mista.some(([X,Y,A,B])=>Math.abs(X-x)<(A+si)/2+4&&Math.abs(Y-y)<(B+vy)/2+4);if(m.visible)mista.push([x,y,si,vy])}};
+let ceka=false;
+const kresli=()=>{if(ceka)return;ceka=true;requestAnimationFrame(()=>{ceka=false;const zem=vyska(K.position.x,K.position.z)+3;if(K.position.y<zem)K.position.y=zem;ukazCedule();R.render(S,K)})};
+O.addEventListener('change',kresli);
+
+const paprsek=new THREE.Raycaster();let vybrany=-1,dole=null;
+R.domElement.addEventListener('pointerdown',e=>dole=[e.clientX,e.clientY]);
+R.domElement.addEventListener('pointerup',e=>{if(!dole||Math.hypot(e.clientX-dole[0],e.clientY-dole[1])>6||!domy.visible)return;const r=R.domElement.getBoundingClientRect();paprsek.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},K);const z=paprsek.intersectObject(domy)[0],c=domy.geometry.attributes.color;if(vybrany>=0)obarvi(c.array,vybrany);vybrany=-1;if(z){vybrany=M.casti.findIndex(([a,,n])=>z.faceIndex>=a&&z.faceIndex<a+n);const[a,,n]=M.casti[vybrany];napln(c.array,a,a+n,zluta);const[h,v]=M.vysky[vybrany];$('info').textContent='Výška '+cislo(h,1)+' m, vrchol '+cislo(v,1)+' m n. m.'}else $('info').textContent='Klepni na budovu a uvidíš její výšku';c.needsUpdate=true;kresli()});
+
+const prepni=(id,f)=>$(id).addEventListener('click',()=>{const z=$(id).getAttribute('aria-pressed')!=='true';$(id).setAttribute('aria-pressed',z);f(z);R.shadowMap.needsUpdate=true;kresli()});
+prepni('v-foto',z=>{teren.material=z?mFoto:mHole;voda.visible=!z});
+prepni('v-domy',z=>domy.visible=stavby.visible=z);
+prepni('v-silnice',z=>silnice.visible=z);
+prepni('v-nazvy',z=>cedule.visible=z);
+for(const n in pohledy)$('k-'+n).addEventListener('click',()=>naPohled(n));
+
+const obloha=()=>{const c=new THREE.Color(getComputedStyle(box).backgroundColor);S.background=c;S.fog.color.copy(c).convertSRGBToLinear();kresli()};
+const mTema=new MutationObserver(obloha);mTema.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',obloha);
+const velikost=new ResizeObserver(()=>{const w=box.clientWidth,h=box.clientHeight;R.setSize(w,h,false);K.aspect=w/h;K.updateProjectionMatrix();kresli()});velikost.observe(box);
+K.aspect=box.clientWidth/box.clientHeight;
+R.shadowMap.needsUpdate=true;obloha();naPohled('celek',true);$('stav').remove();
+(document.fonts?document.fonts.load('600 44px "Barlow Semi Condensed"').catch(()=>{}):Promise.resolve()).then(popisky);
+}
+}
+</script>
+</body>
+</html>
