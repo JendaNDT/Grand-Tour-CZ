@@ -3,10 +3,10 @@
 
 ## 🎯 Co to je
 Hra ve stylu GTA ve skutečné České republice, postavená z otevřených geodat.
-Stack: Unreal Engine 5.8 + Unreal MCP + Claude Code, příprava dat v Pythonu.
+Stack: Unreal Engine 5.9 + Unreal MCP + Claude Code, příprava dat v Pythonu.
 
 ## ⏭️ Příští krok
-**Spustit import v Unrealu 5.8 podle `do_unrealu/NAVOD.md` a projít se po náměstí.**
+**Spustit import v Unrealu 5.9 podle `do_unrealu/NAVOD.md` a projít se po náměstí.**
 Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,33 TB volno). Skript je vyzkoušený jen na napodobenině Unrealu, ve skutečném editoru ještě ne. Když něco nesedí, výsledek je v `do_unrealu/posledni_import.txt`.
 
 ## ✅ Hotovo
@@ -39,10 +39,10 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Šířky silnic jsou odhad podle typu, ne změřené
 
 ## 🏗️ Klíčová rozhodnutí
-- **Unreal 5.8, ne 5.9:** ukázkové město City Sample PCG připravil Epic pro 5.8, podpora 5.9 není ověřená
+- **Unreal 5.9:** Jenda ho má nainstalovaný, je to ostrá verze a Unreal MCP je v ní zapnutý rovnou. Ukázkové město City Sample PCG Epic připravil pro 5.8 a podpora 5.9 není potvrzená; kdyby nešlo otevřít, nainstaluje se 5.8 vedle jen na prohlížení
 - **Pilot 1 × 1 km v centru Plzně:** Plzeň má otevřený 3D model, čtverec má historii i průmysl a je dost malý na doladění
 - **Měřítko 1:1, souřadnice EPSG:25833, výšky Bpv 80–1680 m:** stejné pro celou ČR, aby na sebe další čtverce navazovaly
-- **Terén zatím jako 3D model, ne Landscape:** Landscape v 5.8 z Pythonu založit nejde, model se importuje sám; k Landscape nebo Mesh Terrain se vrátíme při úpravách terénu
+- **Terén zatím jako 3D model, ne Landscape:** Landscape z Pythonu založit nejde ani v 5.9 (umí jen upravovat vrstvy hotového), model se importuje sám; k Landscape nebo Mesh Terrain se vrátíme při úpravách terénu
 - **Začínáme Blueprint projektem:** C++ přidáme, až začne herní jádro, projekt se kvůli tomu nezakládá znovu
 - **Přesný převod s mřížkou ČÚZK:** běžný převod by byl v Plzni vedle o 24 cm
 - **ZABAGED místo OpenStreetMap:** stačí a má jednodušší licenci (CC BY 4.0)

@@ -2,13 +2,11 @@
 
 Všechno klikáš jen jednou. Umět programovat nepotřebuješ.
 
-## 1. Nainstaluj Unreal Engine 5.8
+## 1. Zkontroluj Unreal Engine 5.9
 
 1. Otevři **Epic Games Launcher**, vlevo **Unreal Engine**, nahoře **Library**.
-2. U **Engine Versions** klikni na **+** a u nové dlaždice vyber verzi **5.8**. Launcher sám nabízí nejnovější, proto ji přepni.
-3. Klikni na **Install**. V **Options** nech zaškrtnuté **Templates and Feature Packs**.
-
-Stahují se desítky GB, místa máš dost.
+2. U **Engine Versions** má být **5.9** bez slova **Preview**. Jestli tam máš Preview, nainstaluj přes **+** ostrou verzi.
+3. Klikni na šipku vedle **Launch**, vyber **Options** a zkontroluj, že je zaškrtnuté **Templates and Feature Packs**. Bez toho nepůjde založit projekt s postavou.
 
 ## 2. Stáhni si mapu
 
@@ -18,7 +16,7 @@ Stahují se desítky GB, místa máš dost.
 
 ## 3. Založ projekt
 
-1. Spusť Unreal Engine 5.8 a vyber **Games** a **Third Person**. Získáš tím postavu, se kterou se dá chodit.
+1. Spusť Unreal Engine 5.9 a vyber **Games** a **Third Person**. Získáš tím postavu, se kterou se dá chodit.
 2. Vyber **Blueprint**. C++ přidáme, až ho budeme potřebovat, projekt se kvůli tomu nezakládá znovu.
 3. Pojmenuj ho `GrandTourCZ`, ulož také na cestu bez háčků a klikni na **Create**.
 

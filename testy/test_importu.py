@@ -147,7 +147,7 @@ def napodobenina(rezim):
     u.get_editor_subsystem = lambda t: t()
     u.CollisionTraceFlag = types.SimpleNamespace(CTF_USE_COMPLEX_AS_SIMPLE="presne")
     u.ComponentMobility = types.SimpleNamespace(MOVABLE=2)
-    u.TraceTypeQuery = types.SimpleNamespace(TRACE_TYPE_QUERY1=0)
+    u.TraceTypeQuery = types.SimpleNamespace(ECC_VISIBILITY=0)
     u.DrawDebugTrace = types.SimpleNamespace(NONE=0)
     u.AppMsgType = types.SimpleNamespace(OK=0)
     u.EditorDialog = types.SimpleNamespace(show_message=lambda n, t, d: stav["okna"].append((n, t)))

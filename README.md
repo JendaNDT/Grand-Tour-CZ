@@ -1,6 +1,6 @@
 # Grand Tour CZ
 
-Hra ve stylu GTA zasazená do skutečné České republiky, postavená z otevřených dat v Unreal Engine 5.8.
+Hra ve stylu GTA zasazená do skutečné České republiky, postavená z otevřených dat v Unreal Engine 5.9.
 
 Kde projekt je a co následuje, najdeš v [PROJECT_STATUS.md](PROJECT_STATUS.md).
 

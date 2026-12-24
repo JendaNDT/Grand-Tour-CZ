@@ -1,4 +1,4 @@
-"""Import mapy do Unreal Engine 5.8.
+"""Import mapy do Unreal Engine 5.9.
 
 Spouští se uvnitř editoru: menu Tools (nebo File) > Execute Python Script… a vybrat tento soubor.
 Návod krok za krokem je v souboru NAVOD.md vedle. Skript se dá pouštět opakovaně:
@@ -167,7 +167,7 @@ def zmer_body(body):
     for b in body:
         zasah = unreal.SystemLibrary.line_trace_single(
             svet, unreal.Vector(b["x"], b["y"], 50000.0), unreal.Vector(b["x"], b["y"], -20000.0),
-            unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [], unreal.DrawDebugTrace.NONE)
+            unreal.TraceTypeQuery.ECC_VISIBILITY, True, [], unreal.DrawDebugTrace.NONE)
         # n-tice HitResult: 0 = zasáhl, 5 = místo dopadu
         udaje = zasah.to_tuple() if zasah else None
         if not udaje or not udaje[0]:
