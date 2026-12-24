@@ -31,6 +31,7 @@ CHUZE, BEH = 150.0, 500.0         # cm/s, pro stejné rychlosti jsou spočítan�
 POHYB = dict(max_walk_speed=BEH, max_acceleration=1500.0, braking_deceleration_walking=1800.0, ground_friction=8.0, min_analog_walk_speed=20.0,
              jump_z_velocity=430.0, air_control=0.3, max_step_height=45.0, orient_rotation_to_movement=True,
              rotation_rate=unreal.Rotator(roll=0, pitch=0, yaw=540.0))
+RIZENI = {"A_RizeniVlevo": -1.0, "A_RizeniPulVlevo": -0.5, "A_RizeniRovne": 0.0, "A_RizeniPulVpravo": 0.5, "A_RizeniVpravo": 1.0}    # natočení volantu
 KAMERA = dict(target_arm_length=370.0, socket_offset=unreal.Vector(0, 30, 45), use_pawn_control_rotation=True, enable_camera_lag=True,
               camera_lag_speed=14.0, probe_size=12.0)
 
@@ -94,8 +95,8 @@ def postava():
     if model.get_editor_property("physics_asset"):
         s.uloz(model.get_editor_property("physics_asset"))
     pohyby = {j: s.importuj_pohyb(os.path.join(MODELY, j + ".fbx"), CIL + "/Pohyby", j, kostra)
-              for j in ("A_Stani", "A_Chuze", "A_Beh", "A_SkokNahoru", "A_SkokDolu")}
-    for jmeno, delka in (("A_Stani", 4.0), ("A_Chuze", 0.95), ("A_Beh", 2 / 3)):
+              for j in ("A_Stani", "A_Chuze", "A_Beh", "A_SkokNahoru", "A_SkokDolu", "A_Nastup", *RIZENI)}
+    for jmeno, delka in (("A_Stani", 4.0), ("A_Chuze", 0.95), ("A_Beh", 2 / 3), ("A_Nastup", 3.0)):
         mam = pohyby[jmeno].get_play_length()
         if abs(mam - delka) > 0.02:
             raise s.Chyba("Pohyb {} trvá {:.2f} s místo {:.2f} s.".format(jmeno, mam, delka))
@@ -114,7 +115,20 @@ def postava():
         if c.add_animation_sample(pohyby[jmeno], unreal.Vector(x, y, 0)) < 0:
             raise s.Chyba("Pohyb {} nejde přidat.".format(jmeno))
     s.uloz(bs)
-    zapis("Postava má {} kostí a pohyby: stání, chůze, běh a skok.".format(len(kostra.get_editor_property("bone_tree"))))
+
+    # Za volantem: ruce drží volant a jdou s ním od plného levého po plné pravé zatočení.
+    tovarna = unreal.BlendSpaceFactory1D()
+    s.nastav(tovarna, dict(target_skeleton=kostra, preview_skeletal_mesh=model))
+    sed = s.asset(CIL + "/Pohyby", "BS_Rizeni", unreal.BlendSpace1D, tovarna)
+    c = unreal.BlendSpaceScriptingLibrary.get_controller(sed)
+    c.clear_samples()
+    if not c.set_axis_parameter(0, unreal.BlendParameter(display_name="Volant", min=-1.0, max=1.0, grid_num=4)):
+        raise s.Chyba("Nejde nastavit osu volantu.")
+    for jmeno, x in RIZENI.items():
+        if c.add_animation_sample(pohyby[jmeno], unreal.Vector(x, 0, 0)) < 0:
+            raise s.Chyba("Pohyb {} nejde přidat.".format(jmeno))
+    s.uloz(sed)
+    zapis("Postava má {} kostí a pohyby: stání, chůze, běh, skok, nastupování a řízení.".format(len(kostra.get_editor_property("bone_tree"))))
     return model, bs
 
 
@@ -168,13 +182,15 @@ def hrac(model, pohyby):
     for vyvod, rychlost in (("Started", CHUZE), ("Completed", BEH)):
         g.rada((e, vyvod), u("set CharacterMovementComponent.MaxWalkSpeed", self=u("self.CharacterMovement"), MaxWalkSpeed=rychlost))
 
-    # Pohyb těla podle rychlosti a podle toho, jestli postava zrovna letí.
+    # Pohyb těla podle rychlosti a podle toho, jestli postava zrovna letí. Když je u auta nebo v něm, hýbe s ní auto.
     e = g.udalost("ReceiveTick")
+    pesky = g.kdyz(g.fce("Not_PreBool", A=u("KismetSystemLibrary.IsValid", Object=u("Actor.GetAttachParentActor"))))
+    g.rada(e, pesky)
     rychlost = u("Actor.GetVelocity")
     leti = u("NavMovementComponent.IsFalling", self=u("self.CharacterMovement"))
     svisle = g.fce("SelectFloat", A=g.fce("SignOfFloat", A=(g.fce("BreakVector", InVec=rychlost), "Z")), B="0.0", bPickA=leti)
     prehravac = u("cast AnimSingleNodeInstance", Object=u("SkeletalMeshComponent.GetAnimInstance", self=u("self.Mesh")))
-    g.rada(e, prehravac, u("AnimSingleNodeInstance.SetBlendSpacePosition", self=(prehravac, "AsAnim Single Node Instance"),
+    g.rada(pesky, prehravac, u("AnimSingleNodeInstance.SetBlendSpacePosition", self=(prehravac, "AsAnim Single Node Instance"),
                            InPosition=g.fce("MakeVector", X=u("self.PlynulaRychlost"), Y=u("self.PlynulyVzduch"))),
            u("set self.PlynulaRychlost", PlynulaRychlost=g.fce("FInterpTo", Current=u("self.PlynulaRychlost"), Target=g.fce("VSizeXY", A=rychlost),
                                                               DeltaTime=(e, "DeltaSeconds"), InterpSpeed="12.0")),
@@ -226,9 +242,23 @@ def palubka():
     return s.uloz(bp)
 
 
-def pravidla(postava_hrace, ukazatele):
+def ovladac():
+    """Hráčův ovladač. Pohled mezi postavou a autem plynule přejíždí (řídí to AC_Nastupovani), Unreal by ho jinak přepnul skokem."""
+    bp = s.blueprint(PRAVIDLA, "BP_Ovladac", unreal.PlayerController)
+    s.nastav(unreal.get_default_object(bp.generated_class()), dict(auto_manage_active_camera_target=False))
+    g = s.Graf(bp)
+    u = g.uzel
+    e = g.udalost("ReceivePossess")
+    jinam = g.fce("NotEqual_ObjectObject", A=u("Controller.GetViewTarget"), B=(e, "PossessedPawn"))
+    g.jen_kdyz(e, jinam, u("PlayerController.SetViewTargetWithBlend", NewViewTarget=(e, "PossessedPawn"), BlendTime="0.0"))
+    g.hotovo(zapis)
+    return s.uloz(bp)
+
+
+def pravidla(postava_hrace, ukazatele, ovladani_hrace):
     bp = s.blueprint(PRAVIDLA, "BP_Hra", unreal.GameModeBase)
-    s.nastav(unreal.get_default_object(bp.generated_class()), dict(default_pawn_class=postava_hrace.generated_class(), hud_class=ukazatele.generated_class()))
+    s.nastav(unreal.get_default_object(bp.generated_class()), dict(
+        default_pawn_class=postava_hrace.generated_class(), hud_class=ukazatele.generated_class(), player_controller_class=ovladani_hrace.generated_class()))
     s.T.compile_blueprint(bp)
     return s.uloz(bp)
 
@@ -280,7 +310,7 @@ def hlavni():
     if not hasattr(unreal, "WheeledVehiclePawn"):
         raise s.Chyba("V projektu není zapnutý plugin ChaosVehiclesPlugin, potřebuje ho ukazatel rychlosti a auto.")
     model, pohyby = postava()
-    nastav_projekt(pravidla(hrac(model, pohyby), palubka()))
+    nastav_projekt(pravidla(hrac(model, pohyby), palubka(), ovladac()))
 
 
 zapis.spust(hlavni, "Hráč je hotový.", "Hráče se nepodařilo dokončit.")

@@ -137,6 +137,26 @@ def importuj_obrazek(soubor, slozka, jmeno, druh="barva"):
     return uloz(o)
 
 
+def importuj_zvuk(soubor, slozka, jmeno, dokola=False):
+    """Zvuk ze souboru WAV. dokola = smyčka, která musí navazovat a běžet i tehdy, když zrovna není slyšet."""
+    z = _uloha(soubor, slozka, jmeno)
+    if not isinstance(z, unreal.SoundWave):
+        raise Chyba("Ze souboru {} nevznikl zvuk.".format(os.path.basename(soubor)))
+    nastav(z, dict(looping=dokola))
+    if dokola:
+        nastav(z, dict(virtualization_mode=unreal.VirtualizationMode.PLAY_WHEN_SILENT, sound_asset_compression_type=unreal.SoundAssetCompressionType.PCM))
+    return uloz(z)
+
+
+def bez_nanite(model):
+    """Průhledné materiály Nanite neumí."""
+    E = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    n = E.get_nanite_settings(model)
+    n.set_editor_property("enabled", False)
+    E.set_nanite_settings(model, n, True)
+    return uloz(model)
+
+
 def zkontroluj_rozmery(model, ocekavane, zapis, tolerance=2.0):
     if isinstance(model, unreal.SkeletalMesh):
         b = model.get_bounds()
@@ -325,7 +345,8 @@ class Graf:
         return n
 
     def napoj(self, n, /, **vstupy):
-        for jmeno, hodnota in vstupy.items():
+        # Nejdřív spoje, až pak čísla: početní uzly poznají typ vývodu teprve podle toho, co je k nim připojené.
+        for jmeno, hodnota in sorted(vstupy.items(), key=lambda v: not isinstance(v[1], (tuple, unreal.EdGraphNode))):
             if isinstance(hodnota, tuple):
                 T.connect_pins(self.vyvod(hodnota[0], hodnota[1], False), self.vyvod(n, jmeno, True))
             elif isinstance(hodnota, unreal.EdGraphNode):
@@ -349,11 +370,19 @@ class Graf:
 
     def rada(self, zacatek, *uzly):
         """Zapojí uzly za sebe tak, jak se mají vykonat."""
-        n, v = zacatek if isinstance(zacatek, tuple) else (zacatek, "then")
+        vychody = zacatek if isinstance(zacatek, list) else [zacatek]       # víc větví se může sejít do jedné
         for dalsi in uzly:
-            T.connect_pins(self.vyvod(n, v, False), self.vyvod(dalsi, "execute", True))
-            n, v = dalsi, "then"
-        return n
+            for v in vychody:
+                n, v = v if isinstance(v, tuple) else (v, "then")
+                T.connect_pins(self.vyvod(n, v, False), self.vyvod(dalsi, "execute", True))
+            vychody = [dalsi]
+        return vychody[0]
+
+    def jen_kdyz(self, zacatek, podminka, *uzly):
+        """Uzly se vykonají, jen když platí podmínka. Vrátí obě větve, aby se dalo pokračovat."""
+        vetev = self.kdyz(podminka)
+        self.rada(zacatek, vetev)
+        return [self.rada((vetev, "then"), *uzly), (vetev, "else")]
 
     # Časté výpočty
     def fce(self, jmeno, /, **vstupy):
@@ -370,6 +399,23 @@ class Graf:
 
     def vetsi(self, a, b):
         return self.fce("Greater_DoubleDouble", A=a, B=b)
+
+    def a_zaroven(self, a, b):
+        return self.fce("BooleanAND", A=a, B=b)
+
+    def nebo(self, a, b):
+        return self.fce("BooleanOR", A=a, B=b)
+
+    def vyber(self, podminka, ano, ne):
+        return self.fce("SelectFloat", A=ano, B=ne, bPickA=podminka)
+
+    def podil(self, hodnota, od, do):
+        """0 až 1 podle toho, kde je hodnota mezi od a do."""
+        return self.fce("MapRangeClamped", Value=hodnota, InRangeA=od, InRangeB=do, OutRangeA="0.0", OutRangeB="1.0")
+
+    def plynule(self, x):
+        """Rozjezd a dojezd bez trhnutí: x*x*(3-2x), stejně jako v postava/clovek.py."""
+        return self.krat(self.krat(x, x), self.minus(3.0, self.krat(x, 2.0)))
 
     def kdyz(self, podminka):
         return self.uzel("|IfThenElse", Condition=podminka)

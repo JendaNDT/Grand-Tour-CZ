@@ -2,7 +2,11 @@
 
 Spuštění:  blender --background --factory-startup --python auta/radbuza.py [-- --obrazky SLOŽKA]
 Metry, X = dopředu, Y = doleva, Z = nahoru, počátek na zemi uprostřed mezi koly.
+
+Karoserie je dutá: z plného tvaru se vyřízne vnitřek, okna a dveře řidiče, které se otevírají. Kde je sedadlo, volant,
+klika a pant, zapíše skript do mista.json. Čte to postava/clovek.py (pohyb nastupování) a do_unrealu/auto.py.
 """
+import json
 import math
 import sys
 from pathlib import Path
@@ -21,6 +25,14 @@ KOLO = 0.31           # poloměr kola
 SIRKA_PNEU = 0.195
 NADKOLI = 0.365
 
+# Místa pro řidiče
+PANT = (0.745, 0.858)                       # svislá osa, kolem které se otevírají dveře řidiče (x, y)
+SEDADLO = (-0.18, 0.36, 0.49)               # kyčle sedícího řidiče
+VOLANT, VOLANT_R, VOLANT_SKLON = (0.24, 0.36, 0.91), 0.18, 25      # střed, poloměr a náklon ve stupních
+PODLAHA = 0.26
+KLIKA, MADLO = (-0.100, 0.800), (-0.075, 0.700)     # vnější klika a vnitřní madlo dveří (x, z)
+SKLOPENI = 14                               # sklon opěradla ve stupních
+
 MATERIALY = {         # název: (barva, kovovost, drsnost, svítivost)
     "Lak": ((0.33, 0.012, 0.018), 0.35, 0.28, 0),
     "Plast": ((0.012, 0.012, 0.013), 0, 0.62, 0),
@@ -33,6 +45,9 @@ MATERIALY = {         # název: (barva, kovovost, drsnost, svítivost)
     "Pneu": ((0.016, 0.016, 0.017), 0, 0.85, 0),
     "Disk": ((0.42, 0.43, 0.45), 0.9, 0.32, 0),
     "Brzda": ((0.10, 0.10, 0.10), 0.6, 0.55, 0),
+    "LakStrechy": ((0.33, 0.012, 0.018), 0.35, 0.28, 0),          # jen při stavbě, aby se poznala hrana mezi kabinou a kapotou
+    "Vnitrek": ((0.055, 0.055, 0.058), 0, 0.80, 0),
+    "Calouneni": ((0.075, 0.080, 0.092), 0, 0.92, 0),
 }
 
 
@@ -95,7 +110,7 @@ class Tvar:
         a = np.where(x >= self.stred, self.predek(z) - self.stred, self.stred - self.zadek(z)) - self.r_nahore
         return z + self.klenba(x) * (1 - np.clip(np.abs(y) / w, 0, 1) ** 2) * (1 - np.clip(np.abs(x - self.stred) / a, 0, 1) ** 4)
 
-    def sit(self, podel=170, svisle=32, pres=12):
+    def sit(self, podel=170, svisle=32, pres=30):
         hrube = np.linspace(0, np.pi, 6000)
         b = self.obrys(hrube, np.full_like(hrube, float(self.hrana(self.stred)) * 0.75))
         s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(b, axis=0), axis=1))]
@@ -104,12 +119,15 @@ class Tvar:
         v = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, svisle))
         v = 0.45 * v + 0.55 * np.linspace(0, 1, svisle)
         boky = [self.obrys(uhly, self.spodek(xr) + (self.hrana(xr) - self.spodek(xr)) * q) for q in v]
-        dole = [np.stack([boky[0][:, 0], boky[0][:, 1] * k, boky[0][:, 2]], -1) for k in np.linspace(0, 1, 5)[:-1]]
-        nahore = []
-        for k in np.linspace(1, 0, pres)[1:]:
-            y = boky[-1][:, 1] * k
-            nahore.append(np.stack([boky[-1][:, 0], y, self.vrch(boky[-1][:, 0], y)], -1))
-        return np.stack(dole + boky + nahore)
+        # Spodek a vršek jsou z prstenců, které se stahují do středu. Řady bodů se tak nikde neskládají na sebe.
+        def prstenec(okraj, k, vyska):
+            x, y = self.stred + (okraj[:, 0] - self.stred) * k, okraj[:, 1] * k
+            return np.stack([x, y, vyska(x, y)], -1)
+        dole = [prstenec(boky[0], k, lambda x, y: self.spodek(x)) for k in np.linspace(0, 1, 7)[:-1]]
+        nahore = [prstenec(boky[-1], k, self.vrch) for k in np.linspace(1, 0, pres)[1:]]
+        body = np.stack(dole + boky + nahore)
+        body[:, [0, -1], 1] = 0           # švy vpředu a vzadu přesně na ose, jinak by těleso nebylo uzavřené
+        return body
 
 
 KAROSERIE = Tvar(
@@ -132,6 +150,11 @@ KABINA = Tvar(
 
 # ---------------------------------------------------------------- stavba sítě
 
+def strany(zrcadlit):
+    """True = obě strany auta, False = jak je zadáno (vlevo), -1 = jen zrcadlově (vpravo)."""
+    return (1, -1) if zrcadlit is True else (-1,) if zrcadlit == -1 else (1,)
+
+
 class Stavba:
     """Sbírá plochy jednoho modelu, pro každý bod si pamatuje i souřadnice obrázku."""
 
@@ -147,7 +170,7 @@ class Stavba:
 
     def mrizka(self, body, material, zrcadlit=False, uv=None, obratit=False):
         r, s = body.shape[:2]
-        for strana in ((1, -1) if zrcadlit else (1,)):
+        for strana in strany(zrcadlit):
             v = [[self.bm.verts.new((p[0], p[1] * strana, p[2])) for p in rada] for rada in body]
             for i in range(r - 1):
                 for j in range(s - 1):
@@ -171,7 +194,7 @@ class Stavba:
         self.mrizka(p + kolmo * odsazeni, material, zrcadlit, uv, obratit=otocit)
 
     def pridej(self, objekt_bm, material, matice=Matrix(), zrcadlit=False, hladce=True):
-        for strana in ((1, -1) if zrcadlit else (1,)):
+        for strana in strany(zrcadlit):
             m = Matrix.Scale(-1, 4, (0, 1, 0)) @ matice if strana == -1 else matice
             mapa = {v: self.bm.verts.new(m @ v.co) for v in objekt_bm.verts}
             for f in objekt_bm.faces:
@@ -241,11 +264,68 @@ def mezi(a, b, t):
 
 # ---------------------------------------------------------------- auto
 
+def hranol(body, od, do, material, osa="Y"):
+    """Hranol z mnohoúhelníku. Osa Y: body jsou (x, z), osa X: body jsou (y, z)."""
+    s = Stavba()
+    kam = (lambda b, q: (b[0], q, b[1])) if osa == "Y" else (lambda b, q: (q, b[0], b[1]))
+    dno, vrch = [[s.bm.verts.new(kam(b, q)) for b in body] for q in (od, do)]
+    n = len(body)
+    for f in [dno, vrch] + [[dno[i], dno[(i + 1) % n], vrch[(i + 1) % n], vrch[i]] for i in range(n)]:
+        s.bm.faces.new(f).material_index = s.slot(material)
+    bmesh.ops.recalc_face_normals(s.bm, faces=s.bm.faces)
+    return s.objekt("rez")
+
+
+def rez(o, nastroj, jak="DIFFERENCE"):
+    """Spojí nebo odečte dvě tělesa, nástroj pak zmizí. Nové plochy dostanou materiál nástroje."""
+    m = o.modifiers.new("rez", "BOOLEAN")
+    m.object, m.operation, m.solver, m.material_mode = nastroj, jak, "EXACT", "TRANSFER"
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.modifier_apply(modifier=m.name)
+    bpy.data.objects.remove(nastroj)
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    diry = sum(not e.is_manifold for e in bm.edges)
+    bm.free()
+    if diry or not o.data.polygons:
+        raise SystemExit(f"Karoserie po řezu není uzavřené těleso ({diry} volných hran).")
+
+
+def sloupek_a(z):
+    """Přední hrana okna řidiče v dané výšce."""
+    return KABINA.predek(z) - 0.175
+
+
+def sloupek_c(z):
+    return KABINA.zadek(z) + 0.330
+
+
+def tvar_dveri(okraj=0.0):
+    """Obrys dveří řidiče při pohledu z boku (x, z), případně o `okraj` větší. Je vypuklý."""
+    a, b = float(sloupek_a(0.94)) + 0.05, float(sloupek_a(1.350)) + 0.05
+    sklon = (b - a) / 0.41
+    p = [(0.745, 0.285), (0.745, 0.94 + (0.745 - a) / sklon), (b, 1.350), (-0.260, 1.350), (-0.260, 0.285)]
+    v = []
+    for i in range(len(p)):              # každou hranu posunout ven a najít nové průsečíky
+        h = []
+        for q, r in ((p[i - 1], p[i]), (p[i], p[(i + 1) % len(p)])):
+            d = np.subtract(r, q)
+            n = np.array([-d[1], d[0]]) / np.hypot(*d)
+            n = n if n @ (np.array([0.2, 0.7]) - q) < 0 else -n
+            h.append((n, n @ q + okraj))
+        v.append(tuple(np.linalg.solve([h[0][0], h[1][0]], [h[0][1], h[1][1]])))
+    return v
+
+
 def karoserie():
-    zaklad = []
-    for tvar in (KAROSERIE, KABINA):
+    """Karoserie bez dveří řidiče a zvlášť dveře řidiče."""
+    C, zaklad = KABINA, []
+    vnitrek = Tvar(sirka=lambda z: C.sirka(z) - 0.035, predek=lambda z: C.predek(z) - 0.045, zadek=lambda z: C.zadek(z) + 0.060,
+                   spodek=lambda x: np.full(np.shape(x), 0.90), hrana=lambda x: np.full(np.shape(x), 1.375), klenba=C.klenba,
+                   stred=C.stred, n_vpredu=8.0, n_vzadu=8.0, r_nahore=0.045, r_dole=0.001)
+    for tvar, latka in ((KAROSERIE, "Lak"), (C, "LakStrechy"), (vnitrek, "Vnitrek")):
         s = Stavba()
-        s.mrizka(tvar.sit(), "Lak", zrcadlit=True)
+        s.mrizka(tvar.sit(), latka, zrcadlit=True)
         o = s.objekt("cast")
         bm = bmesh.new()
         bm.from_mesh(o.data)
@@ -253,22 +333,66 @@ def karoserie():
         bm.to_mesh(o.data)
         bm.free()
         zaklad.append(o)
-    spodni, kabina = zaklad
+    telo, kabina, vnitrek = zaklad
+    rez(telo, kabina, "UNION")
     for x in (NAPRAVA, -NAPRAVA):       # výřezy pro kola, uvnitř černé
         for strana in (1, -1):
             s = Stavba()
             s.pridej(valec(NADKOLI, 0.42, 64), "Plast", Matrix.Translation((x, strana * 0.75, KOLO + 0.012)))
-            rez = s.objekt("rez")
-            m = spodni.modifiers.new("nadkoli", "BOOLEAN")
-            m.object, m.operation, m.solver, m.material_mode = rez, "DIFFERENCE", "EXACT", "TRANSFER"
-            bpy.context.view_layer.objects.active = spodni
-            bpy.ops.object.modifier_apply(modifier=m.name)
-            bpy.data.objects.remove(rez)
-    return spodni, kabina
+            rez(telo, s.objekt("rez"))
+    rez(telo, vnitrek)
+    rez(telo, hranol([(0.80, PODLAHA), (0.80, 0.92), (-0.93, 0.92), (-0.93, PODLAHA)], -0.765, 0.765, "Vnitrek"))
+    vysky = np.linspace(0.958, 1.325, 7)
+    rez(telo, hranol([(-0.225, vysky[-1]), (-0.225, vysky[0])] + [(float(sloupek_a(z)), z) for z in vysky], -1.2, 1.2, "Plast"))
+    rez(telo, hranol([(-0.295, vysky[-1]), (-0.295, vysky[0])] + [(float(sloupek_c(z)), z) for z in vysky], -1.2, 1.2, "Plast"))
+    for z0, z1, okraj, od, do in ((0.960, 1.328, 0.095, 0.0, 1.2), (1.010, 1.323, 0.105, -2.1, -0.9)):     # přední a zadní sklo
+        vysky = np.linspace(z0, z1, 5)
+        kraj = [(float(C.sirka(z)) - okraj, z) for z in vysky]
+        rez(telo, hranol(kraj + [(-y, z) for y, z in kraj[::-1]], od, do, "Plast", "X"))
+    dvere = telo.copy()
+    dvere.data = telo.data.copy()
+    bpy.context.collection.objects.link(dvere)
+    rez(dvere, hranol(tvar_dveri(), 0.45, 1.2, "Lak"), "INTERSECT")
+    rez(telo, hranol(tvar_dveri(0.0035), 0.45, 1.2, "Plast"))
+    return telo, dvere
+
+
+def odeber_dvere(o):
+    """Z ozdob vyřízne to, co patří na dveře řidiče, a vrátí to jako samostatný model."""
+    p = tvar_dveri()
+    roviny = []
+    for i in range(len(p)):
+        d = np.subtract(p[(i + 1) % len(p)], p[i])
+        n = np.array([-d[1], d[0]]) / np.hypot(*d)
+        n = n if n @ (np.array([0.2, 0.7]) - p[i]) < 0 else -n
+        roviny.append((Vector((p[i][0], 0, p[i][1])), Vector((n[0], 0, n[1]))))
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    kandidati = lambda: [f for f in bm.faces if f.calc_center_median().y > 0.5 and
+                         any(v.co.y > 0.5 and -0.30 < v.co.x < 0.80 and 0.27 < v.co.z < 1.36 for v in f.verts)]
+    for misto, ven in roviny:
+        f = kandidati()
+        bmesh.ops.bisect_plane(bm, geom=list({*f, *(e for q in f for e in q.edges), *(v for q in f for v in q.verts)}),
+                               dist=1e-5, plane_co=misto, plane_no=ven)
+    bm.faces.index_update()
+    na_dverich = {f.index for f in bm.faces if f.calc_center_median().y > 0.5 and all((f.calc_center_median() - m) @ n < 0 for m, n in roviny)}
+    bm.to_mesh(o.data)
+    bm.free()
+    dvere = o.copy()
+    dvere.data = o.data.copy()
+    bpy.context.collection.objects.link(dvere)
+    for kus, smazat in ((o, lambda i: i in na_dverich), (dvere, lambda i: i not in na_dverich)):
+        bm = bmesh.new()
+        bm.from_mesh(kus.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if smazat(f.index)], context="FACES")
+        bm.to_mesh(kus.data)
+        bm.free()
+    return dvere
 
 
 def ozdoby():
-    s, sv = Stavba(), Stavba()
+    """Všechno, co je na karoserii přidělané. Vrátí ozdoby, díly dveří řidiče, skla, sklo dveří a světla."""
+    s, sv, dv, sk, ds = [Stavba() for _ in range(5)]
     K, C = KAROSERIE, KABINA
 
     def na_boku(t, x0, x1, z0, z1):     # x0, x1 mohou být funkce výšky
@@ -302,16 +426,24 @@ def ozdoby():
             return t.obrys(mezi(u0, u1, q), z)
         return f
 
-    # okna: černý rámeček a v něm sklo
-    sloupek_a = lambda z: C.predek(z) - 0.175
-    sloupek_c = lambda z: C.zadek(z) + 0.330
-    s.plat(na_boku(C, lambda z: sloupek_a(z) + 0.045, lambda z: sloupek_c(z) - 0.045, 0.935, 1.345), "Plast", 40, 12, 0.003, True)
-    s.plat(na_boku(C, sloupek_a, -0.225, 0.958, 1.325), "Sklo", 24, 12, 0.007, True)
-    s.plat(na_boku(C, -0.295, sloupek_c, 0.958, 1.325), "Sklo", 24, 12, 0.007, True)
+    # okna: černý rámeček kolem otvoru a v něm průhledné sklo, o kousek větší než otvor
+    for x0, x1, z0, z1 in ((lambda z: sloupek_a(z) + 0.045, lambda z: sloupek_c(z) - 0.045, 0.935, 0.958),
+                           (lambda z: sloupek_a(z) + 0.045, lambda z: sloupek_c(z) - 0.045, 1.325, 1.345),
+                           (lambda z: sloupek_a(z) + 0.045, sloupek_a, 0.958, 1.325), (-0.225, -0.295, 0.958, 1.325),
+                           (sloupek_c, lambda z: sloupek_c(z) - 0.045, 0.958, 1.325)):
+        s.plat(na_boku(C, x0, x1, z0, z1), "Plast", 40 if z1 - z0 < 0.1 else 4, 3 if z1 - z0 < 0.1 else 12, 0.003, True)
+    predni = na_boku(C, lambda z: sloupek_a(z) + 0.008, -0.217, 0.950, 1.333)
+    sk.plat(predni, "Sklo", 24, 12, -0.010, -1)
+    ds.plat(predni, "Sklo", 24, 12, -0.010)
+    sk.plat(na_boku(C, -0.303, lambda z: sloupek_c(z) - 0.008, 0.950, 1.333), "Sklo", 24, 12, -0.010, True)
     for z0, z1, okraj, vpredu in ((0.935, 1.350, 0.065, True), (0.985, 1.345, 0.075, False)):
-        s.plat(na_cele(C, lambda z: okraj - C.sirka(z), lambda z: C.sirka(z) - okraj, z0, z1, vpredu), "Plast", 34, 12, 0.003)
-        s.plat(na_cele(C, lambda z: okraj + 0.03 - C.sirka(z), lambda z: C.sirka(z) - okraj - 0.03, z0 + 0.025, z1 - 0.022, vpredu),
-               "Sklo", 34, 12, 0.007)
+        kraj = lambda k: (lambda z: C.sirka(z) - okraj - k)
+        opak = lambda k: (lambda z: okraj + k - C.sirka(z))
+        dole, nahore = z0 + 0.025, z1 - 0.022
+        s.plat(na_cele(C, opak(0), kraj(0), z0, dole, vpredu), "Plast", 34, 3, 0.003)
+        s.plat(na_cele(C, opak(0), kraj(0), nahore, z1, vpredu), "Plast", 34, 3, 0.003)
+        s.plat(na_cele(C, kraj(0.03), kraj(0), dole, nahore, vpredu), "Plast", 3, 12, 0.003, True)
+        sk.plat(na_cele(C, opak(0.022), kraj(0.022), dole - 0.008, nahore + 0.008, vpredu), "Sklo", 34, 12, -0.010)
 
     # předek
     s.plat(na_cele(K, -0.415, 0.415, 0.592, 0.690), "Plast", 24, 6, 0.006)
@@ -341,9 +473,10 @@ def ozdoby():
 
     # spáry dveří, kapoty a víka kufru
     spara = 0.0032
-    for x in (0.745, -0.260, -1.030):
-        s.plat(na_boku(K, x + spara, x - spara, 0.285, 0.905), "Plast", 2, 34, 0.0025, True)
-    s.plat(na_boku(K, 0.745, -1.030, 0.285 - spara, 0.285 + spara), "Plast", 40, 2, 0.0025, True)
+    for x, kde in ((0.745, -1), (-0.260, -1), (-1.030, True)):       # dveře řidiče mají spáru skutečnou
+        s.plat(na_boku(K, x + spara, x - spara, 0.285, 0.905), "Plast", 2, 34, 0.0025, kde)
+    s.plat(na_boku(K, 0.745, -1.030, 0.285 - spara, 0.285 + spara), "Plast", 40, 2, 0.0025, -1)
+    s.plat(na_boku(K, -0.260, -1.030, 0.285 - spara, 0.285 + spara), "Plast", 20, 2, 0.0025)
     s.plat(na_cele(K, -0.62, 0.62, 0.636 - spara, 0.636 + spara, False), "Plast", 24, 2, 0.0025)
 
     def kapota(a, b):
@@ -362,12 +495,18 @@ def ozdoby():
         s.mrizka(r, "Lak", zrcadlit=True, obratit=False)
 
     # kliky, zrcátka, stěrače, anténa, výfuk
-    for x in (-0.100, -0.900):
-        y = float(K.obrys(K.uhel_x(np.array(x), np.array(0.800)), np.array(0.800))[1])
-        s.pridej(kvadr((0.175, 0.030, 0.030), 0.011), "Plast", Matrix.Translation((x, y + 0.010, 0.800)), True)
-    s.pridej(kvadr((0.115, 0.215, 0.140), 0.042, 4), "Lak", Matrix.Translation((0.655, 0.905, 0.985)) @ Matrix.Rotation(-0.16, 4, "Z"), True)
-    s.pridej(kvadr((0.010, 0.170, 0.105), 0.003), "Sklo", Matrix.Translation((0.598, 0.912, 0.987)) @ Matrix.Rotation(-0.16, 4, "Z"), True)
-    s.pridej(kvadr((0.070, 0.110, 0.030), 0.010), "Plast", Matrix.Translation((0.665, 0.800, 0.935)), True)
+    for x in (KLIKA[0], -0.900):
+        m = Matrix.Translation((x, bok(x, KLIKA[1]) + 0.010, KLIKA[1]))
+        for kam, kde in ((dv, False), (s, -1)) if x == KLIKA[0] else ((s, True),):
+            kam.pridej(kvadr((0.175, 0.030, 0.030), 0.011), "Plast", m, kde)
+    for kam, kde in ((dv, False), (s, -1)):
+        kam.pridej(kvadr((0.115, 0.215, 0.140), 0.042, 4), "Lak", Matrix.Translation((0.655, 0.905, 0.985)) @ Matrix.Rotation(-0.16, 4, "Z"), kde)
+        kam.pridej(kvadr((0.010, 0.170, 0.105), 0.003), "Chrom", Matrix.Translation((0.598, 0.912, 0.987)) @ Matrix.Rotation(-0.16, 4, "Z"), kde)
+        kam.pridej(kvadr((0.070, 0.110, 0.030), 0.010), "Plast", Matrix.Translation((0.665, 0.800, 0.935)), kde)
+        # vnitřek dveří: výplň, loketní opěrka a madlo
+        kam.pridej(kvadr((0.80, 0.020, 0.40), 0.008), "Calouneni", Matrix.Translation((0.20, 0.760, 0.600)), kde)
+        kam.pridej(kvadr((0.46, 0.070, 0.045), 0.018, 3), "Plast", Matrix.Translation((0.10, 0.725, 0.640)), kde)
+        kam.pridej(kvadr((0.150, 0.026, 0.030), 0.010), "Chrom", Matrix.Translation((MADLO[0] + 0.02, 0.728, MADLO[1])), kde)
     for y0, y1 in ((0.52, -0.06), (-0.02, -0.58)):
         p = [Vector((float(C.predek(z)) + 0.022 - 0.05 * abs(y), y, z)) for y, z in ((y0, 0.945), (y1, 0.985))]
         smer = p[1] - p[0]
@@ -376,7 +515,63 @@ def ozdoby():
     s.pridej(valec(0.0035, 0.34, 8, "Z"), "Plast", Matrix.Translation((-0.55, 0.0, 1.56)) @ Matrix.Rotation(-0.45, 4, "Y"))
     s.pridej(valec(0.026, 0.20, 20, "X"), "Chrom", Matrix.Translation((-2.10, -0.50, 0.245)))
     s.pridej(kvadr((3.2, 1.16, 0.10), 0.03), "Plast", Matrix.Translation((0, 0, 0.215)))
-    return s.objekt("ozdoby"), sv.objekt("SM_Radbuza_Svetla")
+    ozdoby_, vnitrek = s.objekt("ozdoby"), Stavba()
+    dvere = odeber_dvere(ozdoby_)
+    vnitrek_auta(vnitrek)
+    return (ozdoby_, vnitrek.objekt("vnitrek")), (dvere, dv.objekt("dily_dveri")), sk.objekt("SM_Radbuza_Skla"), ds.objekt("SM_Radbuza_DvereSklo"), sv.objekt("SM_Radbuza_Svetla")
+
+
+def bok(x, z):
+    """Jak daleko od osy auta je v daném místě povrch karoserie."""
+    return float(KAROSERIE.obrys(KAROSERIE.uhel_x(np.array(x), np.array(z)), np.array(z))[1])
+
+
+def vnitrek_auta(s):
+    """Sedačky, palubní deska, sloupek volantu, řadicí páka a pedály."""
+    def naklon(stupne):
+        return Matrix.Rotation(math.radians(stupne), 4, "Y")
+    P = Matrix.Translation
+    for y in (SEDADLO[1], -SEDADLO[1]):
+        s.pridej(kvadr((0.44, 0.38, 0.08), 0.01), "Plast", P((-0.06, y, PODLAHA + 0.04)))
+        s.pridej(kvadr((0.52, 0.49, 0.13), 0.050, 5), "Calouneni", P((-0.05, y, 0.345)) @ naklon(-6))
+        operadlo = P((SEDADLO[0] - 0.165, y, 0.40)) @ naklon(-SKLOPENI)
+        s.pridej(kvadr((0.12, 0.47, 0.62), 0.050, 5), "Calouneni", operadlo @ P((0, 0, 0.31)))
+        s.pridej(kvadr((0.09, 0.25, 0.17), 0.040, 4), "Calouneni", operadlo @ P((0.01, 0, 0.755)))
+        for kraj in (-0.06, 0.06):
+            s.pridej(valec(0.006, 0.14, 10, "Z"), "Chrom", operadlo @ P((0.005, kraj, 0.65)))
+    s.pridej(kvadr((0.44, 1.30, 0.17), 0.050, 5), "Calouneni", P((-0.68, 0, 0.42)) @ naklon(-5))
+    s.pridej(kvadr((0.12, 1.30, 0.52), 0.050, 5), "Calouneni", P((-0.865, 0, 0.67)) @ naklon(-12))
+    s.pridej(kvadr((0.34, 1.44, 0.25), 0.070, 6), "Vnitrek", P((0.68, 0, 0.800)))
+    s.pridej(kvadr((0.17, 0.36, 0.09), 0.035, 4), "Plast", P((0.545, VOLANT[1], 0.945)))
+    s.pridej(kvadr((0.012, 0.29, 0.075), 0.005), "Plast", P((0.503, VOLANT[1], 0.885)) @ naklon(-12))
+    s.pridej(kvadr((0.22, 0.25, 0.36), 0.030, 3), "Plast", P((0.60, 0, 0.560)))
+    s.pridej(kvadr((1.55, 0.21, 0.14), 0.030, 3), "Vnitrek", P((-0.08, 0, PODLAHA + 0.05)))
+    s.pridej(valec(0.007, 0.17, 12, "Z"), "Chrom", P((0.20, 0, 0.455)) @ naklon(-10))
+    s.pridej(kvadr((0.042, 0.042, 0.052), 0.018, 3), "Plast", P((0.186, 0, 0.545)))
+    s.pridej(valec(0.036, 0.34, 20, "X"), "Plast", P(VOLANT) @ naklon(VOLANT_SKLON) @ P((0.20, 0, 0)))
+    for y, sirka in ((0.27, 0.055), (0.37, 0.075), (0.47, 0.075)):
+        s.pridej(kvadr((0.016, sirka, 0.075), 0.005), "Plast", P((0.735, y, 0.395)) @ naklon(-35))
+
+
+def volant():
+    """Volant se středem v počátku, otáčí se kolem osy X."""
+    s, r = Stavba(), VOLANT_R
+    u, w = np.meshgrid(np.linspace(0, 2 * np.pi, 49), np.linspace(0, 2 * np.pi, 13))
+    s.mrizka(np.stack([0.0145 * np.sin(w), (r + 0.0145 * np.cos(w)) * np.sin(u), (r + 0.0145 * np.cos(w)) * np.cos(u)], -1), "Plast")
+    s.pridej(kvadr((0.045, 0.135, 0.105), 0.022, 4), "Plast", Matrix.Translation((0.012, 0, -0.005)))
+    for uhel in (90, 180, 270):
+        s.pridej(kvadr((0.012, 0.034, 0.120), 0.004), "Plast", Matrix.Rotation(math.radians(uhel), 4, "X") @ Matrix.Translation((0.006, 0, 0.115)))
+    o = s.objekt("SM_Radbuza_Volant")
+    srovnej_normaly(o)
+    return o
+
+
+def srovnej_normaly(o):
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(o.data)
+    bm.free()
 
 
 def kolo():
@@ -397,11 +592,7 @@ def kolo():
             s.pridej(kvadr((0.030, 0.026, 0.150), 0.007), "Disk", m)
         s.pridej(valec(0.008, 0.012, 10), "Chrom", Matrix.Rotation(2 * math.pi * i / 5 + 0.31, 4, "Y") @ Matrix.Translation((0, -w + 0.020, 0.040)))
     o = s.objekt("SM_Radbuza_Kolo")
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(o.data)
-    bm.free()
+    srovnej_normaly(o)
     return o
 
 
@@ -451,7 +642,11 @@ def uloz(jmeno, *objekty):
                              mesh_smooth_type="FACE", add_leaf_bones=False, bake_anim=False, use_mesh_modifiers=True)
 
 
-def obrazky(slozka, auto, svetla, vzor):
+def obrazky(slozka, vzor, dvere, sklo_dveri, kolo_rizeni):
+    kolo_rizeni.matrix_world = Matrix.Translation(VOLANT) @ Matrix.Rotation(math.radians(VOLANT_SKLON), 4, "Y")
+    sklo = bpy.data.materials["Sklo"]
+    b = next(n for n in sklo.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Alpha"].default_value = 0.25
     kola = []
     for x in (NAPRAVA, -NAPRAVA):
         for y in (1, -1):
@@ -481,36 +676,89 @@ def obrazky(slozka, auto, svetla, vzor):
     sc.collection.objects.link(kamera)
     sc.camera, kamera.data.lens = kamera, 55
     sc.render.resolution_x, sc.render.resolution_y = 960, 540
-    for jmeno, oko, cil in (("predek", (5.6, 3.6, 1.7), (0.1, 0, 0.62)), ("bok", (0, 8.2, 1.0), (0, 0, 0.68)),
-                            ("zadek", (-5.6, 3.6, 2.0), (-0.1, 0, 0.62)), ("shora", (4.6, 2.6, 4.4), (0.1, 0, 0.8))):
+    for jmeno, oko, cil, otevreno in (("predek", (5.6, 3.6, 1.7), (0.1, 0, 0.62), 0), ("bok", (0, 8.2, 1.0), (0, 0, 0.68), 0),
+                                      ("zadek", (-5.6, 3.6, 2.0), (-0.1, 0, 0.62), 0), ("shora", (4.6, 2.6, 4.4), (0.1, 0, 0.8), 0),
+                                      ("dvere", (-3.2, 4.4, 1.9), (0.1, 0.5, 0.75), 48), ("vnitrek", (-1.3, 2.5, 1.5), (0.25, 0.3, 0.75), 48)):
+        for o in (dvere, sklo_dveri):
+            o.matrix_world = Matrix.Translation((*PANT, 0)) @ Matrix.Rotation(math.radians(-otevreno), 4, "Z")
         kamera.location = oko
         kamera.rotation_euler = (Vector(cil) - Vector(oko)).to_track_quat("-Z", "Y").to_euler()
         sc.render.filepath = str(Path(slozka) / f"radbuza_{jmeno}.png")
         bpy.ops.render.render(write_still=True)
 
 
+def spoj(jmeno, *casti_):
+    vyber(*casti_)
+    if len(casti_) > 1:
+        bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    o.name = o.data.name = jmeno
+    return o
+
+
+def vyhlad(o):
+    """Hladké stínování s ostrými hranami. Kabina na kapotu navazuje vždycky ostře."""
+    s = o.data
+    s.set_sharp_from_angle(angle=math.radians(38))
+    jmena = [m.name for m in s.materials]
+    if "LakStrechy" not in jmena:
+        return
+    lak, strecha = jmena.index("Lak"), jmena.index("LakStrechy")
+    bm = bmesh.new()
+    bm.from_mesh(s)
+    for e in bm.edges:
+        if {f.material_index for f in e.link_faces} == {lak, strecha}:
+            e.smooth = False
+    for f in bm.faces:
+        if f.material_index == strecha:
+            f.material_index = lak
+    bm.to_mesh(s)
+    bm.free()
+    pouzite = sorted({p.material_index for p in s.polygons})      # prázdné materiály pryč
+    cisla = [pouzite.index(p.material_index) for p in s.polygons]
+    latky = [s.materials[i] for i in pouzite]
+    s.materials.clear()
+    for m in latky:
+        s.materials.append(m)
+    s.polygons.foreach_set("material_index", cisla)
+
+
+def zapis_mista():
+    """Místa pro řidiče v centimetrech, Y = doleva. V Unrealu má Y opačné znaménko."""
+    cm = lambda b: [round(100 * float(q), 2) for q in b]
+    CIL.mkdir(parents=True, exist_ok=True)
+    (CIL / "mista.json").write_text(json.dumps({
+        "pant": cm((*PANT, 0)), "klika": cm((KLIKA[0], bok(*KLIKA) + 0.02, KLIKA[1])), "madlo": cm((MADLO[0], 0.715, MADLO[1])),
+        "sedadlo": cm(SEDADLO), "sklopeni": SKLOPENI, "podlaha": 100 * PODLAHA,
+        "volant": cm(VOLANT), "volant_polomer": 100 * VOLANT_R, "volant_sklon": VOLANT_SKLON}, indent=1), encoding="utf-8")
+
+
 def hlavni():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    spodni, kabina = karoserie()
-    dily, svetla = ozdoby()
-    vyber(spodni, kabina, dily)
-    bpy.ops.object.join()
-    auto = bpy.context.view_layer.objects.active
-    auto.name = auto.data.name = "SM_Radbuza"
-    vzor = kolo()
-    for o in (auto, svetla, vzor):
-        o.data.set_sharp_from_angle(angle=math.radians(38))
+    telo, dvere_kov = karoserie()
+    dily, dily_dveri, skla, sklo_dveri, svetla = ozdoby()
+    auto = spoj("SM_Radbuza", telo, *dily)
+    dvere = spoj("SM_Radbuza_Dvere", dvere_kov, *dily_dveri)
+    for o in (dvere, sklo_dveri):               # počátek dveří je v pantu
+        o.data.transform(Matrix.Translation((-PANT[0], -PANT[1], 0)))
+        o.location = (*PANT, 0)
+    vzor, kolo_rizeni = kolo(), volant()
+    modely = (auto, dvere, skla, sklo_dveri, svetla, vzor, kolo_rizeni)
+    for o in modely:
+        vyhlad(o)
+        k = [[f(v.co[i] for v in o.data.vertices) for i in range(3)] for f in (min, max)]
         print(f"MODEL {o.name}: {len(o.data.vertices)} bodů, {sum(len(p.vertices) - 2 for p in o.data.polygons)} trojúhelníků, "
-              f"rozměry {[round(d, 2) for d in o.dimensions]}, materiály {[m.name for m in o.data.materials]}")
+              f"od {[round(100 * q, 1) for q in k[0]]} do {[round(100 * q, 1) for q in k[1]]} cm, materiály {[m.name for m in o.data.materials]}")
     if "--obrazky" in sys.argv:
-        obrazky(sys.argv[sys.argv.index("--obrazky") + 1], auto, svetla, vzor)
-        vzor.hide_render = False
-    uloz("SM_Radbuza", auto)
-    uloz("SM_Radbuza_Svetla", svetla)
-    uloz("SM_Radbuza_Kolo", vzor)
+        obrazky(sys.argv[sys.argv.index("--obrazky") + 1], vzor, dvere, sklo_dveri, kolo_rizeni)
+        return
+    for o in modely:
+        o.matrix_world = Matrix()
+        uloz(o.name, o)
     # Kostra musí mít v souboru měřítko 1, jinak by ji Unreal stokrát zvětšil.
     bpy.context.scene.unit_settings.scale_length = 0.01
     uloz("SKM_Radbuza", *kostra())
+    zapis_mista()
     print("HOTOVO", CIL)
 
 

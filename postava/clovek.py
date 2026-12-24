@@ -5,7 +5,10 @@ Centimetry, X = dopředu, Y = doleva, Z = nahoru, počátek na zemi mezi chodidl
 
 Tělo je složené ze zaoblených těles (kužely, elipsoidy), která se do sebe plynule slijí. Povrch se z nich vytáhne
 jako síť. Pohyby se počítají: chodidlo ve stoji jede po zemi přesně rychlostí postavy, zbytek nohy se dopočítá.
+Nastupování do auta se počítá podle vystup/auta/radbuza/mista.json, proto musí auta/radbuza.py proběhnout dřív. Kdy se mají
+otevírat dveře a kam se má postava postavit, zapíše skript do nastup.json, který čte do_unrealu/auto.py.
 """
+import json
 import math
 import sys
 from pathlib import Path
@@ -15,6 +18,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 CIL = Path(__file__).resolve().parent.parent / "vystup" / "postava"
+AUTO = CIL.parent / "auta" / "radbuza"
 SNIMKU = 60                       # za sekundu
 CHUZE, BEH = 150.0, 500.0         # cm/s, stejné rychlosti má nastavené do_unrealu/hrac.py
 
@@ -634,10 +638,38 @@ def smerem(od, do):
     return od.normalized().rotation_difference(do.normalized()).to_matrix()
 
 
+def osy(smer, vpred):
+    """Osy kosti: první podél ní, druhá co nejblíž směru `vpred`."""
+    x = smer.normalized()
+    y = (vpred - x * vpred.dot(x)).normalized()
+    return Matrix((x, y, x.cross(y))).transposed()
+
+
+DLAN = 7.5          # střed dlaně za zápěstím
+
+
+def dosahni(rameno, horni, dolni, s, vaha, cil, loket):
+    """Natočí paži tak, aby dlaň byla v místě `cil` a loket mířil směrem `loket`. Váha 0 nechá paži, jak je, 1 = úplně."""
+    predl = ZAKLAD["predlokti_" + s][0] - ZAKLAD["paze_" + s][0]
+    zap = ZAKLAD["ruka_" + s][0] - ZAKLAD["predlokti_" + s][0]
+    a, b, d = predl.length, zap.length + DLAN, cil - rameno
+    delka = min(d.length, (a + b) * 0.995)
+    u = d.normalized()
+    kam = (loket - u * loket.dot(u)).normalized()
+    c = max(-a, min(a, (a * a + delka * delka - b * b) / (2 * delka)))
+    ohyb = rameno + u * c + kam * math.sqrt(a * a - c * c)
+    vzad = Vector((-1, 0, 0))
+    h = osy(ohyb - rameno, kam) @ osy(predl, vzad).inverted()
+    e = osy(rameno + u * delka - ohyb, kam) @ osy(zap, vzad).inverted()
+    smichej = lambda x, y: x.to_quaternion().slerp(y.to_quaternion(), vaha).to_matrix()
+    return smichej(horni, h), smichej(dolni, e), (d.length - delka) if vaha > 0.98 else 0.0
+
+
 def postoj(panev, otoceni_panve, trup_, hlava_, paze, nohy):
     """Složí jeden snímek. Vrátí pro každou kost (místo kloubu, otočení proti základnímu postoji).
 
-    paze: strana -> (otočení paže, ohyb lokte ve stupních, vytočení předloktí), nohy: strana -> (místo kotníku, náklon chodidla, ohyb špičky)
+    paze: strana -> (otočení paže, ohyb lokte ve stupních, vytočení předloktí, zdvih ramene, případně co drží: váha, místo dlaně, směr lokte)
+    nohy: strana -> (místo kotníku, náklon chodidla, ohyb špičky, případně natočení chodidla)
     """
     p = {}
     p["panev"] = (panev, otoceni_panve)
@@ -653,22 +685,27 @@ def postoj(panev, otoceni_panve, trup_, hlava_, paze, nohy):
     dal("hlava", hlava_)
     for s, z in (("L", 1), ("R", -1)):
         hrud = p["hrud"][1]
-        otoc, loket, vytoc, zdvih = paze[s]
+        otoc, loket, vytoc, zdvih, *drzi = paze[s]
         dal("klic_" + s, hrud @ rx(z * zdvih))
         svisle = smerem(ZAKLAD["predlokti_" + s][0] - ZAKLAD["paze_" + s][0], Vector((0, z * math.sin(math.radians(9)), -1)))
         horni = hrud @ otoc @ svisle
         dal("paze_" + s, horni)
         osa = hrud @ otoc @ rz(-z * vytoc)
         dolni = osa @ ry(-loket) @ osa.inverted() @ horni
+        if drzi:
+            horni, dolni, p["_ruka_" + s] = dosahni(p["paze_" + s][0], horni, dolni, s, *drzi)
+            dal("paze_" + s, horni)
         dal("predlokti_" + s, dolni)
         dal("ruka_" + s, dolni @ rz(0))
         # noha: dva klouby, koleno míří dopředu
-        cil, naklon, spicka = nohy[s]
+        cil, naklon, spicka, *kam = nohy[s]           # kam = natočení chodidla ve stupních, jinak se řídí pánví
         kycel = dal("stehno_" + s, Matrix.Identity(3))
         d = cil - kycel
         delka = min(d.length, (STEHNO + LYTKO) * 0.9985)
         u = d.normalized()
         dopredu = (otoceni_panve @ Vector((1, z * 0.10, 0)))
+        if kam:
+            dopredu = dopredu.normalized() + rz(kam[0]) @ Vector((1, z * 0.10, 0))
         dopredu = (dopredu - u * dopredu.dot(u)).normalized()
         c = (STEHNO**2 + delka**2 - LYTKO**2) / (2 * delka)
         koleno = kycel + u * c + dopredu * math.sqrt(max(STEHNO**2 - c**2, 0))
@@ -676,12 +713,8 @@ def postoj(panev, otoceni_panve, trup_, hlava_, paze, nohy):
         for j, a, b, puvodni in (("stehno_" + s, kycel, koleno, "lytko_" + s), ("lytko_" + s, koleno, kotnik, "chodidlo_" + s)):
             stare = ZAKLAD[puvodni][0] - ZAKLAD[j][0]
             # Otočit tak, aby kost mířila správně a čéška zůstala vepředu.
-            def osy(sm, vpred):
-                x = sm.normalized()
-                y = (vpred - x * vpred.dot(x)).normalized()
-                return Matrix((x, y, x.cross(y))).transposed()
             p[j] = (a, osy(b - a, dopredu) @ osy(stare, Vector((1, z * 0.05, 0))).inverted())
-        yaw = rz(math.degrees(math.atan2(*(otoceni_panve @ Vector((1, 0, 0))).yx)) * 0.3)
+        yaw = rz(kam[0]) if kam else rz(math.degrees(math.atan2(*(otoceni_panve @ Vector((1, 0, 0))).yx)) * 0.3)
         p["chodidlo_" + s] = (kotnik, yaw @ ry(naklon))
         dal("spicka_" + s, yaw @ ry(naklon - spicka))
         p["_chyba_" + s] = (cil - kotnik).length
@@ -780,9 +813,132 @@ def skok(t, T, nahoru):
     return postoj(panev, ry(3), trup_, hlava_, paze, nohy)
 
 
+# ---------------------------------------------------------------- nastupování do auta
+
+M = json.loads((AUTO / "mista.json").read_text(encoding="utf-8"))       # souřadnice auta v cm, X dopředu, Y doleva
+NASTUP = dict(delka=3.0, misto=[-45.0, 123.0], natoceni=-55.0,          # kde a jak otočená postava stojí, než začne nastupovat
+              otevreno=48.0, otevrit=[0.40, 1.00], zavrit=[2.20, 2.85],  # úhel dveří a kdy se hýbou (rozjezd i dojezd jsou plynulé)
+              volant=60.0)                                               # kolik stupňů se otočí volant při plném zatočení
+
+
+def dvere(t):
+    """Úhel otevření dveří ve stupních. Stejně ho počítá i do_unrealu/auto.py."""
+    (a, b), (c, d) = NASTUP["otevrit"], NASTUP["zavrit"]
+    return NASTUP["otevreno"] * float(plynule((t - a) / (b - a)) - plynule((t - c) / (d - c)))
+
+
+def na_dverich(bod, uhel):
+    """Kde je bod dveří, když jsou otevřené o daný úhel."""
+    pant = Vector(M["pant"])
+    return pant + rz(-uhel) @ (Vector(bod) - pant)
+
+
+def na_volantu(s, zatoceni=0.0):
+    """Místo na věnci, kde drží levá nebo pravá ruka. Zatočení je od -1 (vlevo) do 1 (vpravo)."""
+    z = 1 if s == "L" else -1
+    u = math.radians(72 - z * zatoceni * NASTUP["volant"])
+    nahoru = ry(M["volant_sklon"]) @ Vector((0, 0, 1))
+    return Vector(M["volant"]) + M["volant_polomer"] * (math.cos(u) * nahoru + math.sin(u) * Vector((0, z, 0)))
+
+
+def do_mista(p):
+    """Přepočítá postoj ze souřadnic auta do souřadnic postavy, která stojí u dveří."""
+    zpet, misto = rz(-NASTUP["natoceni"]), Vector((*NASTUP["misto"], 0))
+    return {j: (zpet @ (v[0] - misto), zpet @ v[1]) if isinstance(v, tuple) else v for j, v in p.items()}
+
+
+def sezeni(zatoceni=0.0):
+    """Za volantem, ruce na věnci."""
+    k = M["sklopeni"]
+    panev = Vector(M["sedadlo"]) + Vector((0, 0, 4))
+    trup_ = [rz(-2 * zatoceni) @ ry(-k - 4), rz(-6 * zatoceni) @ ry(-k + 1), rz(-11 * zatoceni) @ ry(-k + 5)]     # rameno jde za rukou
+    paze = {s: (Matrix.Identity(3), 40, 10, 0, 1.0, na_volantu(s, zatoceni), Vector((-0.15, z * 0.45, -0.9))) for s, z in (("L", 1), ("R", -1))}
+    y, dole = M["sedadlo"][1], M["podlaha"] + ZAKLAD["chodidlo_L"][0].z
+    nohy = {"L": (Vector((46, y + 11, dole)), -6, 0, 4), "R": (Vector((49, y - 9, dole + 1.6)), -16, 0, -4)}
+    return postoj(panev, ry(-k - 6), trup_, rz(-14 * zatoceni) @ ry(-1), paze, nohy)
+
+
+# čas: hodnota. Úhly ve stupních: natočení (doprava záporné), předklon, úklon doprava (do auta), natočení a sklon hlavy.
+_K = dict(
+    x=((0, -45), (0.35, -40), (0.75, -40), (1.05, -12), (1.35, -2), (1.65, -8), (1.95, -17), (2.10, -18)),
+    y=((0, 123), (0.35, 116), (0.75, 113), (1.05, 98), (1.35, 74), (1.65, 49), (1.95, 37), (2.10, 36)),
+    z=((0, 96.4), (0.35, 91), (0.75, 92), (1.05, 85), (1.20, 72), (1.35, 63), (1.65, 54.5), (1.95, 53), (2.10, 53)),
+    natoceni=((0, -55), (0.40, -53), (0.75, -48), (1.05, -34), (1.35, -18), (1.65, -4), (1.95, 3), (2.35, 7), (2.80, 0)),
+    predklon=((0, 1.5), (0.38, 27), (0.70, 15), (1.05, 15), (1.35, 26), (1.65, 12), (1.95, -5), (2.35, 2), (2.60, -7), (2.90, -13)),
+    uklon=((0, 0), (0.75, 0), (1.05, 12), (1.35, 36), (1.65, 23), (1.95, 0), (2.35, -20), (2.60, -10), (2.90, 0)),
+    hlava=((0, -55), (0.40, -58), (0.90, -40), (1.35, -24), (1.95, 8), (2.30, 34), (2.60, 22), (2.95, 0)),
+    sklon=((0, 2), (0.38, 26), (0.90, 18), (1.35, 22), (1.95, 8), (2.30, 14), (2.95, -1)))
+_K = {j: krivka(b) for j, b in _K.items()}
+_NOHA_P = [krivka([(q, b[i]) for q, b in ((0, (-56.4, 119.3, 9)), (0.30, (-25, 104, 33)), (0.52, (10, 81, 48)), (0.75, (38, 48, 45)), (1.0, (49, 27, 36.6)))]) for i in range(3)]
+_NOHA_L = [krivka([(q, b[i]) for q, b in ((0, (8, 100, 9)), (0.28, (14, 91, 40)), (0.55, (27, 72, 49)), (0.80, (42, 53, 42)), (1.0, (46, 47, 35)))]) for i in range(3)]
+
+
+def nastup(t):
+    """Nastoupení: levá ruka otevře dveře, pravá noha jde dovnitř, dosednutí, levá noha dovnitř, levá ruka zavře dveře."""
+    h = {j: float(f(t)) for j, f in _K.items()}
+    konec = NASTUP["delka"]
+    k = float(plynule((t - 1.35) / 0.6))            # 0 = stojí, 1 = sedí
+    sed = M["sklopeni"]
+    usazeni = float(plynule((t - 2.4) / (konec - 2.4)))
+    smer = rz(h["natoceni"]) @ rx(h["uklon"])
+    panev = Vector((h["x"], h["y"], h["z"]))
+    o_panve = rz(h["natoceni"]) @ rx(0.45 * h["uklon"]) @ ry(h["predklon"] * 0.5 * (1 - k) - (sed + 6) * k)
+    trup_ = [rz(h["natoceni"]) @ rx(m * h["uklon"]) @ ry(h["predklon"] * n + usazeni * d - (1 - usazeni) * k * e)
+             for m, n, d, e in ((0.65, 0.75, -5 - 0.25 * -13, 6), (0.9, 0.95, -0.65, 2), (1.0, 1.0, 4, 0))]
+    hlava_ = rz(h["hlava"]) @ rx(0.45 * h["uklon"]) @ ry(h["sklon"])
+
+    # nohy
+    q = float(plynule((t - 0.70) / 0.34))
+    vlevo = Vector((-35.0, 128.8, 9)).lerp(Vector((8, 100, 9)), q) + Vector((0, 0, 9 * math.sin(math.pi * q)))
+    naklon_l, kam_l = 14 * math.sin(math.pi * q), -55 + 75 * q
+    if t > 1.90:
+        q = float(plynule((t - 1.90) / 0.58))
+        vlevo, naklon_l, kam_l = Vector([float(f(q)) for f in _NOHA_L]), 24 * math.sin(math.pi * q) - 6 * q, 20 - 16 * q
+    q = float(plynule((t - 0.92) / 0.62))
+    vpravo, naklon_p, kam_p = Vector([float(f(q)) for f in _NOHA_P]), 22 * math.sin(math.pi * q) - 16 * q, -55 + 51 * q
+    nohy = {"L": (vlevo, naklon_l, 0, kam_l), "R": (vpravo, naklon_p, 0, kam_p)}
+
+    # ruce: levá na klice, volná, na madle a na volantu, pravá se při dosedání chytí volantu
+    u = dvere(t)
+    if t < 1.3:
+        vaha_l, cil_l, loket_l = float(plynule(t / 0.36) * (1 - plynule((t - 0.70) / 0.35))), na_dverich(M["klika"], u) + rz(-u) @ Vector((0, 4, 3)), Vector((-0.6, 0.5, -0.6))
+    else:
+        q = float(plynule((t - 2.68) / (konec - 2.68)))
+        vaha_l, cil_l = float(plynule((t - 1.98) / 0.50)), (na_dverich(M["madlo"], u) + rz(-u) @ Vector((0, -4, 2))).lerp(na_volantu("L"), q)
+        loket_l = Vector((0.05, 0.1, -1)).lerp(Vector((-0.15, 0.45, -0.9)), q)
+    vaha_p = float(plynule((t - 1.30) / 0.45))
+    vzad = 46 * float(plynule(t / 0.3) * (1 - plynule((t - 0.98) / 0.35)))          # pravá ruka se drží dál od karoserie
+    visi = lambda z: (rx(z * 1.7) @ ry(-3 - 0.9 * max(h["predklon"], 0) + (vzad if z < 0 else 0)), 18 + (0.5 * vzad if z < 0 else 0), 20, 0)
+    paze = {"L": (*visi(1), vaha_l, cil_l, loket_l), "R": (*visi(-1), vaha_p, na_volantu("R"), Vector((-0.15, -0.45, -0.9)))}
+    p = postoj(panev, o_panve, trup_, hlava_, paze, nohy)
+    # Začátek plynule navazuje na klidný postoj a konec na sezení za volantem.
+    if t < 0.25:
+        stoji = stani(0.0, 4.0)
+        ven, misto = rz(NASTUP["natoceni"]), Vector((*NASTUP["misto"], 0))
+        p = prolni({j: (misto + ven @ v[0], ven @ v[1]) if isinstance(v, tuple) else v for j, v in stoji.items()}, p, float(plynule(t / 0.25)))
+    if t > konec - 0.35:
+        p = prolni(p, sezeni(), float(plynule((t - konec + 0.35) / 0.35)))
+    return do_mista(p)
+
+
+def prolni(a, b, vaha):
+    """Prolne dva postoje. Klouby se dopočítají znovu, aby kosti nezměnily délku."""
+    p = {j: v for j, v in b.items() if not isinstance(v, tuple)}
+    for j, (zac, _, rodic) in ZAKLAD.items():
+        o = a[j][1].to_quaternion().slerp(b[j][1].to_quaternion(), vaha).to_matrix()
+        p[j] = (p[rodic][0] + p[rodic][1] @ (zac - ZAKLAD[rodic][0]) if rodic else a[j][0].lerp(b[j][0], vaha), o)
+    return p
+
+
+RIZENI = {"A_RizeniVlevo": -1.0, "A_RizeniPulVlevo": -0.5, "A_RizeniRovne": 0.0, "A_RizeniPulVpravo": 0.5, "A_RizeniVpravo": 1.0}
+JEDNOU = ("A_Nastup",)              # nejde dokola, poslední snímek je opravdu poslední
+
 POHYBY = {"A_Stani": (4.0, lambda t: stani(t, 4.0)), "A_SkokNahoru": (1.0, lambda t: skok(t, 1.0, True)), "A_SkokDolu": (1.0, lambda t: skok(t, 1.0, False))}
 for _j, _n in NASTAVENI.items():
     POHYBY[_j] = (_n["T"], lambda t, n=_n: krok(t, n["T"], n["v"], n))
+POHYBY["A_Nastup"] = (NASTUP["delka"], nastup)
+for _j, _n in RIZENI.items():
+    POHYBY[_j] = (0.2, lambda t, n=_n: do_mista(sezeni(n)))
 
 
 def zapis_pohyb(arm, jmeno):
@@ -796,11 +952,12 @@ def zapis_pohyb(arm, jmeno):
     zaklad = {k.name: k.bone.matrix_local.copy() for k in arm.pose.bones}
     chyba, kde, minule = 0.0, "", {}
     for i in range(n + 1):
-        p = f((i % n) / SNIMKU)
+        p = f((i if jmeno in JEDNOU else i % n) / SNIMKU)
         for s in "LR":
-            d = p.pop("_chyba_" + s)
-            if d > chyba:
-                chyba, kde = d, f"{s} ve snímku {i}"
+            for co in ("_chyba_", "_ruka_"):
+                d = p.pop(co + s, 0.0)
+                if d > chyba:
+                    chyba, kde = d, f"({'noha' if co == '_chyba_' else 'ruka'} {s} ve snímku {i})"
         m = {}
         for k in arm.pose.bones:
             misto, otoceni = p[k.name]
@@ -819,7 +976,7 @@ def zapis_pohyb(arm, jmeno):
             if not k.parent:
                 k.location = b.to_translation()
                 k.keyframe_insert("location", frame=i)
-    print(f"  {jmeno}: {n} snímků, noha nedosáhla o {chyba:.1f} cm {kde}")
+    print(f"  {jmeno}: {n} snímků, noha nebo ruka nedosáhla o {chyba:.1f} cm {kde}")
     return chyba
 
 
@@ -908,6 +1065,31 @@ def obrazky(slozka, arm):
         snimek("clovek_hlava", (110, 52, 172), (0, 0, 167), 70, (640, 640))
         snimek("clovek_profil", (25, 122, 172), (0, 0, 167), 70, (640, 640))
         snimek("clovek_ruka", (90, 120, 100), (5, 26, 90), 70, (640, 640))
+    if "nastup" in pohled:
+        dily = {}
+        for j in ("SM_Radbuza", "SM_Radbuza_Dvere", "SM_Radbuza_Volant"):
+            pred = set(bpy.data.objects)
+            bpy.ops.import_scene.fbx(filepath=str(AUTO / f"{j}.fbx"))
+            dily[j] = (set(bpy.data.objects) - pred).pop()
+        meritko = 432 / dily["SM_Radbuza"].dimensions.x if dily["SM_Radbuza"].dimensions.x < 100 else 1
+        ven = Matrix.Translation(Vector((*NASTUP["misto"], 0))) @ rz(NASTUP["natoceni"]).to_4x4()        # auto kolem postavy
+        zaklad = {j: o.matrix_world.copy() for j, o in dily.items()}
+        def postav(t):
+            for j, o in dily.items():
+                m = Matrix.Scale(meritko, 4) @ zaklad[j]
+                if j.endswith("Dvere"):
+                    m = Matrix.Translation(Vector(M["pant"])) @ rz(-dvere(t)).to_4x4() @ m
+                if j.endswith("Volant"):
+                    m = Matrix.Translation(Vector(M["volant"])) @ ry(M["volant_sklon"]).to_4x4() @ m
+                o.matrix_world = ven.inverted() @ m
+        zapis_pohyb(arm, "A_Nastup")
+        casy = [float(x) for x in sys.argv[sys.argv.index("--casy") + 1].split(",")] if "--casy" in sys.argv else [0, 0.4, 0.7, 1.0, 1.25, 1.5, 1.8, 2.1, 2.4, 2.7, 3.0]
+        for i, t in enumerate(casy):
+            sc.frame_set(round(t * SNIMKU))
+            postav(t)
+            for jmeno, oko, cil in (("a", (-330, 330, 175), (0, 75, 85)), ("b", (90, 420, 150), (0, 60, 85)), ("c", (420, 110, 190), (0, 60, 85))):
+                if jmeno in (sys.argv[sys.argv.index("--pohledy") + 1] if "--pohledy" in sys.argv else "ab"):
+                    snimek(f"nastup_{jmeno}{i:02d}", ven.inverted() @ Vector(oko), ven.inverted() @ Vector(cil), 45, (560, 480))
     for jmeno in ("A_Chuze", "A_Beh", "A_SkokNahoru", "A_SkokDolu") if "kroky" in pohled else ():
         zapis_pohyb(arm, jmeno)
         for i in range(4 if "Skok" not in jmeno else 1):
@@ -936,7 +1118,8 @@ def hlavni():
         chyba = max(chyba, zapis_pohyb(arm, jmeno))
         uloz(jmeno, [arm], True)
     if chyba > 1.5:
-        raise SystemExit(f"Noha v některém pohybu nedosáhne na zem o {chyba:.1f} cm.")
+        raise SystemExit(f"Noha nebo ruka v některém pohybu nedosáhne, kam má, o {chyba:.1f} cm.")
+    (CIL / "nastup.json").write_text(json.dumps(NASTUP, indent=1), encoding="utf-8")
     print("HOTOVO", CIL)
 
 

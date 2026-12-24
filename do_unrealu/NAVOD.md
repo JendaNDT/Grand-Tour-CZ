@@ -51,7 +51,7 @@ Klikni nahoře na zelený trojúhelník (**Play**). Stojíš na náměstí Repub
 | **W A S D** | běh, myší se otáčí kamera |
 | **levý Ctrl** | drž a postava půjde krokem |
 | **mezerník** | skok |
-| **E** | nastoupit do auta, když stojíš u něj |
+| **E** | nastoupit do auta, když stojíš u něj. Ke dveřím si postava dojde sama, druhé **E** to cestou zruší |
 
 | Klávesa v autě | Co dělá |
 |---|---|

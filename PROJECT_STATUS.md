@@ -6,7 +6,7 @@ Hra ve stylu GTA ve skutečné České republice, postavená z otevřených geod
 Stack: Unreal Engine 5.9 + Unreal MCP + Claude Code, příprava dat v Pythonu, vlastní modely skriptem v Blenderu 5.3.
 
 ## ⏭️ Příští krok
-**Vyzkoušet novou postavu a jízdu a říct, co nesedí** (vzhled postavy, rychlost běhu, kamera, chování auta), a projít novou zem (barvy, šířky ulic, kde mají být kostky a přechody). Pak oživit ulice: značky, lampy, lavičky a zaparkovaná auta, nebo rovnou doprava. Jízdu Radbuzy doladit podle Jendova pocitu, čísla pro motor, brzdy, přilnavost a kameru jsou nahoře v `do_unrealu/auto.py`. Projekt v Unrealu má zálohu jen na stejném disku, chybí kopie mimo počítač.
+**Vyzkoušet nastupování, zvuk motoru a jízdu a říct, co nesedí** (tempo nastupování, barva a hlasitost zvuku, vzhled postavy, kamera, chování auta), a projít novou zem (barvy, šířky ulic, kde mají být kostky a přechody). Pak oživit ulice: značky, lampy, lavičky a zaparkovaná auta, nebo rovnou doprava. Jízdu Radbuzy doladit podle Jendova pocitu, čísla pro motor, brzdy, přilnavost a kameru jsou nahoře v `do_unrealu/auto.py`. Projekt v Unrealu má zálohu jen na stejném disku, chybí kopie mimo počítač.
 Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,33 TB volno) v projektu `GrandTourCZ` (Blueprint, bez obsahu šablon), mapa `/Game/GrandTour/Mapy/plzen_centrum`. Výsledek posledního importu je v `do_unrealu/posledni_import.txt`.
 
 ## ✅ Hotovo
@@ -19,6 +19,10 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Vlastní postava (24. 12. 2026, `postava/clovek.py`, `do_unrealu/hrac.py`): člověk v mikině a džínách vyrobený skriptem v Blenderu, vlastní kostra s 23 kostmi v Unrealu a pohyby stání, chůze, běh a skok. W A S D běh, levý Ctrl chůze, mezerník skok, myš kamera; gamepad je přiřazený, ale nevyzkoušený
 - Radbuza je celá vlastní (24. 12. 2026): vlastní kostra, tvar pro fyziku, kola, ovládání, kamery, světla, ukazatel rychlosti i nastupování. Na kolech drží i při plném zatáčení ve 110 km/h, 0–100 za 8,5 s, brzdění ze 155 km/h na 64 m (měřeno na zkušební rovině)
 - Z projektu `GrandTourCZ` zmizel všechen obsah šablon Epicu (24. 12. 2026): 287 souborů, zbylo 251 vlastních. Záloha v místním Gitu (`1ddce0d`), kopie z ní obnovená prošla ve hře: 398 z 400 tras pěšky (zbylé dvě jsou jedno místo u zdi), 12 z 12 přejezdů mostů, nastoupení, jízda, světla, převrácení i vystoupení, 120 snímků za sekundu
+- Nastupování do auta (24. 12. 2026): po stisku E postava sama dojde ke dveřím řidiče i kolem auta, vezme za kliku, otevře, nasedne, zavře a drží volant, který se točí s koly. Vystoupí stejně. Od dveří to trvá 3 s, ven 2,6 s, druhé E cestu ke dveřím zruší. Když je u dveří zeď nebo se k nim nedá dojít, sedne si rovnou a vystoupí na druhou stranu
+- Radbuza má dveře řidiče, vnitřek, průhledná skla a volant (24. 12. 2026), v autě je vidět řidič
+- Zvuk motoru, startéru a dveří (24. 12. 2026, `auta/zvuky.py`): všechno spočítané, žádná nahrávka. Čtyři smyčky se prolínají podle otáček, bez plynu zní motor tlumeně. Nahrávka přímo ze hry: výška tónu sedí s otáčkami na 1 %, smyčky bez lupnutí. Jak se to poslouchá, musí říct Jenda
+- Nastupování a zvuk jsou i ve skutečném projektu `GrandTourCZ` (místní Git `221d926`). V kopii z téhle zálohy prošlo nastoupení ze čtyř stran, u zdi, se zastavenou cestou i vystoupení; v kopii projektu i jízda, brzdy, couvání, světla, převrácení a skok, 120 snímků za sekundu
 - Celý postup `importuj.py` → `hrac.py` → `auto.py` vyzkoušený i v prázdném projektu (mapa 44 s, hráč a auto dohromady 13 s)
 - První auto Radbuza (24. 12. 2026): smyšlený český liftback, model vyrábí `auta/radbuza.py` v Blenderu, do Unrealu ho postaví `do_unrealu/auto.py`. Klávesa E nastoupí a vystoupí, W/S plyn a brzda, A/D řízení, mezerník ruční brzda, Tab kamera, L světla, Backspace postaví převrácené auto na kola
 - První verze auta (ještě se základem ze šablony) změřená ve hře: 0–100 za 8,9 s, ze 100 na 0 za 28,5 m, po 42 s 164 km/h. Autopilot projel 6 mostů oběma směry bez nárazu. Z 87 tras po městě (16,5 km) dojel 81, na terénu se nezasekl ani jednou: 4 trasy skončily o dům, u 2 vypršel čas těsně před cílem
@@ -43,8 +47,7 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 ## 📝 TODO
 ### MVP (nutné pro v1)
 - Doladit jízdu auta (zatím hodně drží a málo se naklání)
-- Vlastní animace nastupování (postava teď při nastoupení jen zmizí), kroky slyšet nejsou
-- Zvuk motoru a interiér auta (skla jsou neprůhledná, řidič není vidět)
+- Další zvuky: kroky, pískání pneumatik, vítr, nárazy, město
 - Víc druhů výkladů: všechny obchody mají podobné zboží, liší se hlavně nápisem a barvou
 
 ### Backlog (později)
@@ -61,6 +64,9 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Konec mostu U Jána má v modelu města zvýšenou hranu, na vozovce je tam schod asi 10–14 cm
 - Dvě ulice vedou v datech skrz dům (x 100, y 36 a x −308, y 114), nejspíš průjezdy, které model města nemá; auto tam narazí do zdi
 - Nápověda „E: nastoupit / vystoupit“ je jen ladicí text vlevo nahoře
+- Při nasedání projde tělo místy 1–4 cm do dveří, prahu nebo stropu (měřeno po 0,1 s), z běžného pohledu to vidět není
+- Vnitřek auta je jednoduchý: sedačky, palubka a volant, budíky na palubce nejsou
+- Při hře v editoru svítí vlevo nahoře žluté varování „[VSM] Non-Nanite Marking Job Queue overflow“ (stíny). Nesouvisí s autem, postavou ani stromy: zůstane, i když se schovají, a bylo tam i před nastupováním. Hra přitom běží na 120 snímcích za sekundu, příčina v mapě zatím není dohledaná
 - Chodníky na mostech nejsou zvednuté ani dlážděné, zůstal na nich světlý beton
 - Jeden moderní dům u parkovacího pruhu (x 150, y 215) má přes okna kusy zdi: v datech města jsou tam dvě stěny do 6 cm od sebe. Bylo to tak už před novou zemí
 - Dlažba na chodnících se v zatáčkách nestáčí, má jeden směr pro celý kus chodníku
@@ -91,6 +97,8 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - **Auto je smyšlené:** skutečné značky a loga by potřebovaly licenci
 - **Jen vlastní modely a Blueprinty, nic ze šablon Epicu:** Jenda to tak chce od začátku. Z Unrealu se používá jen engine a jeho pluginy (fyzika aut Chaos, Enhanced Input)
 - **Pohyby postavy míchá Blend Space přímo z Blueprintu hráče:** animační Blueprint se skriptem z Pythonu složit nedá
+- **Dveře i ruka se počítají z jednoho času:** pohyb `A_Nastup` je spočítaný v souřadnicích auta (`postava/clovek.py`) a skript auta si z `nastup.json` bere stejné časy a úhly, proto ruka z kliky nesklouzne
+- **Zvuk motoru je počítaný, ne nahraný:** bez cizích licencí a každé další auto může mít vlastní jen změnou čísel
 - **Kola na obrazovce natáčí Blueprint auta podle fyziky:** ze stejného důvodu, kostra auta je neviditelná
 - **Blender na auta, fasády, stromy a pouliční vybavení, mapa zůstává v Pythonu:** oboje jde pouštět skriptem bez klikání
 - **Fasády jsou obrázky na rovných stěnách, vystupují jen římsy:** domů je hodně a tvar stěn dává město, jednotlivá okna jako modely by hru zpomalila
@@ -110,8 +118,8 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - `zem/` – skript na obrázky povrchů
 - `fasady/` – skripty na obrázky fasád a střech (první běží v Blenderu)
 - `stromy/` – skript na modely stromů
-- `vystup/` – hotová data pro Unreal (167 MB, z toho 44 MB budovy, 42 MB obrázky povrchů a 33 MB obrázky fasád)
-- `auta/` – skript na model auta pro Blender a na ciferník rychloměru
+- `vystup/` – hotová data pro Unreal (185 MB, z toho 44 MB budovy, 42 MB obrázky povrchů a 33 MB obrázky fasád)
+- `auta/` – skripty na model auta (Blender), na zvuky auta a na ciferník rychloměru
 - `postava/` – skript na postavu, její kostru, pohyby a látky (Blender)
 - `do_unrealu/` – import mapy, materiály a stromy, stavba hráče a auta, společné nástroje a návod
 - `testy/` – zkouška importu bez Unrealu
