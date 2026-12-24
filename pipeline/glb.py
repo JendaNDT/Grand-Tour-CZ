@@ -9,7 +9,7 @@ _SLOZEK = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}
 
 
 def zapis(cil, modely, materialy, obrazek=None):
-    """modely: {název: [(materiál, body, normály, uv, trojúhelníky), …]}, materialy: {název: (r, g, b) nebo None = obrázek}"""
+    """modely: {název: [(materiál, body, normály, uv, trojúhelníky[, barvy bodů 0–255]), …]}, materialy: {název: (r, g, b) nebo None = obrázek}"""
     data, pohledy, pristupy, site, uzly = bytearray(), [], [], [], []
 
     def uloz(pole, cil_typ=None):
@@ -21,8 +21,10 @@ def zapis(cil, modely, materialy, obrazek=None):
         return len(pohledy) - 1
 
     def pristup(pole, typ, cil_typ, meze=False):
-        druh = {"u2": 5123, "u4": 5125, "f4": 5126}[pole.dtype.str[1:]]
+        druh = {"u1": 5121, "u2": 5123, "u4": 5125, "f4": 5126}[pole.dtype.str[1:]]
         p = dict(bufferView=uloz(pole, cil_typ), componentType=druh, count=len(pole), type=typ)
+        if druh == 5121:
+            p["normalized"] = True
         if meze:
             p |= dict(min=pole.min(0).tolist(), max=pole.max(0).tolist())
         pristupy.append(p)
@@ -31,12 +33,13 @@ def zapis(cil, modely, materialy, obrazek=None):
     poradi = {n: i for i, n in enumerate(materialy)}
     for nazev, casti in modely.items():
         primitiva = []
-        for material, body, normaly, uv, troj in casti:
+        for material, body, normaly, uv, troj, *barvy in casti:
             cisla = np.asarray(troj).reshape(-1).astype("<u2" if len(body) < 65535 else "<u4")
             primitiva.append(dict(
                 attributes=dict(POSITION=pristup(body.astype("<f4"), "VEC3", 34962, True),
                                 NORMAL=pristup(normaly.astype("<f4"), "VEC3", 34962),
-                                TEXCOORD_0=pristup(uv.astype("<f4"), "VEC2", 34962)),
+                                TEXCOORD_0=pristup(uv.astype("<f4"), "VEC2", 34962))
+                | ({"COLOR_0": pristup(np.column_stack([barvy[0], np.full(len(body), 255)]).astype("u1"), "VEC4", 34962)} if barvy else {}),
                 indices=pristup(cisla, "SCALAR", 34963), material=poradi[material]))
         site.append(dict(name=nazev, primitives=primitiva))
         uzly.append(dict(name=nazev, mesh=len(site) - 1))

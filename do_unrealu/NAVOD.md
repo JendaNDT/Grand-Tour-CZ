@@ -66,4 +66,6 @@ Skript sám měří, jestli modely mají správnou polohu a velikost. Když něc
 
 ## Co v mapě zatím není
 
-Domy mají jednobarevné zdi a střechy, chybí stromy, doprava i lidé. Silnice vidíš jen na leteckém snímku, takže zblízka je zem rozmazaná.
+Chybí doprava i lidé. Silnice a chodníky vidíš jen na leteckém snímku, takže zblízka je zem rozmazaná.
+
+Tvary domů a poloha stromů odpovídají skutečnosti. Barvy domů, okna, obchody a druhy stromů jsou vymyšlené.

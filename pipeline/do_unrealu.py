@@ -5,11 +5,10 @@ import json
 import numpy as np
 from PIL import Image
 
-from . import glb
+from . import fasady, glb
 
 BLOKU = 4            # čtverec dělíme na 4 × 4 bloky po 252 m
 KROK_TERENU = 2      # zdrojový terén ČÚZK má bod po 2 m, hustší síť by nic nepřidala
-BARVY = {"stena": (222, 207, 180), "strecha": (158, 84, 62), "ostatni": (150, 150, 148)}
 
 
 def _do_unrealu(body):
@@ -38,47 +37,35 @@ def _teren(pilot, teren):
     return modely
 
 
-def _cast(pilot, o, troj):
-    """Body, normály a souřadnice textury (v metrech) jedné skupiny ploch objektu."""
-    pouzite, nove = np.unique(troj, return_inverse=True)
-    x, z = pilot.mistni(o.body[:, 0], o.body[:, 1])
-    b = np.column_stack([x, o.body[:, 2] - pilot.vyska_pocatku_m, z])[pouzite]
-    t = nove.reshape(-1, 3)
-    kolmice = np.cross(b[t[:, 1]] - b[t[:, 0]], b[t[:, 2]] - b[t[:, 0]])
-    normaly = np.zeros_like(b)
-    for i in range(3):           # každá plocha má vlastní body, hrany tedy zůstanou ostré
-        np.add.at(normaly, t[:, i], kolmice)
-    velikost = np.linalg.norm(normaly, axis=1, keepdims=True)
-    # Několik trojúhelníků v datech města má nulovou plochu, těm dáme směr nahoru.
-    normaly = np.where(velikost > 1e-9, normaly / np.maximum(velikost, 1e-12), [0, 1.0, 0])
-    podel = np.column_stack([normaly[:, 2], np.zeros(len(b)), -normaly[:, 0]])
-    delka = np.linalg.norm(podel, axis=1, keepdims=True)
-    podel = np.where(delka > 0.05, podel / np.maximum(delka, 1e-12), [1.0, 0, 0])
-    nahoru = np.cross(normaly, podel)
-    q = b - b[0]
-    return b, normaly, np.column_stack([(q * podel).sum(1), -(q * nahoru).sum(1)]), t
+def vyska_zeme(pilot, teren, x, y):
+    """Výška země nad počátkem přesně tak, jak je ve hře: na trojúhelnících po dvou metrech, ne v podrobnějších datech."""
+    h = teren[::KROK_TERENU, ::KROK_TERENU] - pilot.vyska_pocatku_m
+    s, r = ((np.asarray(v, float) + pilot.velikost_m / 2) / KROK_TERENU for v in (x, y))
+    i, j = (np.clip(v.astype(int), 0, h.shape[0] - 2) for v in (r, s))
+    fs, fr = s - j, r - i
+    a, b, c, d = h[i, j], h[i, j + 1], h[i + 1, j], h[i + 1, j + 1]
+    return np.where(fs + fr <= 1, a + fs * (b - a) + fr * (c - a), d + (1 - fs) * (c - d) + (1 - fr) * (b - d))
 
 
-def _stavby(pilot, budovy, ostatni):
+def _stavby(pilot, objekty):
+    """Rozdělí domy, mosty a zdi do bloků. Objekt patří tam, kde leží jeho střed."""
     bloky = {}
     strana = pilot.velikost_m / BLOKU
-    for objekty, druhy in ((budovy, ("steny", "strechy")), (ostatni, ("trojuhelniky",))):
-        for o in objekty:
-            e, n = o.stred
-            s = min(int((e - pilot.vychod_0) / strana), BLOKU - 1)
-            r = min(int((pilot.sever_0 + pilot.velikost_m - n) / strana), BLOKU - 1)
-            for druh in druhy:
-                troj = getattr(o, druh)
-                if len(troj):
-                    material = {"steny": "stena", "strechy": "strecha", "trojuhelniky": "ostatni"}[druh]
-                    bloky.setdefault(f"budovy_{r}{s}", {}).setdefault(material, []).append(_cast(pilot, o, troj))
+    for o, materialy in objekty:
+        e, n = o.stred
+        s = min(int((e - pilot.vychod_0) / strana), BLOKU - 1)
+        r = min(int((pilot.sever_0 + pilot.velikost_m - n) / strana), BLOKU - 1)
+        for material, casti in materialy.items():
+            bloky.setdefault(f"budovy_{r}{s}", {}).setdefault(material, []).extend(casti)
     modely = {}
     for nazev in sorted(bloky):
         modely[nazev] = []
-        for material, casti in bloky[nazev].items():
+        for material in sorted(bloky[nazev]):
+            casti = bloky[nazev][material]
             posuny = np.cumsum([0] + [len(c[0]) for c in casti[:-1]])
-            modely[nazev].append((material, *(np.concatenate([c[i] for c in casti]) for i in range(3)),
-                                  np.concatenate([c[3] + p for c, p in zip(casti, posuny)])))
+            b, n, uv = (np.concatenate([c[i] for c in casti]) for i in range(3))
+            modely[nazev].append((material, b, n, uv, np.concatenate([c[3] + p for c, p in zip(casti, posuny)]),
+                                  np.concatenate([c[4] for c in casti])))
     return modely
 
 
@@ -129,11 +116,11 @@ def _kontrolni_body(pilot, budovy, vse, mosty):
     return [b | {k: round(b[k] * 100, 1) for k in "xyz"} for b in body]
 
 
-def uloz(pilot, teren, budovy, ostatni, ortofoto, mosty):
+def uloz(pilot, teren, budovy, stavby, ortofoto, mosty):
     foto = io.BytesIO()
     Image.open(ortofoto).resize((4096, 4096), Image.LANCZOS).save(foto, "JPEG", quality=85)
     soubory = {"teren": glb.zapis(pilot.vystup / "teren.glb", _teren(pilot, teren), {"ortofoto": None}, ("ortofoto", foto.getvalue())),
-               "budovy": glb.zapis(pilot.vystup / "budovy.glb", _stavby(pilot, budovy, ostatni), BARVY)}
+               "budovy": glb.zapis(pilot.vystup / "budovy.glb", _stavby(pilot, stavby), fasady.BARVY)}
     modely = {n: glb.precti(s) for n, s in soubory.items()}
     vse = {k: v for m in modely.values() for k, v in m.items()}
 

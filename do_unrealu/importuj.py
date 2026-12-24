@@ -4,6 +4,7 @@ Spouští se uvnitř editoru: menu Tools (nebo File) > Execute Python Script… 
 Návod krok za krokem je v souboru NAVOD.md vedle. Skript se dá pouštět opakovaně:
 modely přepíše a svoje objekty v mapě nahradí, tvoje vlastní objekty nechá být.
 """
+import importlib
 import json
 import os
 import re
@@ -24,6 +25,11 @@ except NameError:
     _TADY = os.path.dirname(os.path.abspath(sys.argv[0]))
 DATA = os.path.join(os.path.dirname(_TADY), "vystup", PILOT)
 ZPRAVA = os.path.join(_TADY, "posledni_import.txt")
+if _TADY not in sys.path:
+    sys.path.insert(0, _TADY)
+import vzhled  # noqa: E402
+
+importlib.reload(vzhled)            # editor si jinak pamatuje verzi z minulého spuštění
 
 zprava = []
 
@@ -58,8 +64,10 @@ def importuj_soubor(cesta, slozka):
     return modely
 
 
-def nastav_model(model):
-    """Přesné kolize podle tvaru modelu, aby se dalo chodit po terénu, střechách i mostech."""
+def nastav_model(model, laky=None):
+    """Přesné kolize podle tvaru modelu, aby se dalo chodit po terénu, střechách i mostech, a materiály domů."""
+    if laky:
+        vzhled.obarvi(model, laky)
     telo = model.get_editor_property("body_setup")
     if telo:
         telo.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
@@ -68,7 +76,6 @@ def nastav_model(model):
     nanite = nastroj.get_nanite_settings(model)
     nanite.set_editor_property("enabled", False)
     nastroj.set_nanite_settings(model, nanite, apply_changes=True)
-    subsystem(unreal.EditorAssetSubsystem).save_loaded_asset(model, only_if_is_dirty=False)
 
 
 def meze(model):
@@ -119,6 +126,7 @@ def otevri_mapu():
 def smaz_predchozi_import():
     herci = subsystem(unreal.EditorActorSubsystem)
     stare = [h for h in herci.get_all_level_actors() if h and h.actor_has_tag(ZNACKA)]
+    vzhled.smaz_stromy(subsystem(unreal.UnrealEditorSubsystem).get_editor_world())
     if stare:
         herci.destroy_actors(stare)
         zapis("Nahrazuji {} objektů z minulého importu.".format(len(stare)))
@@ -149,7 +157,16 @@ def pridej_svetlo_a_start(start):
     obloha = pridej(unreal.SkyLight, "Obloha", "Svetlo", (0, 0, 20000)).get_component_by_class(unreal.SkyLightComponent)
     obloha.set_mobility(unreal.ComponentMobility.MOVABLE)
     obloha.set_editor_property("real_time_capture", True)
+    obloha.set_editor_property("intensity", 1.6)            # jinak jsou stíny pod stromy skoro černé
     pridej(unreal.ExponentialHeightFog, "Opar", "Svetlo")
+    # Oko se přizpůsobuje světlu jen trochu. Bez omezení by pod stromy přepálilo všechno, co je na slunci.
+    obraz = pridej(unreal.PostProcessVolume, "Expozice", "Svetlo")
+    obraz.set_editor_property("unbound", True)
+    volby = obraz.get_editor_property("settings")
+    for jmeno, hodnota in (("auto_exposure_min_brightness", 0.5), ("auto_exposure_max_brightness", 2.2), ("lumen_skylight_leaking", 0.08)):
+        volby.set_editor_property("override_" + jmeno, True)
+        volby.set_editor_property(jmeno, hodnota)
+    obraz.set_editor_property("settings", volby)
 
     misto = (start["x"], start["y"], start["z"] + 120.0)     # střed postavy je asi metr nad zemí
     smer = unreal.Rotator(roll=0.0, pitch=0.0, yaw=start["smer"])
@@ -180,6 +197,23 @@ def zmer_body(body):
     return nezmereno, chyby, nejvetsi
 
 
+def zmer_stromy(mista, celkem):
+    """Ověří, že v mapě jsou všechny stromy a že stojí na zemi: paprsek vedle kmene nesmí skončit jinde, než má strom patu."""
+    herci = [h for h in subsystem(unreal.EditorActorSubsystem).get_all_level_actors() if isinstance(h, unreal.InstancedFoliageActor)]
+    pocet = sum(c.get_instance_count() for h in herci for c in h.get_components_by_class(unreal.InstancedStaticMeshComponent))
+    if pocet != celkem:
+        return "Stromů je v mapě {} místo {}.".format(pocet, celkem)
+    svet = subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    spatne = 0
+    for x, y, z in mista[::max(len(mista) // 60, 1)]:
+        zasah = unreal.SystemLibrary.line_trace_single(
+            svet, unreal.Vector(x, y, z + 3000.0), unreal.Vector(x, y, z - 3000.0),
+            unreal.TraceTypeQuery.ECC_VISIBILITY, True, herci, unreal.DrawDebugTrace.NONE)
+        udaje = zasah.to_tuple() if zasah else None
+        spatne += not udaje or not udaje[0] or abs(udaje[5].z - z) > TOLERANCE_CM
+    return "{} zkontrolovaných stromů nestojí na zemi.".format(spatne) if spatne else None
+
+
 def hlavni():
     cesta = os.path.join(DATA, "unreal_import.json")
     if not os.path.isfile(cesta):
@@ -189,8 +223,12 @@ def hlavni():
 
     otevri_mapu()
     v_poradku = True
-    with unreal.ScopedSlowTask(5, "Grand Tour CZ: import mapy") as postup:
+    with unreal.ScopedSlowTask(8, "Grand Tour CZ: import mapy") as postup:
         postup.make_dialog(False)
+        postup.enter_progress_frame(1, "Materiály domů")
+        laky = vzhled.materialy_domu()
+        postup.enter_progress_frame(1, "Modely stromů")
+        typy, popis_stromu = vzhled.modely_stromu(importuj_soubor)
         hotove = []
         for soubor in popis["soubory"]:
             postup.enter_progress_frame(1, "Importuji " + soubor["soubor"])
@@ -200,8 +238,10 @@ def hlavni():
                     soubor["soubor"], len(modely), len(soubor["bloky"])))
             for model in modely:
                 misto, odchylka = umisteni(model, soubor["bloky"])
-                nastav_model(model)
+                nastav_model(model, laky if soubor["slozka"] == "budovy" else None)
                 hotove.append((model, soubor["slozka"], misto, odchylka))
+        for model, *_ in hotove:        # až nakonec: Unreal mezitím přepočítává všechny modely najednou
+            subsystem(unreal.EditorAssetSubsystem).save_loaded_asset(model, only_if_is_dirty=False)
         zapis("Modely: {}, rozměry sedí (největší odchylka {:.1f} cm).".format(len(hotove), max(h[3] for h in hotove)))
 
         postup.enter_progress_frame(1, "Skládám mapu")
@@ -222,6 +262,17 @@ def hlavni():
         if nezmereno:
             v_poradku = False
             zapis("Nešlo změřit: " + ", ".join(nezmereno) + ".", "log_warning")
+
+        # Stromy až po měření, jinak by paprsek shora končil v korunách.
+        postup.enter_progress_frame(1, "Sázím stromy")
+        svet = subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+        stromu, mista = vzhled.rozmisti_stromy(svet, os.path.join(DATA, "stromy.json"), typy, popis_stromu)
+        potiz = zmer_stromy(mista, stromu)
+        if potiz:
+            v_poradku = False
+            zapis(potiz, "log_error")
+        else:
+            zapis("Stromy a keře: {}, stojí na zemi.".format(stromu))
         if not subsystem(unreal.LevelEditorSubsystem).save_current_level():
             v_poradku = False
             zapis("Mapu se nepodařilo uložit, ulož ji ručně přes Ctrl+S.", "log_warning")
@@ -232,7 +283,7 @@ def spust():
     try:
         v_poradku = hlavni()
         nadpis = "Mapa je hotová" if v_poradku else "Mapa je v editoru, ale něco nesedí"
-    except ChybaImportu as chyba:
+    except (ChybaImportu, vzhled.ChybaVzhledu) as chyba:
         v_poradku, nadpis = False, "Import se nepovedl"
         zapis(str(chyba), "log_error")
     except Exception:

@@ -37,6 +37,12 @@ Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes př�
 - Větší změny zkoušej v kopii projektu (`git clone` složky `GrandTourCZ` do dočasné složky), ne v Jendově otevřeném editoru. Skript bez okna pustí `UnrealEditor-Cmd.exe <projekt> -run=pythonscript -script=<soubor> -AllowCommandletRendering -unattended`, hru `UnrealEditor.exe <projekt> -RenderOffscreen -unattended -ExecCmds="py <soubor>"`. Klávesy ve hře mačká konzolový příkaz `Input.+key W 1` a `Input.-key W`.
 - Projekt `GrandTourCZ` má vlastní místní Git. Před změnou a po ní v něm udělej commit, do veřejného repozitáře ho neposílej.
 
+## Fasády a stromy
+
+- Obrázky fasád: `blender --background --factory-startup --python fasady/atlas.py` a hned po něm `python fasady/povrchy.py` (dohromady asi 30 s). Rozvržení polí v obrázku je ve `fasady/atlas.json`, co kde na domě bude, rozhoduje `pipeline/fasady.py`.
+- Modely stromů: `python stromy/modely.py`. Kde stromy stojí, počítá `pipeline/stromy.py`. Materiály a rozmístění v Unrealu má `do_unrealu/vzhled.py`.
+- Import mapy zkoušej v plném editoru (`UnrealEditor.exe <projekt> -RenderOffscreen -unattended -ExecCmds="py <soubor>"`). V `-run=pythonscript` chybí `StaticMeshEditorSubsystem` a import tam neprojde.
+
 ## Pravidla
 
 - Když neprojde kontrola, hledej příčinu. Limity a `TOLERANCE_CM` nezvyšuj jen proto, aby prošla.

@@ -6,20 +6,24 @@ Hra ve stylu GTA ve skutečné České republice, postavená z otevřených geod
 Stack: Unreal Engine 5.9 + Unreal MCP + Claude Code, příprava dat v Pythonu, vlastní modely skriptem v Blenderu 5.3.
 
 ## ⏭️ Příští krok
-**Doladit jízdu podle Jendova pocitu, pak stromy a české fasády.** Auto Radbuza jezdí, čísla pro motor, brzdy, přilnavost a kameru jsou nahoře v `do_unrealu/auto.py`. Projekt v Unrealu má zálohu jen na stejném disku, chybí kopie mimo počítač.
+**Skutečné vozovky a chodníky místo rozmazaného leteckého snímku.** Teď je to na městě nejslabší místo: domy a stromy jsou hotové, ale zem je zblízka rozmazaná. Jízdu Radbuzy doladit podle Jendova pocitu, čísla pro motor, brzdy, přilnavost a kameru jsou nahoře v `do_unrealu/auto.py`. Projekt v Unrealu má zálohu jen na stejném disku, chybí kopie mimo počítač.
 Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,33 TB volno) v projektu `GrandTourCZ` (Third Person, Blueprint), mapa `/Game/GrandTour/Mapy/plzen_centrum`. Výsledek posledního importu je v `do_unrealu/posledni_import.txt`.
 
 ## ✅ Hotovo
 - Příprava mapy jedním příkazem (`python priprav_mapu.py`): stažení, převod, kontrola, náhled
 - Pilotní čtverec 1008 × 1008 m: terén, 829 budov, 234 mostů, zdí a dalších staveb, 18,6 km silnic a ulic s názvy
-- 10 automatických kontrol, všechny v pořádku (budovy sedí na 11 cm vodorovně a 9 cm výškově)
+- 13 automatických kontrol, všechny v pořádku (budovy sedí na 11 cm vodorovně a 9 cm výškově)
 - Terén srovnaný pro jízdu (24. 12. 2026, `pipeline/vozovky.py`): největší schod na vozovce klesl z 5,97 m na 14 cm, díry mezi břehem a mosty jsou zasypané, vozovky vyhlazené, silnice v datech vedou po mostech ve výšce mostovky
 - Nová mapa naimportovaná a vyzkoušená ve hře: postava přešla 120× konce mostů (tři stopy, oba směry) a přeběhla šest velkých mostů bez zaseknutí, ze 4610 bodů silnic a mostů změřených paprskem se jen jeden liší o víc než 5 cm (chodník u opěrné zdi, 12 cm)
 - 3D náhled v prohlížeči i na mobilu
 - První auto Radbuza (24. 12. 2026): smyšlený český liftback, model vyrábí `auta/radbuza.py` v Blenderu, do Unrealu ho postaví `do_unrealu/auto.py`. Klávesa E nastoupí a vystoupí, W/S plyn a brzda, A/D řízení, mezerník ruční brzda, Tab kamera, L světla, Backspace postaví převrácené auto na kola
 - Auto změřené ve hře (ve zkušební kopii projektu): 0–100 za 8,9 s, ze 100 na 0 za 28,5 m, po 42 s 164 km/h. Autopilot projel 6 mostů oběma směry bez nárazu. Z 87 tras po městě (16,5 km) dojel 81, na terénu se nezasekl ani jednou: 4 trasy skončily o dům, u 2 vypršel čas těsně před cílem
 - Auto je i ve skutečném projektu `GrandTourCZ` (24. 12. 2026): přenesené jako hotové soubory ze zkušební kopie, plugin ChaosVehiclesPlugin zapnutý, v editoru vyzkoušené nastoupení, rozjezd, ruční brzda a brzdová světla. Spuštění `auto.py` z menu v otevřeném editoru zatím vyzkoušené není, stavba běžela jen z příkazové řádky
-- Záloha projektu v Unrealu: místní Git ve složce `GrandTourCZ` (větev `hlavni`), obnova vyzkoušená (276 z 276 souborů shodných)
+- České fasády a střechy (24. 12. 2026, `pipeline/fasady.py`): všech 829 domů má okna, dveře, římsy, tašky nebo plech. 557 činžáků, 89 moderních domů, 153 kůlen a garáží, 14 hal, 13 cihlových budov a 3 kostely. V přízemí do ulice jsou obchody s českými nápisy
+- Stromy (24. 12. 2026, `pipeline/stromy.py`, `stromy/modely.py`): 1 285 stromů a 412 keřů na místech a ve výškách podle měření ČÚZK, 11 vlastních modelů, kmen auto zastaví, listí se hýbe ve větru
+- Fasády a stromy jsou i ve skutečném projektu `GrandTourCZ`: import přes MCP trval 38 s, rozměry i výšky sedí na 0,0 cm, všech 1 697 stromů a keřů stojí na zemi
+- Vyzkoušeno v kopiích projektu: na 93 trasách není v cestě žádný kmen a proti stavu před fasádami nepřibyla žádná překážka, 12 přejezdů mostů bez nárazu, 12 tras městem dopadlo stejně jako předtím. Náraz do stromu ve 49 km/h auto zastaví. Plynulost 120 snímků za sekundu (vypadá to na strop editoru), v parku při vykreslování 350 % (asi 3550 × 1925 bodů) 86
+- Záloha projektu v Unrealu: místní Git ve složce `GrandTourCZ` (větev `hlavni`), obnova vyzkoušená (kopie obnovená ze zálohy s fasádami a stromy se spustila a auto v ní jezdí)
 - Import do Unrealu 5.9 (24. 12. 2026): prošel napoprvé za 38 s bez úprav skriptu, 32 modelů, odchylka rozměrů i výšek 0,0 cm
 - Vyzkoušeno ve spuštěné hře: chůze, skok a náraz do zdi katedrály; letecký snímek sedí s domy (kontrola pohledem shora)
 - Propojení Claude Code s editorem přes Unreal MCP: import šel spustit nástrojem `execute_python` v otevřeném editoru, bez úpravy `.uproject` (Python zapíná plugin All Toolsets). Skript musí začínat `await asyncio.sleep(0)`, jinak se zabalí do jedné vratné operace
@@ -31,8 +35,8 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 ### MVP (nutné pro v1)
 - Doladit jízdu auta (zatím hodně drží a málo se naklání)
 - Zvuk motoru a interiér auta (skla jsou neprůhledná, řidič není vidět)
-- Stromy (z rozdílu povrchu a terénu)
-- České fasády a střechy místo jednobarevných ploch
+- Vozovky, chodníky, obrubníky a tráva místo leteckého snímku na zemi
+- Víc druhů výkladů: všechny obchody mají podobné zboží, liší se hlavně nápisem a barvou
 
 ### Backlog (později)
 - Doprava a chodci (MassTraffic, MassCrowd)
@@ -45,7 +49,11 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Konec mostu U Jána má v modelu města zvýšenou hranu, na vozovce je tam schod asi 10–14 cm
 - Dvě ulice vedou v datech skrz dům (x 100, y 36 a x −308, y 114), nejspíš průjezdy, které model města nemá; auto tam narazí do zdi
 - Nápověda „E: nastoupit / vystoupit“ je jen ladicí text vlevo nahoře
-- Mostovky jsou jednobarevné, letecký snímek je jen na terénu
+- Mostovky mají jen beton bez značení, letecký snímek je jen na terénu
+- Asi 12 % vysoké zeleně nemá svůj strom (kontrola „Vysoká zeleň bez stromu“, limit 20 %)
+- Listí má přidané slabé vlastní světlo (`SVETLO_V_KORUNE` v `do_unrealu/vzhled.py`), na noc se bude muset ztlumit
+- Unreal hru neposouvá, když je editor minimalizovaný: zkoušky přes MCP pak zůstanou viset
+- V dálce za městem je jen modrá obloha bez krajiny
 - 60 objektů se nedotýká země (například přístřešky nástupišť) – seznam je v `popis_dlazdice.json`, projít ručně
 - Zdi a mosty na okraji přesahují čtverec, nejdelší asi o 200 m – oříznout při napojování dalších čtverců
 - Šířky silnic jsou odhad podle typu, ne změřené
@@ -68,15 +76,21 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - **Auto je smyšlené:** skutečné značky a loga by potřebovaly licenci
 - **Základ jízdy je ze šablony aut v enginu:** do veřejného repozitáře ji nedáváme, `auto.py` si ji zkopíruje z instalace Unrealu
 - **Blender na auta, fasády, stromy a pouliční vybavení, mapa zůstává v Pythonu:** oboje jde pouštět skriptem bez klikání
+- **Fasády jsou obrázky na rovných stěnách, vystupují jen římsy:** domů je hodně a tvar stěn dává město, jednotlivá okna jako modely by hru zpomalila
+- **Barvy, okna, obchody a druhy stromů jsou vymyšlené:** otevřená data je neobsahují a fotky z Google nebo Mapy.com použít nesmíme. Dům má při každé přípravě stejný vzhled
+- **Modely stromů a obrázky fasád jsou vlastní:** žádné cizí licence, všechno jde znovu vyrobit skriptem
+- **Rozsah expozice je omezený (0,5–2,2):** jinak Unreal pod stromy přepálí všechno, co je na slunci
 - **Stěny budov sahají 2 m pod zem:** tak je kreslí město schválně, neopravovat
 
 ## 📁 Stav souborů
 - `priprav_mapu.py` – hlavní skript
 - `pilot.json` – umístění čtverce a ručně doplněné nájezdy
-- `pipeline/` – stahování, terén, budovy, silnice, srovnání vozovek, kontroly, náhled
-- `vystup/` – hotová data pro Unreal
+- `pipeline/` – stahování, terén, budovy, fasády, stromy, silnice, srovnání vozovek, kontroly, náhled
+- `fasady/` – skripty na obrázky fasád a střech (první běží v Blenderu)
+- `stromy/` – skript na modely stromů
+- `vystup/` – hotová data pro Unreal (100 MB, z toho 44 MB budovy a 33 MB obrázky fasád)
 - `auta/` – skript na model auta pro Blender
-- `do_unrealu/` – import mapy, stavba auta a návod
+- `do_unrealu/` – import mapy, materiály a stromy, stavba auta a návod
 - `testy/` – zkouška importu bez Unrealu
 - `nahled/` – 3D náhled do prohlížeče
 - `data/` – stažená surová data (nejsou v Gitu, stáhnou se znovu)

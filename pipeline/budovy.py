@@ -22,6 +22,7 @@ class Objekt:
     steny: np.ndarray                # (m, 3) trojúhelníky – svislé plochy
     strechy: np.ndarray              # (m, 3) trojúhelníky – vše ostatní
     atributy: dict = field(default_factory=dict)
+    kusy: list = field(default_factory=list)    # původní rovné plochy: (první bod, počet bodů, trojúhelníky, je to stěna)
 
     @property
     def trojuhelniky(self):
@@ -106,13 +107,14 @@ def _plocha_na_trojuhelniky(p):
 
 
 def _sestav(ident, plochy, atributy):
-    body, steny, strechy, posun = [], [], [], 0
+    body, steny, strechy, kusy, posun = [], [], [], [], 0
     for plocha in plochy:
         r = _plocha_na_trojuhelniky(np.asarray(plocha, float))
         if r is None:
             continue
         p, t, sklon = r
         (steny if sklon < 0.2 else strechy).append(t + posun)
+        kusy.append((posun, len(p), t + posun, sklon < 0.2))
         body.append(p)
         posun += len(p)
     if not body:
@@ -122,12 +124,13 @@ def _sestav(ident, plochy, atributy):
     body = np.column_stack([e, n, body[:, 2]])
     prazdne = np.zeros((0, 3), int)
     o = Objekt(ident, body, np.concatenate(steny) if steny else prazdne,
-               np.concatenate(strechy) if strechy else prazdne, atributy)
+               np.concatenate(strechy) if strechy else prazdne, atributy, kusy)
     # Plochy mají koukat ven: záporný objem znamená, že je objekt naruby.
     q = body - body.mean(0)
     t = o.trojuhelniky
     if np.einsum("ij,ij->i", q[t[:, 0]], np.cross(q[t[:, 1]], q[t[:, 2]])).sum() < 0:
         o.steny, o.strechy = o.steny[:, ::-1], o.strechy[:, ::-1]
+        o.kusy = [(z, k, t[:, ::-1], s) for z, k, t, s in o.kusy]
     return o
 
 

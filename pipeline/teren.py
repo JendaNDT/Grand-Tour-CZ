@@ -12,8 +12,8 @@ VYSKY = "https://ags.cuzk.gov.cz/arcgis2/rest/services/{}/ImageServer/exportImag
 ORTOFOTO = "https://ags.cuzk.gov.cz/arcgis1/rest/services/ORTOFOTO/MapServer/export"
 
 
-def _stahni_vysky(pilot, model, krok, b):
-    cil = SUROVA / pilot.nazev / f"{model}.tif"
+def _stahni_vysky(pilot, model, krok, b, jmeno=None):
+    cil = SUROVA / pilot.nazev / f"{jmeno or model}.tif"
     stahni(VYSKY.format(model), cil, dict(
         bbox=",".join(map(str, b)), bboxSR=5514, imageSR=5514,
         size=f"{int((b[2]-b[0])/krok)},{int((b[3]-b[1])/krok)}", format="tiff", pixelType="F32",
@@ -57,6 +57,11 @@ def nacti_povrch(pilot, polomer=250):
     x, y = utm_na_jtsk(*[np.array([v]) for v in pilot.stred])
     x, y = round(float(x[0])), round(float(y[0]))
     return _stahni_vysky(pilot, "dmp", 0.5, (x - polomer, y - polomer, x + polomer, y + polomer))
+
+
+def nacti_povrch_cely(pilot):
+    """Povrch se střechami a stromy pro celý čtverec, bod po 1 m. Hledají se v něm stromy."""
+    return _stahni_vysky(pilot, "dmp", 1, ramecek_jtsk(pilot), "dmp_cely")
 
 
 def vyska_v(pilot, teren, e, n):

@@ -3,6 +3,7 @@
 Nahradí modul `unreal` jednoduchou napodobeninou, která čte skutečné soubory GLB. Neověřuje
 Unreal samotný, ale to, že skript projde celý a že pozná špatně naimportovaný model.
 """
+import json
 import runpy
 import sys
 import types
@@ -13,6 +14,8 @@ import numpy as np
 KOREN = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(KOREN))
 from pipeline import glb  # noqa: E402
+
+STROMU = len(json.loads((KOREN / "vystup" / "plzen_centrum" / "stromy.json").read_text(encoding="utf-8"))["stromy"])
 
 
 def napodobenina(rezim):
@@ -36,19 +39,39 @@ def napodobenina(rezim):
             return self._v.get(n)
 
     class AssetImportTask(Object):
-        VLASTNOSTI = ("filename", "destination_path", "automated", "replace_existing", "save", "async_")
-    class BodySetup(Object): VLASTNOSTI = ("collision_trace_flag",)
+        VLASTNOSTI = ("filename", "destination_path", "destination_name", "automated", "replace_existing", "save", "async_")
+    class BodySetup(Object): VLASTNOSTI = ("collision_trace_flag", "agg_geom")
     class MeshNaniteSettings(Object): VLASTNOSTI = ("enabled",)
-    class Material(Object): pass
+    class Asset(Object):
+        """Cokoli, co se dá založit a nastavit: obrázek, materiál, typ porostu. Vlastnosti nehlídá."""
+        cesta = ""
+        def set_editor_property(self, n, h): self._v[n] = h
+        def get_editor_property(self, n): return self._v.get(n)
+        def get_name(self): return self.cesta.split("/")[-1]
+        def get_path_name(self): return self.cesta
+    for jmeno in ("Material", "Texture2D", "MaterialInstanceConstant", "FoliageType"):
+        setattr(u, jmeno, type(jmeno, (Asset,), {}))
+    class FoliageType_InstancedStaticMesh(u.FoliageType):
+        def __init__(self): super().__init__(); self._v["body_instance"] = Asset()
+    Material = u.Material
 
     class StaticMesh(Object):
-        VLASTNOSTI = ("body_setup",)
-        def __init__(self, jmeno, body, troj):
+        VLASTNOSTI = ("body_setup", "static_materials")
+        def __init__(self, jmeno, body, troj, casti=()):
             super().__init__(); self.jmeno, self.body, self.troj = jmeno, body, troj
+            self.podrobnosti = {0: len(troj)}
+            self._v["static_materials"] = []
             self._v["body_setup"] = BodySetup(); self.nanite = MeshNaniteSettings(); self.nanite._v["enabled"] = True
+            for c in casti:
+                s = Asset(); s.set_editor_property("material_slot_name", c); self._v["static_materials"].append(s)
+        def obarveno(self): return all(s.get_editor_property("material_interface") is not None for s in self._v["static_materials"])
+        def get_path_name(self): return next(c for c, a in stav["assety"].items() if a is self)
         def get_name(self): return self.jmeno
         def get_bounding_box(self):
             return types.SimpleNamespace(min=Vector(*self.body.min(0)), max=Vector(*self.body.max(0)))
+
+    class Transform:
+        def __init__(self, location, rotation, scale): self.location, self.rotation, self.scale = location, rotation, scale
 
     class Actor(Object):
         VLASTNOSTI = ("tags",)
@@ -59,19 +82,57 @@ def napodobenina(rezim):
         def get_component_by_class(self, t): return t()
 
     class Komponenta(Object):
-        VLASTNOSTI = ("atmosphere_sun_light", "real_time_capture")
+        VLASTNOSTI = ("atmosphere_sun_light", "real_time_capture", "intensity")
         def set_mobility(self, m): pass
 
     for jmeno in ("DirectionalLight", "SkyAtmosphere", "SkyLight", "ExponentialHeightFog", "PlayerStart"):
         setattr(u, jmeno, type(jmeno, (Actor,), {}))
+    class PostProcessVolume(Actor):
+        VLASTNOSTI = ("tags", "unbound", "settings")
+        def __init__(self, misto=None): super().__init__(misto); self._v["settings"] = Asset()
+    u.PostProcessVolume = PostProcessVolume
     u.DirectionalLightComponent = type("DirectionalLightComponent", (Komponenta,), {})
     u.SkyLightComponent = type("SkyLightComponent", (Komponenta,), {})
+
+    class InstancedStaticMeshComponent:
+        def __init__(self, n): self.n = n
+        def get_instance_count(self): return self.n
+
+    class InstancedFoliageActor(Actor):
+        """Porost: jeden objekt v mapě, stromy v něm nejsou samostatné."""
+        def __init__(self): super().__init__(); self.porost = {}
+        def get_components_by_class(self, t): return [t(len(v)) for v in self.porost.values()]
+        @staticmethod
+        def _najdi(zaloz=False):
+            for h in stav["herci"]:
+                if isinstance(h, InstancedFoliageActor): return h
+            if zaloz: stav["herci"].append(InstancedFoliageActor()); return stav["herci"][-1]
+        @staticmethod
+        def add_instances(svet, typ, transformace):
+            assert typ.get_editor_property("mesh") is not None
+            InstancedFoliageActor._najdi(True).porost.setdefault(typ.cesta, []).extend(transformace[:-1] if rezim == "ztraceny_strom" else transformace)
+        @staticmethod
+        def remove_all_instances(svet, typ):
+            h = InstancedFoliageActor._najdi()
+            if h: h.porost.pop(typ.cesta, None)
 
     def nacti(uloha):
         slozka = uloha.get_editor_property("destination_path")
         assert uloha.get_editor_property("async_") is False
+        soubor = uloha.get_editor_property("filename")
+        if soubor.endswith(".png"):
+            t = u.Texture2D(); t.cesta = slozka + "/" + uloha.get_editor_property("destination_name")
+            stav["assety"][t.cesta] = t
+            return
+        with open(soubor, "rb") as f:
+            hlavicka = f.read(20); popis = json.loads(f.read(int.from_bytes(hlavicka[12:16], "little")))
+        slot = {m["name"]: [popis["materials"][p["material"]]["name"] for p in m["primitives"]] for m in popis["meshes"]}
+        if soubor.endswith("stromy.glb"):       # stromy se nezkoušejí na špatné rozměry, jen na úplnost
+            for n, (b, t) in glb.precti(soubor).items():
+                stav["assety"][f"{slozka}/StaticMeshes/{n}"] = StaticMesh(n, b.astype(float)[:, [0, 2, 1]] * 100.0, t, slot[n])
+            return
         modely = {}
-        for n, (b, t) in glb.precti(uloha.get_editor_property("filename")).items():
+        for n, (b, t) in glb.precti(soubor).items():
             b = b.astype(float)[:, [0, 2, 1]] * (1.0 if rezim == "metry" else 100.0)
             if rezim == "zrcadlo": b = b * [1, -1, 1]
             if rezim == "otocene": b = b[:, [1, 0, 2]] * [-1, 1, 1]
@@ -82,12 +143,47 @@ def napodobenina(rezim):
             modely = {"cele": (np.concatenate([b for b, _ in modely.values()]),
                                np.concatenate([t + p for (_, t), p in zip(modely.values(), posun)]))}
         for n, (b, t) in modely.items():
-            stav["assety"][f"{slozka}/StaticMeshes/{n}.{n}"] = StaticMesh(n, b, t)
+            sloty = slot.get(n) or sorted({x for v in slot.values() for x in v})
+            stav["assety"][f"{slozka}/StaticMeshes/{n}.{n}"] = StaticMesh(n, b, t, sloty + ["neznamy"] * (rezim == "cizi_material"))
         stav["assety"][f"{slozka}/Materials/m.m"] = Material()
 
     class Nastroje:
         def import_asset_tasks(self, ulohy):
             for x in ulohy: nacti(x)
+        def create_asset(self, jmeno, slozka, trida, tovarna):
+            a = trida(); a.cesta = f"{slozka}/{jmeno}"; assert a.cesta not in stav["assety"]
+            stav["assety"][a.cesta] = a
+            return a
+
+    class EditorAssetLibrary:
+        @staticmethod
+        def load_asset(c): return stav["assety"].get(c)
+        @staticmethod
+        def does_asset_exist(c): return c in stav["assety"]
+        @staticmethod
+        def does_directory_exist(c): return any(a.startswith(c + "/") for a in stav["assety"])
+        @staticmethod
+        def list_assets(c, recursive=True): return [a for a in stav["assety"] if a.startswith(c + "/") and (recursive or "/" not in a[len(c) + 1:])]
+        @staticmethod
+        def save_loaded_asset(a, only_if_is_dirty=True): return True
+        @staticmethod
+        def duplicate_asset(odkud, kam):
+            v = stav["assety"][odkud]; stav["assety"][kam] = StaticMesh(kam.split("/")[-1], v.body, v.troj, [str(s.get_editor_property("material_slot_name")) for s in v.get_editor_property("static_materials")])
+            return stav["assety"][kam]
+        @staticmethod
+        def delete_directory(c):
+            stav["assety"] = {k: a for k, a in stav["assety"].items() if not k.startswith(c + "/")}
+            return True
+
+    class MaterialEditingLibrary:
+        """Materiály se tu neskládají doopravdy, hlídá se jen, že se nikdo neptá na neexistující uzel."""
+        @staticmethod
+        def create_material_expression(m, trida, x, y): return trida()
+        connect_material_expressions = staticmethod(lambda a, va, b, vb: a is not None and b is not None)
+        connect_material_property = staticmethod(lambda a, va, kam: a is not None)
+        delete_all_material_expressions = recompile_material = update_material_instance = staticmethod(lambda m: None)
+        set_material_instance_parent = staticmethod(lambda mi, m: None)
+        set_material_instance_texture_parameter_value = set_material_instance_scalar_parameter_value = staticmethod(lambda mi, n, h: True)
 
     class EditorAssetSubsystem:
         def list_assets(self, slozka, recursive=True, include_folder=False): return [a for a in stav["assety"] if a.startswith(slozka + "/")]
@@ -111,6 +207,8 @@ def napodobenina(rezim):
     class StaticMeshEditorSubsystem:
         def get_nanite_settings(self, m): return m.nanite
         def set_nanite_settings(self, m, n, apply_changes=True): m.nanite = n
+        def set_lod_from_static_mesh(self, m, i, zdroj, j, stejne): m.podrobnosti[i] = len(zdroj.troj); return i
+        def set_lod_screen_sizes(self, m, v): assert len(v) == len(m.podrobnosti); return True
 
     class UnrealEditorSubsystem:
         def get_editor_world(self): return "svet"
@@ -124,7 +222,7 @@ def napodobenina(rezim):
             if rezim == "bez_kolizi": return None
             nej = None
             for h in stav["herci"]:
-                if h.model is None: continue
+                if h.model is None or h in ignoruj: continue
                 zpet = (h.model.body + [h.misto.x, h.misto.y, h.misto.z])[:, [0, 2, 1]]
                 v = nejvyssi({"m": (zpet, h.model.troj)}, a.x, a.y)
                 nej = v if nej is None else nej if v is None else max(nej, v)
@@ -143,17 +241,31 @@ def napodobenina(rezim):
         def enter_progress_frame(self, n=1, t=""): self.zbyva -= n; assert self.zbyva >= 0
 
     from pipeline.do_unrealu import nejvyssi_plocha as nejvyssi
+    # výčty a drobné třídy, na kterých nezáleží
+    class Vycet:
+        def __getattr__(self, n): return n
+    for n in ("MaterialProperty", "TextureCompressionSettings", "MaterialSamplerType", "BlendMode", "MaterialShadingModel", "CustomMaterialOutputType"):
+        setattr(u, n, Vycet())
+    for n in ("MaterialFactoryNew", "MaterialInstanceConstantFactoryNew", "FoliageType_InstancedStaticMeshFactory", "CustomInput",
+              *["MaterialExpression" + x for x in ("Multiply", "Constant", "Constant3Vector", "TextureSampleParameter2D", "Power", "VertexColor", "TextureCoordinate",
+                "ScalarParameter", "LinearInterpolate", "Add", "PerInstanceRandom", "TwoSidedSign", "Custom", "WorldPosition")]):
+        setattr(u, n, type(n, (Asset,), {}))
+    u.LinearColor = u.Vector4 = lambda *a: a
+    class KAggregateGeom:
+        def import_text(self, t): self.t = t
     u.AssetToolsHelpers = types.SimpleNamespace(get_asset_tools=Nastroje)
     u.get_editor_subsystem = lambda t: t()
-    u.CollisionTraceFlag = types.SimpleNamespace(CTF_USE_COMPLEX_AS_SIMPLE="presne")
-    u.ComponentMobility = types.SimpleNamespace(MOVABLE=2)
+    u.CollisionTraceFlag = types.SimpleNamespace(CTF_USE_COMPLEX_AS_SIMPLE="presne", CTF_USE_SIMPLE_AS_COMPLEX="kmen")
+    u.ComponentMobility = types.SimpleNamespace(MOVABLE=2, STATIC=0)
     u.TraceTypeQuery = types.SimpleNamespace(ECC_VISIBILITY=0)
     u.DrawDebugTrace = types.SimpleNamespace(NONE=0)
     u.AppMsgType = types.SimpleNamespace(OK=0)
     u.EditorDialog = types.SimpleNamespace(show_message=lambda n, t, d: stav["okna"].append((n, t)))
     u.log = u.log_warning = u.log_error = lambda t: None
     for t in (Vector, Rotator, Object, AssetImportTask, StaticMesh, EditorAssetSubsystem, EditorActorSubsystem, LevelEditorSubsystem,
-              StaticMeshEditorSubsystem, UnrealEditorSubsystem, SystemLibrary, EditorLoadingAndSavingUtils, ScopedSlowTask):
+              StaticMeshEditorSubsystem, UnrealEditorSubsystem, SystemLibrary, EditorLoadingAndSavingUtils, ScopedSlowTask,
+              Transform, InstancedStaticMeshComponent, InstancedFoliageActor, FoliageType_InstancedStaticMesh, EditorAssetLibrary, MaterialEditingLibrary,
+              KAggregateGeom):
         setattr(u, t.__name__, t)
     return u
 
@@ -173,7 +285,8 @@ def hlavni():
     for rezim, nadpis, modelu in [("spravne", "Mapa je hotová", 32), ("spojene", "Mapa je hotová", 2),
                                   ("vycentrovane", "Mapa je hotová", 32), ("zrcadlo", "Import se nepovedl", 0),
                                   ("otocene", "Import se nepovedl", 0), ("metry", "Import se nepovedl", 0),
-                                  ("bez_kolizi", "Mapa je v editoru, ale", 32), ("zruseno", "Import se nepovedl", 0)]:
+                                  ("bez_kolizi", "Mapa je v editoru, ale", 32), ("zruseno", "Import se nepovedl", 0),
+                                  ("cizi_material", "Import se nepovedl", 0), ("ztraceny_strom", "Mapa je v editoru, ale", 32)]:
         stav = spust(rezim)
         pocet = sum(h.model is not None for h in stav["herci"])
         ok = stav["okna"][0][0].startswith(nadpis) and pocet == modelu
@@ -184,9 +297,16 @@ def hlavni():
     stav = spust("spravne", 2)
     presne = all(h.model.get_editor_property("body_setup").get_editor_property("collision_trace_flag") == "presne"
                  and h.model.nanite.get_editor_property("enabled") is False for h in stav["herci"] if h.model)
-    ok = len(stav["herci"]) == 32 + 5 and presne and stav["poradi"] == ["dotaz", "nova", "ulozena", "dotaz", "otevrena", "ulozena"]
+    stromy = [h for h in stav["herci"] if type(h).__name__ == "InstancedFoliageActor"]
+    zasazeno = sum(len(v) for h in stromy for v in h.porost.values())
+    sm = {c: a for c, a in stav["assety"].items() if "/Stromy/SM_" in c}
+    stromy_ok = zasazeno == STROMU and len(sm) == 11 and all(
+        len(a.podrobnosti) == 3 and a.podrobnosti[0] > a.podrobnosti[1] > a.podrobnosti[2]
+        and a.obarveno() for a in sm.values())
+    domy_ok = all(h.model.obarveno() for h in stav["herci"] if h.model and h.model.jmeno.startswith("budovy"))
+    ok = len(stav["herci"]) == 32 + 6 + 1 and presne and stromy_ok and domy_ok and stav["poradi"] == ["dotaz", "nova", "ulozena", "dotaz", "otevrena", "ulozena"]
     selhalo += not ok
-    print("OK   " if ok else "CHYBA", "dvakrát po sobě → objektů v mapě:", len(stav["herci"]), stav["poradi"])
+    print("OK   " if ok else "CHYBA", "dvakrát po sobě → objektů v mapě:", len(stav["herci"]), "| stromů:", zasazeno, stav["poradi"])
     if puvodni is None:
         zprava.unlink(missing_ok=True)
     else:

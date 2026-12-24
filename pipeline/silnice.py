@@ -114,5 +114,7 @@ def nacti_plochy(pilot):
             rez = plne.difference(diry).intersection(ctverec)
             for g in getattr(rez, "geoms", [rez]):
                 if g.geom_type == "Polygon" and g.area > 1:
-                    vysledek.append(dict(druh=druh, geometrie=g, nazev=(prvek["attributes"].get("jmeno") or "").strip()))
+                    a = prvek["attributes"]
+                    vysledek.append(dict(druh=druh, geometrie=g, nazev=(a.get("jmeno") or "").strip(),
+                                         podtyp=str(a.get("druhbud") or a.get("typ_pudy_p") or "").strip()))
     return vysledek

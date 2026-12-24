@@ -15,7 +15,17 @@
     "teren_do_m": 321.9,
     "nejvyssi_budova_m": 100.7,
     "zastaveno_procent": 24.0,
-    "objektu_nad_zemi": 60
+    "objektu_nad_zemi": 60,
+    "stromu": 1285,
+    "keru": 412,
+    "domy": {
+      "cinzak": 557,
+      "moderni": 89,
+      "kostel": 3,
+      "kulna": 153,
+      "hala": 14,
+      "cihla": 13
+    }
   },
   "kontroly": [
     {
@@ -97,6 +107,30 @@
       "mez": 18,
       "v_poradku": true,
       "vysvetleni": "Na pěti metrech jízdy. Větší sklon znamená, že v terénu nejspíš chybí násep nebo nájezd."
+    },
+    {
+      "nazev": "Díry ve zdech",
+      "hodnota": 0.023,
+      "jednotka": "%",
+      "mez": 0.5,
+      "v_poradku": true,
+      "vysvetleni": "Podíl míst na zdech, kde po novém rozvržení fasády nic není. Zkoušeno 46890 míst."
+    },
+    {
+      "nazev": "Stromy ve vozovce",
+      "hodnota": 0.0,
+      "jednotka": "stromů",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Kmenů, které by překážely v jízdě."
+    },
+    {
+      "nazev": "Vysoká zeleň bez stromu",
+      "hodnota": 11.81,
+      "jednotka": "%",
+      "mez": 20,
+      "v_poradku": true,
+      "vysvetleni": "Podíl zeleně vyšší než 4 m podle ČÚZK, kterou nepokrývá koruna žádného stromu."
     }
   ],
   "objekty_nad_zemi": [

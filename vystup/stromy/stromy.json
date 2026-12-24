@@ -1,0 +1,126 @@
+{
+ "jednotky": "metry",
+ "modely": {
+  "lipa_a": {
+   "vyska": 16.77,
+   "polomer": 5.04,
+   "kmen_polomer": 0.248,
+   "koruna_od": 2.72,
+   "trojuhelniku": [
+    4480,
+    1724,
+    420
+   ]
+  },
+  "lipa_b": {
+   "vyska": 16.57,
+   "polomer": 4.89,
+   "kmen_polomer": 0.232,
+   "koruna_od": 3.0,
+   "trojuhelniku": [
+    4156,
+    1604,
+    392
+   ]
+  },
+  "javor_a": {
+   "vyska": 15.24,
+   "polomer": 4.66,
+   "kmen_polomer": 0.217,
+   "koruna_od": 2.8,
+   "trojuhelniku": [
+    3904,
+    1500,
+    364
+   ]
+  },
+  "javor_b": {
+   "vyska": 16.07,
+   "polomer": 4.48,
+   "kmen_polomer": 0.232,
+   "koruna_od": 2.4,
+   "trojuhelniku": [
+    4080,
+    1568,
+    380
+   ]
+  },
+  "briza_a": {
+   "vyska": 15.82,
+   "polomer": 3.08,
+   "kmen_polomer": 0.232,
+   "koruna_od": 3.3,
+   "trojuhelniku": [
+    3280,
+    1240,
+    284
+   ]
+  },
+  "briza_b": {
+   "vyska": 13.69,
+   "polomer": 2.81,
+   "kmen_polomer": 0.202,
+   "koruna_od": 3.12,
+   "trojuhelniku": [
+    2800,
+    1056,
+    244
+   ]
+  },
+  "smrk_a": {
+   "vyska": 15.72,
+   "polomer": 2.71,
+   "kmen_polomer": 0.248,
+   "koruna_od": 0.96,
+   "trojuhelniku": [
+    1868,
+    780,
+    236
+   ]
+  },
+  "mlady_a": {
+   "vyska": 6.76,
+   "polomer": 1.99,
+   "kmen_polomer": 0.093,
+   "koruna_od": 1.62,
+   "trojuhelniku": [
+    1460,
+    536,
+    116
+   ]
+  },
+  "mlady_b": {
+   "vyska": 6.54,
+   "polomer": 1.82,
+   "kmen_polomer": 0.093,
+   "koruna_od": 1.74,
+   "trojuhelniku": [
+    1360,
+    500,
+    108
+   ]
+  },
+  "ker_a": {
+   "vyska": 2.39,
+   "polomer": 1.66,
+   "kmen_polomer": 0,
+   "koruna_od": 0.0,
+   "trojuhelniku": [
+    432,
+    180,
+    56
+   ]
+  },
+  "ker_b": {
+   "vyska": 2.56,
+   "polomer": 1.69,
+   "kmen_polomer": 0,
+   "koruna_od": 0.0,
+   "trojuhelniku": [
+    384,
+    160,
+    48
+   ]
+  }
+ }
+}

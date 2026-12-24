@@ -52,7 +52,40 @@ def _posun_strech(strechy, povrch, krok, dosah=6):
     return float(np.hypot(si, sj) * krok), float(np.nanmedian(rozdil)), len(j)
 
 
-def zkontroluj(pilot, teren, png, budovy, linie, plochy, mosty):
+def diry_ve_zdech(pilot, teren, stavby, kazda=7, na_m2=0.35, tolerance=0.02):
+    """Podíl náhodných bodů na původních zdech města, na kterých v nové fasádě nic není. Bere každý sedmý dům, vrátí i počet bodů."""
+    r, chybi, celkem = np.random.default_rng(1), 0, 0
+    for o, materialy in stavby[::kazda]:
+        zdi = [t for _, _, t, stena in o.kusy if stena]
+        if not zdi:
+            continue
+        a, b, c = (o.body[np.concatenate(zdi)[:, i]] for i in range(3))
+        n = r.poisson(np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2 * na_m2)
+        a, b, c = (np.repeat(v, n, axis=0) for v in (a, b, c))
+        u = r.random((len(a), 2))
+        u = np.where(u.sum(1, keepdims=True) > 1, 1 - u, u)
+        body = a + (b - a) * u[:, :1] + (c - a) * u[:, 1:]
+        body = body[body[:, 2] > T.vyska_v(pilot, teren, body[:, 0], body[:, 1]) + 0.05]     # co je pod zemí, není vidět
+        x, z = pilot.mistni(body[:, 0], body[:, 1])
+        p = np.column_stack([x, body[:, 2] - pilot.vyska_pocatku_m, z])
+        t = np.concatenate([np.asarray(cast[0], float)[cast[3]] for casti in materialy.values() for cast in casti])
+        a, e1, e2 = t[:, 0], t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+        n = np.cross(e1, e2)
+        d2 = np.einsum("ij,ij->i", n, n)
+        dobre = d2 > 1e-12
+        a, e1, e2, n, d2 = a[dobre], e1[dobre], e2[dobre], n[dobre], d2[dobre]
+        for kus in np.array_split(p, max(len(p) // 400, 1)):
+            w = kus[:, None] - a[None]
+            vzdal = np.abs(np.einsum("pti,ti->pt", w, n)) / np.sqrt(d2)
+            g = np.einsum("pti,ti->pt", np.cross(e1[None], w), n) / d2
+            b_ = np.einsum("pti,ti->pt", np.cross(w, e2[None]), n) / d2
+            kryto = (vzdal < tolerance) & (g > -1e-3) & (b_ > -1e-3) & (g + b_ < 1.001)
+            chybi += int((~kryto.any(1)).sum())
+        celkem += len(p)
+    return chybi / max(celkem, 1), celkem
+
+
+def zkontroluj(pilot, teren, png, budovy, linie, plochy, mosty, stavby, porost, hledani):
     kontroly = []
 
     def pridej(nazev, hodnota, jednotka, mez, vysvetleni):
@@ -118,4 +151,13 @@ def zkontroluj(pilot, teren, png, budovy, linie, plochy, mosty):
     pridej("Hrbolaté vozovky", (schody[:, 0] > 0.05).mean() * 100, "%", 0.5, "Podíl délky, kde je na půl metru rozdíl přes 5 cm.")
     pridej("Nejprudší stoupání", sklony[:, 0].max() * 100, "%", 18,
            "Na pěti metrech jízdy. Větší sklon znamená, že v terénu nejspíš chybí násep nebo nájezd.")
+
+    # 8. fasády nemají díry a stromy nestojí v cestě
+    diry, bodu = diry_ve_zdech(pilot, teren, stavby)
+    pridej("Díry ve zdech", diry * 100, "%", 0.5, f"Podíl míst na zdech, kde po novém rozvržení fasády nic není. Zkoušeno {bodu} míst.")
+    from shapely import STRtree, points
+    cesty = [l["geometrie"].buffer(l["sirka"] / 2) for l in linie if l["druh"] in ("silnice", "silnice_neevidovana", "ulice")]
+    kmeny = points(np.column_stack(pilot.z_mistnich(np.array([s["x"] for s in porost]), np.array([s["y"] for s in porost]))))
+    pridej("Stromy ve vozovce", len(set(STRtree(cesty).query(kmeny, predicate="within")[0])), "stromů", 0, "Kmenů, které by překážely v jízdě.")
+    pridej("Vysoká zeleň bez stromu", (1 - hledani["pokryto"]) * 100, "%", 20, "Podíl zeleně vyšší než 4 m podle ČÚZK, kterou nepokrývá koruna žádného stromu.")
     return kontroly, dict(pokryti_budovami=float(pudorys.mean()), nad_zemi=nad_zemi)

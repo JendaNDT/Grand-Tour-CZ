@@ -12,7 +12,8 @@ Nástroj, který z veřejných dat připraví jeden čtverec mapy (1008 × 1008 
 |---|---|
 | `teren_x0_y0.png` | výšková mapa pro ruční založení terénu typu Landscape, 1009 × 1009 bodů po 1 m |
 | `teren.glb` | terén s leteckým snímkem jako 3D model, 16 bloků |
-| `budovy.glb` | budovy, mosty a zdi, 16 bloků |
+| `budovy.glb` | budovy s českými fasádami a střechami, mosty a zdi, 16 bloků |
+| `stromy.json` | poloha, druh, výška a šířka koruny každého stromu a keře |
 | `unreal_import.json` | očekávané rozměry a výšky, podle kterých import kontroluje sám sebe |
 | `silnice_x0_y0.json` | silnice, ulice s názvy, koleje, cesty, voda a zeleň; na mostech vedou ve výšce mostovky |
 | `ortofoto_x0_y0.jpg` | letecký snímek |
@@ -31,6 +32,17 @@ blender --background --factory-startup --python auta/radbuza.py
 ```
 
 Do Unrealu ho postaví skript `do_unrealu/auto.py`, spouští se stejně jako import mapy. V projektu musí být zapnutý plugin ChaosVehiclesPlugin. Ovládání: E nastoupit a vystoupit, W/S plyn a brzda, A/D řízení, mezerník ruční brzda, Tab kamera, L světla, Backspace postaví auto zpátky na kola.
+
+## Fasády a stromy
+
+Obrázky fasád a střech jsou ve `vystup/fasady/`, modely stromů ve `vystup/stromy/`. Obojí je vlastní, bez cizích fotek a modelů. Obrázky fasád vyrobí Blender a druhý skript je poskládá:
+
+```bash
+blender --background --factory-startup --python fasady/atlas.py
+python fasady/povrchy.py
+```
+
+Modely stromů vyrobí `python stromy/modely.py`, příprava mapy ho pouští sama. Poloha a výška stromů jsou z měření ČÚZK (rozdíl povrchu a terénu), druhy stromů jsou odhad. Vzhled fasád je také vymyšlený: skutečný je tvar domu, ne jeho barva, okna ani obchody.
 
 ## Prohlížení
 
