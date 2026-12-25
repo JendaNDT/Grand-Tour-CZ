@@ -52,7 +52,8 @@
       "sloupku_se_znackami": 871,
       "lavicek": 117,
       "kosu": 63,
-      "aut": 403
+      "aut": 403,
+      "semaforu": 32
     },
     "provoz": {
       "jizdnich_pruhu": 180,
@@ -60,9 +61,11 @@
       "pruhu_km": 16.3,
       "mist_pro_prechazeni": 161,
       "jednosmerek": 51,
-      "okruhu_pro_chodce": 260,
-      "okruhy_km": 111.3,
-      "pouzitych_prechodu": 75
+      "krizovatek_se_semafory": 6,
+      "prechodu_se_semafory": 5,
+      "okruhu_pro_chodce": 300,
+      "okruhy_km": 133.1,
+      "pouzitych_prechodu": 84
     }
   },
   "kontroly": [
@@ -232,7 +235,7 @@
       "jednotka": "kusů",
       "mez": 0,
       "v_poradku": true,
-      "vysvetleni": "Sloupků a laviček ve vozovce, na parkovišti nebo v kolejích."
+      "vysvetleni": "Sloupků, semaforů a laviček ve vozovce, na parkovišti nebo v kolejích."
     },
     {
       "nazev": "Lampy, značky a lavičky v domech",
@@ -291,6 +294,14 @@
       "vysvetleni": "Podíl z 1596 značek a tabulek, které skript neumí nakreslit nebo je neměl kam postavit."
     },
     {
+      "nazev": "Směry bez semaforu",
+      "hodnota": 0.0,
+      "jednotka": "směrů",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Příjezdů a konců přechodů u řízených křižovatek, kam se sloupek se světly nevešel."
+    },
+    {
       "nazev": "Pruhy příliš blízko u sebe",
       "hodnota": 0.0,
       "jednotka": "dvojic",
@@ -339,6 +350,22 @@
       "vysvetleni": "Největší výškový rozdíl mezi dvěma body pruhu (1.5 m)."
     },
     {
+      "nazev": "Zelená kolizním směrům zároveň",
+      "hodnota": 0.0,
+      "jednotka": "dvojic",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Dvojic průjezdů nebo průjezdů a přechodů, které se kříží, jeden druhému nedává přednost a přitom mají zelenou naráz."
+    },
+    {
+      "nazev": "Nejdelší červená",
+      "hodnota": 42.4,
+      "jednotka": "s",
+      "mez": 60,
+      "v_poradku": true,
+      "vysvetleni": "Jak dlouho se u semaforu nejdéle čeká na zelenou."
+    },
+    {
       "nazev": "Trasy chodců přes stromy a sloupy",
       "hodnota": 0.0,
       "jednotka": "kusů",
@@ -348,7 +375,7 @@
     },
     {
       "nazev": "Trasy chodců mimo chodník",
-      "hodnota": 0.036,
+      "hodnota": 0.121,
       "jednotka": "%",
       "mez": 0.5,
       "v_poradku": true,
@@ -356,7 +383,7 @@
     },
     {
       "nazev": "Schody na trasách chodců",
-      "hodnota": 38.43,
+      "hodnota": 36.874,
       "jednotka": "cm",
       "mez": 40,
       "v_poradku": true,
@@ -364,7 +391,7 @@
     },
     {
       "nazev": "Mezery na trasách chodců",
-      "hodnota": 1.005,
+      "hodnota": 1.004,
       "jednotka": "m",
       "mez": 1.6,
       "v_poradku": true,
@@ -449,6 +476,6 @@
   },
   "zdroje": [
     "Terén, ortofoto, silnice a zeleň © ČÚZK, CC BY 4.0",
-    "3D model budov 2024, světelná místa a svislé dopravní značení: Město Plzeň, otevřená data"
+    "3D model budov 2024, světelná místa, svislé dopravní značení a dopravní detektory: Město Plzeň, otevřená data"
   ]
 }

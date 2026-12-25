@@ -1,0 +1,80 @@
+{
+ "jednotky": "metry",
+ "modely": {
+  "semafor_auta": {
+   "od": [
+    -0.114,
+    -0.15,
+    0.0
+   ],
+   "do": [
+    0.468,
+    0.15,
+    3.49
+   ],
+   "trojuhelniku": 730,
+   "kolize": [
+    {
+     "tvar": "valec",
+     "stred": [
+      0,
+      0,
+      1.7
+     ],
+     "polomer": 0.075,
+     "vyska": 3.4
+    }
+   ]
+  },
+  "semafor_vyloznik": {
+   "od": [
+    -0.2,
+    -0.2,
+    0.0
+   ],
+   "do": [
+    0.498,
+    4.91,
+    5.752
+   ],
+   "trojuhelniku": 1624,
+   "kolize": [
+    {
+     "tvar": "valec",
+     "stred": [
+      0,
+      0,
+      2.3
+     ],
+     "polomer": 0.11,
+     "vyska": 4.6
+    }
+   ]
+  },
+  "semafor_chodci": {
+   "od": [
+    -0.1,
+    -0.15,
+    0.0
+   ],
+   "do": [
+    0.418,
+    0.15,
+    2.99
+   ],
+   "trojuhelniku": 868,
+   "kolize": [
+    {
+     "tvar": "valec",
+     "stred": [
+      0,
+      0,
+      1.45
+     ],
+     "polomer": 0.07,
+     "vyska": 2.9
+    }
+   ]
+  }
+ }
+}

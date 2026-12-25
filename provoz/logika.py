@@ -5,7 +5,8 @@ nahoře ve třídě, funkce s typy, if, while, return a slova z jazyk.py. `and` 
 Jednotky jsou jako v Unrealu: centimetry a vteřiny, x = východ, y = jih. Auto a chodec jsou čísla do polí.
 
 Auto jede po úseku (pruh nebo průjezd křižovatkou) a v každém úseku tvoří auta řadu. Na konci pruhu potřebuje povolení
-k průjezdu: dostane ho, když za křižovatkou je místo, nikdo mu nekříží cestu a nikoho s předností neomezí.
+k průjezdu: dostane ho, když za křižovatkou je místo, nikdo mu nekříží cestu a nikoho s předností neomezí. Kde jsou semafory,
+musí mít navíc zelenou. Světla se střídají podle pevného plánu, skupina světel je číslo do polí začínajících na S.
 """
 from provoz.jazyk import (Vector, clamp, delka, delka2d, floor, lerp, nahoda, nahoda_cele, nahoda_mezi, smer2d, smer_na_uhel,  # noqa: F401
                           soucin, sqrt, trunc, uhel_rozdil)
@@ -44,6 +45,13 @@ class Provoz:
     TPrechod: "int[]"           # přechod, na kterém bod leží, nebo -1
     TStranou: "float[]"         # o kolik se tam dá uhnout z trasy a do ničeho nenarazit
     Losy: "int[]"               # pruhy, kde se objevují nová auta; důležité a dlouhé jsou v seznamu víckrát
+    USemafor: "int[]"           # skupina světel, která řídí konec pruhu, nebo -1
+    UStop: "float[]"            # o kolik cm před koncem pruhu stojí semafor
+    PSemafor: "int[]"           # skupina světel pro chodce na přechodu, nebo -1
+    SCyklus: "float[]"          # po kolika vteřinách se světla skupiny opakují
+    SZacatek: "float[]"         # kdy v cyklu začíná zelená
+    SZelena: "float[]"          # a jak dlouho svítí
+    SChodci: "bool[]"           # světla pro chodce nemají oranžovou
 
     # Úseky a přechody za hry
     UPrvni: "int[]"             # auto, které je v úseku nejdál
@@ -52,6 +60,10 @@ class Provoz:
     UMiri: "int[]"              # kolik aut má povoleno do pruhu vjet
     PChodcu: "int[]"            # kolik lidí je na přechodu nebo na něj chce
     PAuto: "float[]"            # kdy naposled přes přechod jelo auto, které už nezastaví
+
+    # Semafory
+    SStav: "int[]"              # co skupina ukazuje: 1 červená, 2 červená s oranžovou, 3 zelená, 4 oranžová
+    SZmena: "bool"              # něco se přepnulo; po překreslení světel se nastaví zpátky na ne
 
     # Auta
     AStav: "int[]"              # 0 čeká na místo v ulicích, 1 jede, 2 nabourané
@@ -65,7 +77,7 @@ class Provoz:
     AVzadu: "int[]"
     APredtim: "int[]"           # auto, které před ním vyjelo ze stejného pruhu do křižovatky
     ASmi: "bool[]"              # má povolení k průjezdu křižovatkou
-    ACeka: "float[]"            # jak dlouho už stojí
+    ACeka: "float[]"            # jak dlouho už stojí, čekání na zelenou se nepočítá
     AStyl: "float[]"            # někdo jezdí rychleji, někdo pomaleji
     ABlinkr: "int[]"
     APos: "Vector[]"
@@ -135,6 +147,49 @@ class Provoz:
                 return self.bod_useku(d, s - self.UL[u])
         return self.bod_useku(u, s)
 
+    # ------------------------------------------------------------ semafory
+
+    def prepni_semafory(self):
+        """Rozsvítí každé skupině světel, co má podle plánu v tuhle chvíli svítit."""
+        g = 0
+        while g < len(self.SStav):
+            cyklus = self.SCyklus[g]
+            t = self.Cas - self.SZacatek[g]
+            t = t - floor(t / cyklus) * cyklus
+            stav = 1
+            if t < self.SZelena[g]:
+                stav = 3
+            elif not self.SChodci[g]:
+                if t < self.SZelena[g] + 3.0:
+                    stav = 4
+                elif t > cyklus - 1.0:
+                    stav = 2
+            if stav != self.SStav[g]:
+                self.SStav[g] = stav
+                self.SZmena = True
+            g = g + 1
+
+    def ma_zelenou(self, g: int) -> bool:
+        """Kde semafor není (skupina -1), je volno vždycky."""
+        if g < 0:
+            return True
+        return self.SStav[g] == 3
+
+    def ceka_na_zelenou(self, a: int) -> bool:
+        """Stojí auto kvůli červené? I tehdy, když fronta od semaforu sahá až před křižovatku, kde je teď."""
+        u = self.AUsek[a]
+        if self.USemafor[u] >= 0:
+            return not self.ma_zelenou(self.USemafor[u])
+        c = self.ADalsi[a]
+        if c < 0:
+            return False
+        if not self.USpojka[u]:
+            c = self.Dalsi[self.UDalsiOd[c]]
+        p = self.UPosledni[c]
+        if p < 0 or self.ma_zelenou(self.USemafor[c]):
+            return False
+        return self.AV[p] < 40.0
+
     # ------------------------------------------------------------ řady aut
 
     def zarad(self, a: int, u: int):
@@ -163,19 +218,22 @@ class Provoz:
         self.AVpredu[a] = -1
         self.AVzadu[a] = -1
 
+    def vrat_povoleni(self, a: int):
+        """Auto do křižovatky nakonec nevjede."""
+        if self.ASmi[a]:
+            c = self.Dalsi[self.UDalsiOd[self.ADalsi[a]]]
+            self.UMiri[c] = self.UMiri[c] - 1
+            self.ASmi[a] = False
+
     def odeber(self, a: int):
         """Auto zmizí z ulic."""
         u = self.AUsek[a]
         d = self.ADalsi[a]
-        if d >= 0:
-            if self.USpojka[u]:
-                self.UMiri[d] = self.UMiri[d] - 1
-            if self.ASmi[a]:
-                c = self.Dalsi[self.UDalsiOd[d]]
-                self.UMiri[c] = self.UMiri[c] - 1
+        if d >= 0 and self.USpojka[u]:
+            self.UMiri[d] = self.UMiri[d] - 1
+        self.vrat_povoleni(a)
         self.vyrad(a)
         self.AStav[a] = 0
-        self.ASmi[a] = False
         self.AMinuly[a] = -1
         self.AV[a] = 0.0
 
@@ -318,6 +376,9 @@ class Provoz:
 
     def smim(self, a: int, c: int) -> bool:
         """Smí auto vjet na průjezd c?"""
+        u = self.AUsek[a]
+        if not self.ma_zelenou(self.USemafor[u]):
+            return False
         e = self.Dalsi[self.UDalsiOd[c]]
         p = self.UPosledni[e]
         volno = self.UL[e]
@@ -327,7 +388,6 @@ class Provoz:
                 volno = volno + 600.0
         if volno - 640.0 * self.UMiri[e] < 500.0:
             return False
-        u = self.AUsek[a]
         cas = (self.UL[u] - self.AS[a] + self.UL[c]) / max(self.AV[a], 380.0) + 0.9
         ceka = self.ACeka[a]
         k = self.UKolizeOd[c]
@@ -356,15 +416,16 @@ class Provoz:
             if self.ADalsi[p] == j:
                 return True
             p = self.AVzadu[p]
-        if p >= 0 and self.ADalsi[p] == j and not self.KolizePrednost[k]:
+        if p < 0 or not self.ma_zelenou(self.USemafor[z]):  # kdo čeká na červené, nikomu cestu nekříží
+            return False
+        if self.ADalsi[p] != j:
+            return False
+        if not self.KolizePrednost[k]:
             return ceka < 8.0 and self.ACeka[p] > 15.0      # zdvořilost: kdo stojí na vedlejší moc dlouho, toho pustí
-        if p >= 0 and self.ADalsi[p] == j:
-            if ceka > 6.0 and self.AV[p] < 60.0:            # oba stojí a čekají na sebe: někdo musí začít
-                return False
-            t = (self.UL[z] - self.AS[p] - 230.0) / max(self.AV[p], 300.0)
-            if t < cas + 1.2 - min(ceka * 0.12, 1.8):
-                return True
-        return False
+        if ceka > 6.0 and self.AV[p] < 60.0:                # oba stojí a čekají na sebe: někdo musí začít
+            return False
+        t = (self.UL[z] - self.AS[p] - 230.0) / max(self.AV[p], 300.0)
+        return t < cas + 1.2 - min(ceka * 0.12, 1.8)
 
     def rozhodni(self, a: int, dt: float):
         """Zrychlit, nebo brzdit? Stačí několikrát za vteřinu."""
@@ -391,8 +452,11 @@ class Provoz:
         if d >= 0 and self.USpojka[d]:
             if zbyva < 4500.0:
                 k = d
+            cara = zbyva - 230.0 - self.UStop[u]
+            if self.ASmi[a] and not self.ma_zelenou(self.USemafor[u]):
+                if cara > v * v / 560.0 + v * 0.15 - 60.0:  # zelená skončila a dá se v klidu zastavit; kdo je moc blízko, dojede na oranžovou
+                    self.vrat_povoleni(a)
             if not self.ASmi[a]:
-                cara = zbyva - 230.0
                 if cara < v * v / 440.0 + v * 0.4 + 500.0:
                     l = self.AVpredu[a]
                     if l < 0 or (self.ASmi[l] and self.ADalsi[l] == d):
@@ -410,7 +474,8 @@ class Provoz:
         if v < 15.0 and nej < 25.0:
             nej = -900.0            # poslední centimetry nedojíždí krokem, ale zastaví
         if v < 40.0:
-            self.ACeka[a] = self.ACeka[a] + dt
+            if not self.ceka_na_zelenou(a):
+                self.ACeka[a] = self.ACeka[a] + dt
         else:
             self.ACeka[a] = 0.0
         self.AZrychleni[a] = clamp(nej, -900.0, 180.0)
@@ -555,7 +620,8 @@ class Provoz:
         elif self.srazi_hrace(a):
             self.HracOdhod = self.ASmer[a] * (self.AV[a] / 250.0) + Vector(0.0, 0.0, 260.0)
         if self.ACeka[a] > 4.0 and self.Cas - self.ATrpi[a] > 6.0 * self.AStyl[a]:
-            self.zatrub(a)
+            if not self.ceka_na_zelenou(a):
+                self.zatrub(a)
 
     def zatrub(self, a: int):
         """Řidič zatroubí, když mu před autem stojí hráč nebo jeho auto."""
@@ -584,6 +650,8 @@ class Provoz:
     def krok(self, dt: float):
         """Celý provoz o jeden snímek dál."""
         self.Cas = self.Cas + dt
+        if self.Snimek % 3 == 0:
+            self.prepni_semafory()
         self.najdi_prekazky()
         self.hledej_prechod_hrace(12)
         if self.Snimek == 0:
@@ -667,14 +735,26 @@ class Provoz:
         tady = self.TPrechod[self.index_trasy(t, floor(self.CS[c] + 0.5))]
         vpredu = self.TPrechod[self.index_trasy(t, floor(self.CS[c] + 0.5 + 1.3 * smer))]
         drzi = self.CPrechod[c]
-        if vpredu >= 0 and drzi != vpredu:                   # přichází k vozovce: řidiči ho od teď vidí
+        ceka = self.TPrechod[self.index_trasy(t, floor(self.CS[c] + 0.5 + (1.3 + float(c % 4) * 0.5) * smer))]
+        cervena = False
+        if ceka >= 0:                                        # kdo už po přechodu jde, ten ho dojde
+            if drzi != ceka or self.CStav[c] == 2:
+                cervena = not self.ma_zelenou(self.PSemafor[ceka])
+        if cervena:                                          # na zelenou čeká kousek od vozovky, každý jinde, a řidiči kvůli němu nestojí
+            if tady != drzi:
+                self.pusti_prechod(c)
+            self.CStav[c] = 1
+            self.CCas[c] = 0.0
+        elif vpredu >= 0 and drzi != vpredu:                 # přichází k vozovce: řidiči ho od teď vidí
             self.pusti_prechod(c)
             self.CPrechod[c] = vpredu
             self.PChodcu[vpredu] = self.PChodcu[vpredu] + 1
             drzi = vpredu
             self.CStav[c] = 2
             self.CCas[c] = 0.0
-        if self.CStav[c] == 2:
+        if cervena:
+            cil = 0.0
+        elif self.CStav[c] == 2:
             cil = 0.0
             if self.CCas[c] > 0.7 and self.Cas - self.PAuto[drzi] > 0.6:
                 if not self.hrac_se_riti(drzi):

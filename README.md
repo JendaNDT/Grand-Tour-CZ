@@ -79,13 +79,18 @@ blender --background --factory-startup --python ulice/auta.py
 
 ## Doprava a chodci
 
-Po ulicích jezdí auta a chodí lidé. Kudy, počítá příprava mapy (`pipeline/doprava.py` a `pipeline/chodci.py`) ze silnic, značek a chodníků. Pruhy, přednosti a trasy chodců jsou proto odhad, semafory zatím chybí.
+Po ulicích jezdí auta a chodí lidé. Kudy, počítá příprava mapy (`pipeline/doprava.py` a `pipeline/chodci.py`) ze silnic, značek a chodníků. Pruhy, přednosti a trasy chodců jsou proto odhad.
+
+Šest křižovatek má semafory pro auta a pro chodce. Že tam ve skutečnosti jsou, je z otevřených dat Plzně (dopravní detektory s číslem křižovatky). Odhad jsou časy zelené a červené, místa sloupků a to, které přechody mají vlastní světla. Modely vyrobí `python ulice/semafory.py`, příprava mapy ho pouští sama.
 
 Jak se auta a lidé chovají, je v jediném souboru `provoz/logika.py`. Do Unrealu ho převede skript `do_unrealu/doprava.py`, který se spouští jako poslední po `auto.py`. Stejný soubor se dá vyzkoušet i bez Unrealu:
 
 ```bash
 python testy/test_provozu.py --minut 3
+python testy/test_provozu.py --minut 3 --semafory --seminko 0
 ```
+
+Druhý příkaz postaví hráče k jedné z křižovatek se semafory, číslo 0 až 5 vybírá kterou. Zkouška hlídá i to, že nikdo nejede ani nejde na červenou a že se nic nezasekne.
 
 Osm různých chodců vyrobí Blender z hráčovy postavy, hotové soubory jsou ve `vystup/postava/chodci/`:
 
@@ -123,7 +128,7 @@ python testy/test_importu.py
 
 - Terén (DMR 5G), povrch (DMP OK), ortofoto a ZABAGED: © ČÚZK, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.cs). Terén je pod silnicemi, u mostů a v řekách upravený.
 - 3D model budov 2024: [město Plzeň, otevřená data](https://opendata.plzen.eu/public/opendata/detail/238)
-- Lampy a dopravní značky: [světelná místa](https://opendata.plzen.eu/public/opendata/detail/130) a [svislé dopravní značení](https://opendata.plzen.eu/public/opendata/detail/6), město Plzeň, otevřená data. Město upozorňuje, že u silnic I. až III. třídy nemusí být značky aktuální.
+- Lampy, dopravní značky a semafory: [světelná místa](https://opendata.plzen.eu/public/opendata/detail/130) a [svislé dopravní značení](https://opendata.plzen.eu/public/opendata/detail/6), křižovatky se semafory: [dopravní detektory](https://opendata.plzen.eu/public/opendata/detail/162), město Plzeň, otevřená data. Město upozorňuje, že u silnic I. až III. třídy nemusí být značky aktuální.
 - Korekční mřížka pro převod souřadnic: ČÚZK přes [cdn.proj.org](https://cdn.proj.org), CC BY 4.0
 
 Uvedení ČÚZK jako zdroje je podmínka licence a musí být i v titulcích hry.

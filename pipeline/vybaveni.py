@@ -1,4 +1,4 @@
-"""Vybavení ulic: lampy, dopravní značky, lavičky, koše a zaparkovaná auta.
+"""Vybavení ulic: lampy, dopravní značky, semafory, lavičky, koše a zaparkovaná auta.
 
 Skutečné jsou polohy lamp a značek i nápisy na značkách (otevřená data Plzně). Vedle vozovky, jejíž šířku jen odhadujeme,
 je ale někdy potřeba je kousek posunout. Kam se značka dívá, data neříkají: dopočítá se z polohy dodatkové tabulky a ze směru
@@ -32,6 +32,7 @@ from .stahovani import stahni
 from .znaceni import _bod
 
 LAMPY, ZNACKY = (372, "svetelna_mista", "svetelnamista.shp"), (10, "svisle_znaceni", "dz_svisle_pnt.shp")
+SMYCKY = (402, "dopravni_detektory", "dopravnidetektory.shp")       # detektory ve vozovce a k nim číslo křižovatky se semafory
 KROK = 0.25                      # metrů na políčko mapy volných míst
 OD_OBRUBNIKU = 0.35              # nejmenší vzdálenost sloupku od vozovky
 NEJVETSI_POSUN = 4.0             # dál od skutečného místa už lampu ani značku neposouváme
@@ -49,7 +50,7 @@ SLOUPY = ("lampa_silnicni", "lampa_ulicni", "lampa_historicka", "lampa_parkova")
 
 
 def stahni_vse():
-    for cislo, jmeno, _ in (LAMPY, ZNACKY):
+    for cislo, jmeno, _ in (LAMPY, ZNACKY, SMYCKY):
         stahni(STAZENI.format(cislo), SUROVA / "plzen" / f"{jmeno}.zip", typ=b"PK")
 
 
@@ -110,7 +111,7 @@ class Vybaveni:
         shapely.prepare(self.pruhy)
         self.osy = [o for o in povrch.osy if o["nazev"] or o["hlavni"]]
         self.strom_os = shapely.STRtree([o["cara"] for o in self.osy])
-        self.kusy, self.sloupky, self.obsazeno, self.souhrn = {}, [], [], Counter()
+        self.kusy, self.sloupky, self.semafory, self.obsazeno, self.souhrn = {}, [], [], [], Counter()
         self._volna_mista(ostatni, porost)
         self._lampy(budovy)
         self._znacky()
@@ -501,6 +502,70 @@ class Vybaveni:
             smer = v if _nahoda(*b, 1).random() < 0.7 else -v
             self._auto(b, math.degrees(math.atan2(smer[1], smer[0])), OBSAZENO["parkoviste"], "aut na parkovištích")
 
+    # ------------------------------------------------------------ semafory
+
+    def postav_semafory(self, doprava):
+        """Sloupky se světly: autům vpravo u místa, kde mají zastavit, chodcům na obou koncích přechodu naproti nim.
+
+        Pouští se až po výpočtu jízdních pruhů. Kde sloupky ve skutečnosti stojí, data neříkají, je to odhad.
+        `semafory`: [dict(model, misto, z, smer, skupina)], `smer` = kam svítí, `skupina` = číslo do doprava.skupiny.
+        """
+        for k in doprava.krizovatky:
+            prijezdy = {}
+            for i in k["pruhy"]:
+                prijezdy.setdefault(doprava.useky[i]["ulice"], []).append(doprava.useky[i])
+            for pruhy in prijezdy.values():
+                self._semafor_pro_auta(doprava, min(pruhy, key=lambda p: p["pruh"]), len(pruhy) > 1)
+                for p in pruhy:
+                    v = p["body"][-1, :2] - p["body"][-2, :2]
+                    dal = max(((s["misto"] - p["body"][-1, :2]) @ v / np.hypot(*v) for s in self.semafory if s["skupina"] == p["semafor"] and np.hypot(*(s["misto"] - p["body"][-1, :2])) < 18), default=1.0)
+                    p["stop"] = float(np.clip(1.0 - dal, 0, 14))
+            for n in k["prechody"]:
+                self._semafory_pro_chodce(doprava.prechody[n])
+
+    def _sloupek_semaforu(self, model, misto, celem, skupina, nejdal):
+        pred = len(self.obsazeno)
+        m = self._postav(misto, nejdal, 0.7)
+        if m is None:
+            return False
+        v = celem / np.hypot(*celem)
+        okoli = np.array(self.obsazeno[:pred]) - m[0]                    # nesmí ho zakrývat značka ani lampa
+        if ((okoli @ v > 0) & (okoli @ v < 9) & (np.abs(okoli @ _vpravo(v)) < 0.5)).any():
+            del self.obsazeno[pred:]
+            return False
+        self.semafory.append(dict(model=model, misto=m[0], z=m[1], smer=math.degrees(math.atan2(celem[1], celem[0])) % 360, skupina=skupina))
+        self.souhrn[model] += 1
+        return True
+
+    def _semafor_pro_auta(self, doprava, pruh, sirsi):
+        """`sirsi`: nad dva pruhy sahá výložník s druhým světlem. Když je ústí křižovatky široké a sloupek stojí až na rohu před ním,
+        zastavují auta už u něj: `stop` = o kolik metrů před koncem pruhu."""
+        konec, v = pruh["body"][-1, :2], pruh["body"][-1, :2] - pruh["body"][-2, :2]
+        v = v / np.hypot(*v)
+        for strana in (1, -1):                                          # vlevo stojí, jen když vpravo není kam
+            for dal in (0.8, 0.2, 1.6, 2.4, -0.6, 3.2, -1.4):
+                b = konec + v * dal
+                sirka = doprava._sirky(b, v)[0][0 if strana > 0 else 1]
+                if sirka < 6 and self._sloupek_semaforu("semafor_vyloznik" if sirsi and strana > 0 else "semafor_auta", b + _vpravo(v) * strana * (sirka + 0.55), -v, pruh["semafor"], 1.2):
+                    return
+        t = np.arange(-9.0, 12.1, 0.4)
+        podel, pricne = (q.ravel() for q in np.meshgrid(t[t < 7], t))        # nejbližší roh: raději vpravo a raději kousek za čárou než před ní
+        for i in np.argsort(np.abs(pricne - 2.3) * np.where(pricne > 0, 1.0, 1.6) + np.abs(podel - 0.8), kind="stable"):
+            b = konec + v * podel[i] + _vpravo(v) * pricne[i]
+            if not self.zakaz[self._policko(b)] and self._sloupek_semaforu("semafor_vyloznik" if sirsi and pricne[i] > 0 else "semafor_auta", b, -v, pruh["semafor"], 0.3):
+                return
+        self.souhrn["příjezdů bez semaforu"] += 1
+
+    def _semafory_pro_chodce(self, prechod):
+        for konec in ("od", "do"):
+            ven = prechod[konec] - prechod["stred"]
+            ven = ven / np.hypot(*ven)
+            for stranou, dal in ((s * z, d) for s in (1.95, 2.3, 2.8) for d in (0.5, 0.9) for z in (1, -1)):     # vedle přechodu, ne v cestě
+                if self._sloupek_semaforu("semafor_chodci", prechod[konec] + ven * dal + prechod["podel"] * stranou, -ven, prechod["semafor"], 0.5):
+                    break
+            else:
+                self.souhrn["konců přechodu bez semaforu"] += 1
+
     # ------------------------------------------------------------ výstup a kontrola
 
     def uloz(self):
@@ -515,23 +580,24 @@ class Vybaveni:
 
     def pocty(self):
         kolik = lambda zacatek: sum(len(k) for m, k in self.kusy.items() if m.startswith(zacatek))
-        return dict(lamp=kolik("lampa"), znacek=self.souhrn["značek"], sloupku_se_znackami=len(self.sloupky), lavicek=kolik("lavicka"), kosu=kolik("kos"), aut=kolik("auto"))
+        return dict(lamp=kolik("lampa"), znacek=self.souhrn["značek"], sloupku_se_znackami=len(self.sloupky), lavicek=kolik("lavicka"), kosu=kolik("kos"), aut=kolik("auto"), semaforu=len(self.semafory))
 
     def zkontroluj(self):
         """[(název, hodnota, jednotka, mez, vysvětlení)]"""
         prekazi = unary_union([self.vozovky, self.povrch.podle_druhu.get("tramvaj", Polygon())]).buffer(0.1)
-        stoji = np.array([k[:3] for m in (*SLOUPY, "lavicka", "kos") for k in self.kusy.get(m, [])] + [(*(s["misto"] + n), s["z"]) for s in self.sloupky for n in s["nohy"]])
+        stoji = np.array([k[:3] for m in (*SLOUPY, "lavicka", "kos") for k in self.kusy.get(m, [])] + [(*(s["misto"] + n), s["z"]) for s in self.sloupky for n in s["nohy"]]
+                         + [(*s["misto"], s["z"]) for s in self.semafory])
         nad_zemi = stoji[:, 2] - self.zem.vyska(*stoji[:, :2].T) > 1            # na mostě, pod kterým může vést silnice
         ve_vozovce = np.where(nad_zemi, shapely.contains_xy(self.znaceni.na_mostech.buffer(0.1), *stoji[:, :2].T), shapely.contains_xy(prekazi, *stoji[:, :2].T))
 
         domy = unary_union(self.domy)
         strom = shapely.STRtree(self.obrysy)
         pres = sum(self.obrysy[i].intersection(self.obrysy[j]).area > 0.01 for i, j in strom.query(self.obrysy, predicate="intersects").T if i < j)
-        stulpnute = cKDTree(np.array([k[:2] for m in SLOUPY for k in self.kusy.get(m, [])] + [s["misto"] + n for s in self.sloupky for n in s["nohy"]])).query_pairs(0.3)
+        stulpnute = cKDTree(np.array([k[:2] for m in SLOUPY for k in self.kusy.get(m, [])] + [s["misto"] + n for s in self.sloupky for n in s["nohy"]] + [s["misto"] for s in self.semafory])).query_pairs(0.3)
         v_datech = self.lamp_v_datech
         vynechane = self.souhrn["značek vynecháno"] + self.souhrn["tabulek bez značky"] + sum(self.nenakreslene.values())
         return [
-            ("Lampy, značky a lavičky ve vozovce", int(ve_vozovce.sum()), "kusů", 0, "Sloupků a laviček ve vozovce, na parkovišti nebo v kolejích."),
+            ("Lampy, značky a lavičky ve vozovce", int(ve_vozovce.sum()), "kusů", 0, "Sloupků, semaforů a laviček ve vozovce, na parkovišti nebo v kolejích."),
             ("Lampy, značky a lavičky v domech", int(shapely.contains_xy(domy, *stoji[:, :2].T).sum()), "kusů", 0, "Kusů uvnitř půdorysu domu."),
             ("Sloupky v sobě", len(stulpnute), "dvojic", 0, "Dvojic lamp nebo značek blíž než 30 cm."),
             ("Auta v jízdním pruhu", sum(o.intersection(self.pruhy).area > 0.02 for o in self.obrysy), "aut", 0, "Zaparkovaných aut, která zasahují do cesty jedoucím."),
@@ -539,4 +605,5 @@ class Vybaveni:
             ("Kola aut mimo zem", max(self.kola, default=0) * 100, "cm", 6, "Nejvyšší mezera nebo zaboření kola u zaparkovaného auta."),
             ("Lampy z dat města, které chybí", self.souhrn["lamp vynecháno"] / v_datech * 100, "%", 5, f"Podíl z {v_datech} lamp, pro které se nenašlo volné místo do {NEJVETSI_POSUN:.0f} m."),
             ("Značky z dat města, které chybí", vynechane / self.znacek_v_datech * 100, "%", 15, f"Podíl z {self.znacek_v_datech} značek a tabulek, které skript neumí nakreslit nebo je neměl kam postavit."),
+            ("Směry bez semaforu", self.souhrn["příjezdů bez semaforu"] + self.souhrn["konců přechodu bez semaforu"], "směrů", 0, "Příjezdů a konců přechodů u řízených křižovatek, kam se sloupek se světly nevešel."),
         ]

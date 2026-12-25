@@ -6,13 +6,13 @@ Hra ve stylu GTA ve skutečné České republice, postavená z otevřených geod
 Stack: Unreal Engine 5.9 + Unreal MCP + Claude Code, příprava dat v Pythonu, vlastní modely skriptem v Blenderu 5.3.
 
 ## ⏭️ Příští krok
-**Projet se a projít mezi auty a lidmi a říct, co nesedí** (moc nebo málo aut a lidí, moc opatrní nebo moc drzí řidiči, kudy lidé chodí). Pořád čeká i názor na ulice s lampami a značkami, nastupování, zvuk motoru, jízdu a novou zem. Pak semafory, nebo noc se svítícími lampami. Jízdu Radbuzy doladit podle Jendova pocitu, čísla pro motor, brzdy, přilnavost a kameru jsou nahoře v `do_unrealu/auto.py`. Projekt v Unrealu má zálohu jen na stejném disku, chybí kopie mimo počítač.
+**Projet se a projít mezi auty a lidmi a říct, co nesedí** (moc nebo málo aut a lidí, moc opatrní nebo moc drzí řidiči, kudy lidé chodí, jestli semafory stojí a střídají se tak, jak to znáš). Pořád čeká i názor na ulice s lampami a značkami, nastupování, zvuk motoru, jízdu a novou zem. Pak noc se svítícími lampami, semafory už svítí. Jízdu Radbuzy doladit podle Jendova pocitu, čísla pro motor, brzdy, přilnavost a kameru jsou nahoře v `do_unrealu/auto.py`.
 Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,33 TB volno) v projektu `GrandTourCZ` (Blueprint, bez obsahu šablon), mapa `/Game/GrandTour/Mapy/plzen_centrum`. Výsledek posledního importu je v `do_unrealu/posledni_import.txt`.
 
 ## ✅ Hotovo
 - Příprava mapy jedním příkazem (`python priprav_mapu.py`): stažení, převod, kontrola, náhled
 - Pilotní čtverec 1008 × 1008 m: terén, 829 budov, 234 mostů, zdí a dalších staveb, 18,6 km silnic a ulic s názvy
-- 38 automatických kontrol, všechny v pořádku (budovy sedí na 11 cm vodorovně a 9 cm výškově)
+- 41 automatických kontrol, všechny v pořádku (budovy sedí na 11 cm vodorovně a 9 cm výškově)
 - Terén srovnaný pro jízdu (24. 12. 2026, `pipeline/vozovky.py`): největší schod na vozovce klesl z 5,97 m na 14 cm, díry mezi břehem a mosty jsou zasypané, vozovky vyhlazené, silnice v datech vedou po mostech ve výšce mostovky
 - Nová mapa naimportovaná a vyzkoušená ve hře: postava přešla 120× konce mostů (tři stopy, oba směry) a přeběhla šest velkých mostů bez zaseknutí, ze 4610 bodů silnic a mostů změřených paprskem se jen jeden liší o víc než 5 cm (chodník u opěrné zdi, 12 cm)
 - 3D náhled v prohlížeči i na mobilu
@@ -33,11 +33,15 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Lampy, značky, lavičky, koše a zaparkovaná auta (24. 12. 2026, `pipeline/vybaveni.py`, `ulice/`): 927 lamp, 1 447 značek a tabulek na 871 sloupcích, 117 laviček, 63 košů a 403 aut ve čtyřech smyšlených karoseriích. Lampy a značky stojí podle otevřených dat Plzně a mají skutečné nápisy bez jmen firem, lavičky, koše a auta jsou odhad. Všechny modely jsou vlastní
 - Zkoušky vybavení ulic ve hře (kopie projektu, 24. 12. 2026): postava se zastaví o lampu, koš, sloupek, lavičku i auto, auto narazí do lampy ze 34 na 0 km/h a do zaparkovaného auta ze 32 na 0 km/h, 12 z 12 přejezdů mostů bez nárazu. Plynulost 120 snímků za sekundu, při vykreslování 350 % 76 s vybavením a asi 79 bez něj. Chůze: 388 ze 400 tras, deset zastaví zaparkované auto stojící přímo na trase, dvě jsou staré známé místo u zdi
 - Lampy, značky, lavičky a auta jsou i ve skutečném projektu `GrandTourCZ` (24. 12. 2026, místní Git `f2679c2`): import přes MCP trval 80 s, 62 modelů, odchylka rozměrů i výšek 0,0 cm. V kopii obnovené z téhle zálohy prošlo nastoupení, jízda, brzdy, vystoupení i všech 12 přejezdů mostů, 120 snímků za sekundu
-- Doprava a chodci (25. 12. 2026, `provoz/`, `pipeline/doprava.py`, `pipeline/chodci.py`, `do_unrealu/doprava.py`): 45 aut jezdí po 180 jízdních pruzích a 253 průjezdech křižovatkami, dávají přednost, drží odstup, pouští lidi na přechodu, blikají a brzdí se světly. 40 chodců v osmi podobách chodí po 260 okruzích (111 km). Auta i lidé se objevují a mizí jen tam, kam hráč nevidí
+- Doprava a chodci (25. 12. 2026, `provoz/`, `pipeline/doprava.py`, `pipeline/chodci.py`, `do_unrealu/doprava.py`): 45 aut jezdí po 180 jízdních pruzích a 253 průjezdech křižovatkami, dávají přednost, drží odstup, pouští lidi na přechodu, blikají a brzdí se světly. 40 chodců v osmi podobách chodí po 300 okruzích (133 km). Auta i lidé se objevují a mizí jen tam, kam hráč nevidí
 - Auto zastaví před hráčem i jeho autem a po chvíli zatroubí. Nabourané auto převezme fyzika a rozsvítí výstražná světla, sražený chodec spadne, hráče auto odhodí. Projíždějící auta, klakson a náraz mají vlastní spočítané zvuky
 - Pravidla provozu se zkouší bez Unrealu (`testy/test_provozu.py`): 7 běhů po 3 minutách a 5 běhů po 2 minutách s různou náhodou bez srážky a bez auta stojícího přes minutu, i když hráč schválně boural
 - Zkoušky provozu ve hře (kopie projektu, 25. 12. 2026): auta zastaví asi 2 m před hráčem, 5 nárazů z 5 a 3 srážky s chodcem z 3 proběhly podle fyziky, chodcům, na které hráč vidí, stojná noha většinou neujede víc než 3 cm, trasy sedí na zemi (14 360 bodů pro auta a 111 000 pro lidi, větší rozdíl jen na hraně obrubníku a za okrajem mapy). Postava přešla konce mostů 32× z 32. Auto projelo mosty jednou 16× z 16, při druhém měření 14× z 16 (dvě jízdy nestihly čas, počítač byl zrovna vytížený), bez nárazu. Plynulost se zapnutým a vypnutým provozem vyšla stejně (64 snímků za sekundu se dvěma spuštěnými editory)
 - Doprava a chodci jsou i ve skutečném projektu `GrandTourCZ` (25. 12. 2026, místní Git `05ab202`). Čistý klon z téhle zálohy prošel ve hře: provoz, chůze, nastoupení, jízda i vystoupení bez chyby
+- Semafory pro auta i chodce (25. 12. 2026, `ulice/semafory.py`, `pipeline/doprava.py`, `pipeline/vybaveni.py`): šest křižovatek, 32 sloupků (16 vedle vozovky, 6 s výložníkem nad ní, 10 pro chodce), vlastní modely. Které křižovatky to jsou, říkají otevřená data Plzně (dopravní detektory a čísla řadičů K108, K111, K118, K129, K138 a K324). Fáze, časy, místa sloupků a přechody se signálem jsou odhad: zelená 12 s, žlutá 3 s, chodci asi 9 s, celý cyklus 34 nebo 51 s, nejdelší červená 42 s
+- Auta na červenou zastaví před křižovatkou, chodci čekají na kraji chodníku. Zkouška bez Unrealu hlídá, že na červenou nikdo nevyrazí a nic se nezasekne: 13 běhů po 3 minutách bez chyby, u samotných semaforů v šesti z nich projelo 333 aut a přešlo 60 chodců. Když se pravidlo schválně vypne, zkouška to pozná
+- Zkoušky semaforů ve hře (kopie projektu, 25. 12. 2026): prošlo všech šest křižovatek, na každé 45 až 150 vteřin, světla se střídají a na červenou nikdo nejel ani nešel. Chodce to prověřilo hlavně na dvou: u K324 jich přešlo 12 a u K118 9, čekali nejvýš 26 vteřin. U K108 a K129 za dobu zkoušky ve hře nikdo nepřešel
+- Semafory jsou i ve skutečném projektu `GrandTourCZ` (25. 12. 2026, Git `a28bf3f`): `doprava.py` přes MCP běžel 60 s, rozměry modelů sedí. Čistý klon z téhle zálohy prošel ve hře u K324 a K118: 42 aut a 10 chodců přes semafory, nikdo na červenou, nic se nezaseklo
 - 64 různých SPZ místo osmi, pro jedoucí i zaparkovaná auta
 - Skutečná zem místo leteckého snímku (24. 12. 2026): asfaltové vozovky se značením, chodníky s dlažbou a 29,7 km obrubníků, dlážděné náměstí Republiky, tráva v parcích, parkoviště, koleje a řeka. Co kde leží, počítá `pipeline/povrchy.py`, zem rozřeže `pipeline/zem.py`, čáry a koleje kreslí `pipeline/znaceni.py`, obrázky povrchů dělá `zem/povrchy.py`
 - Obrubník má 10 cm, u 81 přechodů, u vjezdů a mostů se snižuje. Vozovky zůstaly na milimetr tam, kde byly, zvedlo se jen okolí
@@ -45,7 +49,7 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Zkoušky nové země v kopii projektu (24. 12. 2026): import do čisté kopie za 55 s, 47 modelů, výšky ve 36 bodech sedí. Auto projelo mosty 12× z 12 bez nárazu a přejelo 48 z 48 obrubníků. Postava přešla všech 120 konců mostů a 278 z 280 obrubníků (zbylé dva jsou jedno místo tam a zpět, kde stojí zeď). Hra běží na 120 snímcích za sekundu
 - Nová zem je i ve skutečném projektu `GrandTourCZ` (24. 12. 2026): import přes MCP trval 57 s, 47 modelů, odchylka rozměrů i výšek 0,0 cm, uložená v místním Gitu (`ccafe78`). Kopie obnovená z téhle zálohy prošla ve hře: mosty 12× z 12 bez nárazu, chůze přes konce mostů a obrubníky 398 ze 400, nastoupení, jízda, brzda i vystoupení, 120 snímků za sekundu
 - Trasy městem: z 87 jich 80 dojede (šest z nich až samostatně, ve skupině se auta na společném startu zaklínila do sebe). Šest nedojede stejně jako před novou zemí. Navíc teď nedojela trasa 64: vede tak těsně kolem rohu domu, že o průjezdu rozhoduje pár centimetrů, a při zkoušce s různým odstupem se tam auto zaseklo na staré i nové mapě
-- Záloha projektu v Unrealu: místní Git ve složce `GrandTourCZ` (větev `hlavni`), obnova vyzkoušená (kopie obnovená ze zálohy s fasádami a stromy se spustila a auto v ní jezdí)
+- Záloha projektu v Unrealu: místní Git ve složce `GrandTourCZ` (větev `hlavni`), obnova vyzkoušená (kopie obnovená ze zálohy s fasádami a stromy se spustila a auto v ní jezdí). Od 25. 12. 2026 je celý projekt i s historií také mimo počítač, v soukromém repozitáři `JendaNDT/GrandTourCZ` na GitHubu (první odeslání `05ab202`, 298 MB). Čerstvě stažená kopie souhlasila: stejný commit, 9 z 9 verzí, 375 souborů, `git fsck` bez chyby. Novější commity jsou jen na počítači, dokud Jenda neřekne, ať se pošlou
 - Import do Unrealu 5.9 (24. 12. 2026): prošel napoprvé za 38 s bez úprav skriptu, 32 modelů, odchylka rozměrů i výšek 0,0 cm
 - Vyzkoušeno ve spuštěné hře: chůze, skok a náraz do zdi katedrály; letecký snímek sedí s domy (kontrola pohledem shora)
 - Propojení Claude Code s editorem přes Unreal MCP: import šel spustit nástrojem `execute_python` v otevřeném editoru, bez úpravy `.uproject` (Python zapíná plugin All Toolsets). Skript musí začínat `await asyncio.sleep(0)`, jinak se zabalí do jedné vratné operace
@@ -61,7 +65,9 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 
 ### Backlog (později)
 - Rozsvítit lampy (zatím je to jen model) a přidat noc
-- Semafory, zastávkové přístřešky, zábradlí a sloupky na chodnících
+- Zastávkové přístřešky, zábradlí a sloupky na chodnících
+- Skutečné čáry na silnicích: otevřená data Plzně mají vodorovné značení včetně čar pro zastavení a přechodů, ve hře jsou zatím odhadnuté. U semaforů je to vidět nejvíc
+- Semafory s tlačítkem pro chodce, šipky pro odbočení, noční blikající žlutá a zvuk pro nevidomé
 - Nastupovat i do zaparkovaných aut
 - Stébla trávy zblízka (teď je trávník jen obrázek)
 - Zvednuté chodníky na mostech
@@ -73,7 +79,9 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Panelové sídliště (v pilotním čtverci skoro není)
 
 ## 🐛 Známé bugy
-- Semafory v provozu nejsou: na křižovatkách platí jen přednost podle druhu silnice a zprava
+- Semafory mají pevné časy, na počet aut nereagují a sousední křižovatky na sebe nenavazují. Tlačítko na sloupku pro chodce je jen na ozdobu
+- Na křižovatkách K111 a K138 nejsou semafory pro chodce: mapa tam na ramenech křižovatky nemá žádný přechod
+- Hráče semafory nijak neomezují, za jízdu na červenou se nic nestane
 - Jízdní pruhy, přednosti, jednosměrky a trasy chodců jsou odvozené z tvaru ulic a ze značek, na složitých křižovatkách nemusí odpovídat skutečnosti
 - V jedoucích autech není vidět řidič a řidiči neobjíždějí překážku, jen před ní stojí a troubí. Když hráč odjede, auto se časem uklidí
 - Sražení chodci se po chvíli uklidí a nikdo na nehodu nereaguje
@@ -106,6 +114,9 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - **Vlastní provoz místo MassTraffic a MassCrowd:** projekt je jen v Blueprintech a ukázkový obsah Epicu do něj nepatří. Celá logika je v jednom souboru v Pythonu (`provoz/logika.py`), který se dá vyzkoušet za minutu bez Unrealu a skript ho sám přeloží do Blueprintu
 - **Provoz jezdí po pevných trasách, fyzika se zapne až po nárazu:** 45 aut tak hru nezpomalí a nemůžou se samy vybourat
 - **Jedoucí auta mají stejné modely jako zaparkovaná:** kola, světla a blinkry rozhýbe materiál podle čísel, která posílá Blueprint
+- **Semafory jen tam, kde je mají data:** město zveřejňuje smyčky ve vozovce i s číslem řadiče křižovatky. Podle typu silnic by se hádalo a semafory by stály i tam, kde nejsou
+- **Časy semaforů se počítají při přípravě mapy, hra je jen přehrává:** kontrola tak ještě před hrou ověří, že se nikdy nepotkají dva směry, které si překážejí. Proti sobě smí mít zelenou i odbočující auta, dají si přednost
+- **Projekt z Unrealu má vlastní soukromý repozitář:** v jeho historii jsou smazané soubory ze šablon Epicu a ty se veřejně šířit nemají. Veřejný `Grand-Tour-CZ` má skripty, data a vlastní modely
 - **Unreal 5.9:** Jenda ho má nainstalovaný, je to ostrá verze a Unreal MCP je v ní zapnutý rovnou. Ukázkové město City Sample PCG Epic připravil pro 5.8 a podpora 5.9 není potvrzená; kdyby nešlo otevřít, nainstaluje se 5.8 vedle jen na prohlížení
 - **Pilot 1 × 1 km v centru Plzně:** Plzeň má otevřený 3D model, čtverec má historii i průmysl a je dost malý na doladění
 - **Měřítko 1:1, souřadnice EPSG:25833, výšky Bpv 80–1680 m:** stejné pro celou ČR, aby na sebe další čtverce navazovaly
@@ -145,7 +156,7 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - `zem/` – skript na obrázky povrchů
 - `fasady/` – skripty na obrázky fasád a střech (první běží v Blenderu)
 - `stromy/` – skript na modely stromů
-- `ulice/` – skripty na lampy, lavičky, koše, značky a zaparkovaná auta (auta v Blenderu)
+- `ulice/` – skripty na lampy, lavičky, koše, značky, semafory a zaparkovaná auta (auta v Blenderu)
 - `vystup/` – hotová data pro Unreal (204 MB, z toho 44 MB budovy, 42 MB obrázky povrchů a 33 MB obrázky fasád)
 - `auta/` – skripty na model auta (Blender), na zvuky auta a na ciferník rychloměru
 - `postava/` – skripty na postavu, její kostru, pohyby a látky a na osm chodců (Blender)

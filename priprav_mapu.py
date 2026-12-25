@@ -11,7 +11,7 @@ from pipeline import chodci, do_unrealu, doprava, fasady, hladina, kontrola, nah
 from pipeline.zem import Zem
 from pipeline.znaceni import Znaceni
 from stromy import modely as modely_stromu
-from ulice import modely as modely_ulic
+from ulice import modely as modely_ulic, semafory as modely_semaforu
 from zem import povrchy as obrazky_zeme
 
 
@@ -58,6 +58,7 @@ def hlavni():
     stromy.uloz(pilot, porost)
     print("7/10 Lampy, dopravní značky, lavičky, zaparkovaná auta a modely pro Unreal")
     modely_ulic.hlavni()
+    modely_semaforu.hlavni()
     ulice = vybaveni.Vybaveni(pilot, povrch, linie, mosty, budovy, ostatni, zem, znaceni, porost)
     ulice.uloz()
     do_unrealu.uloz(pilot, zem, znaceni, budovy, stavby + fasady.postav_ostatni(pilot, ostatni), mosty, ulice.modely_znacek(do_unrealu.BLOKU))
@@ -74,8 +75,9 @@ def hlavni():
                      diry=[body(d.coords) for d in p["geometrie"].interiors]) for p in plochy if p["druh"] != "budova_zabaged"]),
         ensure_ascii=False), encoding="utf-8")
 
-    print("8/10 Jízdní pruhy, křižovatky a trasy chodců")
+    print("8/10 Jízdní pruhy, křižovatky, semafory a trasy chodců")
     jizda = doprava.Doprava(pilot, povrch, linie, mosty, zem, znaceni, ulice)
+    ulice.postav_semafory(jizda)                                  # sloupky musí stát dřív, než se hledají trasy chodců
     pesi = chodci.Chodci(pilot, povrch, zem, ulice, jizda)
     provoz.uloz(pilot.vystup, jizda, pesi)
 
@@ -99,7 +101,7 @@ def hlavni():
         landscape=dict(poznamka="Jen pro ruční založení terénu typu Landscape. Běžný import používá unreal_import.json.",
                     vyskova_mapa=png.name, landscape_scale=[100, 100, meritko_z],
                     landscape_location_cm=[-pul, -pul, ((pilot.vyska_min_m + pilot.vyska_max_m) / 2 - pilot.vyska_pocatku_m) * 100]),
-        zdroje=["Terén, ortofoto, silnice a zeleň © ČÚZK, CC BY 4.0", "3D model budov 2024, světelná místa a svislé dopravní značení: Město Plzeň, otevřená data"])
+        zdroje=["Terén, ortofoto, silnice a zeleň © ČÚZK, CC BY 4.0", "3D model budov 2024, světelná místa, svislé dopravní značení a dopravní detektory: Město Plzeň, otevřená data"])
     (pilot.vystup / "popis_dlazdice.json").write_text(json.dumps(popis, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print("10/10 Náhled do prohlížeče")

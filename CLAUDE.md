@@ -44,14 +44,17 @@ Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes př�
 - `auto.py` auto v mapě vymění za nové na stejném místě: postavený kus si jinak pamatuje staré nastavení. Zkušební auta proto nikdy nenechávej v mapě, kterou pak skript uloží.
 - Mazání assetů přes `delete_directory` je u stovek souborů neúměrně pomalé. Rychlejší je smazat na disku to, co editor nedrží, a přes editor jen zbytek.
 - Větší změny zkoušej v kopii projektu (`git clone` složky `GrandTourCZ` do dočasné složky), ne v Jendově otevřeném editoru. Skript bez okna pustí `UnrealEditor-Cmd.exe <projekt> -run=pythonscript -script=<soubor> -AllowCommandletRendering -unattended`, hru `UnrealEditor.exe <projekt> -RenderOffscreen -unattended -ExecCmds="py <soubor>"`. Klávesy ve hře mačká konzolový příkaz `Input.+key W 1` a `Input.-key W`.
-- Projekt `GrandTourCZ` má vlastní místní Git. Před změnou a po ní v něm udělej commit, do veřejného repozitáře ho neposílej.
+- Projekt `GrandTourCZ` má vlastní místní Git. Před změnou a po ní v něm udělej commit, do veřejného repozitáře ho neposílej. `origin` je soukromý repozitář `JendaNDT/GrandTourCZ`: musí zůstat soukromý a posílá se do něj jen na Jendův pokyn.
 
 ## Doprava a chodci
 
 - Pořadí v editoru: `importuj.py` → `hrac.py` → `auto.py` → `doprava.py` (asi minuta, výsledek je v `do_unrealu/posledni_doprava.txt`). Po každé nové přípravě mapy pusť `doprava.py` znovu, trasy si ukládá do Blueprintu.
 - Pravidla provozu jsou jen v `provoz/logika.py`. `do_unrealu/preklad.py` je překládá do Blueprintu a umí jen část Pythonu (popsaná je v `provoz/jazyk.py`), počáteční hodnoty jsou v `provoz/vychozi.py`. Blueprint nerozlišuje velikost písmen, na to pozor u jmen.
-- Po každé změně pravidel nebo tras pusť `python testy/test_provozu.py --minut 3 --seminko 1` s několika různými semínky zároveň, jednou i s `--bourat` (hráč naráží do aut) a s `--bez-hrace`.
+- Po každé změně pravidel nebo tras pusť `python testy/test_provozu.py --minut 3 --seminko 1` s několika různými semínky zároveň, jednou i s `--bourat` (hráč naráží do aut) a s `--bez-hrace`. U semaforů se provoz sejde s `--semafory`, semínko 0 až 5 vybírá křižovatku, pusť všech šest.
 - Trasy počítají `pipeline/doprava.py` (pruhy, křižovatky, přednosti) a `pipeline/chodci.py` (okruhy po chodnících), do `provoz.json` je zapisuje `pipeline/provoz.py`. Tenký sloup se v mapě překážek po 25 cm snadno ztratí, hlídá to kontrola „Trasy chodců přes stromy a sloupy“.
+- Semafory: které křižovatky je mají, říkají dopravní detektory z otevřených dat Plzně. Fáze a časy počítá `_semafory` v `pipeline/doprava.py` (časy jsou nahoře v souboru), sloupky staví `postav_semafory` v `pipeline/vybaveni.py`, chodce k nim posílá `_pres_semafory` v `pipeline/chodci.py`. Ve hře je přepíná `prepni_semafory` v `provoz/logika.py`.
+- Stavy světel jsou 1 červená, 2 červená a žlutá, 3 zelená, 4 žlutá. `BP_Provoz` je posílá do materiálu `M_Semafor` jako číslo 0 u každého sloupku (Custom Primitive Data), jas je `ZARE` v `do_unrealu/doprava.py`. Barvy a jas posuzuj pohledem hráče (`HighResShot`, kameru nastaví `set_view_target_with_blend`), fotka z vedlejší kamery (SceneCapture) je přesvícená a červená v ní vypadá žlutě.
+- Chodci se ve hře objevují nejblíž asi 48 m od hráče a mimo jeho pohled. K semaforu proto dojdou až po půl minutě, zkouška ve hře musí trvat aspoň minutu a půl.
 - Chodci: `blender --background --factory-startup --python postava/chodci.py`, po změně `postava/clovek.py` je vyrob znovu, mají stejnou kostru.
 - Co se na jedoucím autě točí a svítí, je zakódované v souřadnicích obrázku (`ulice/auta.py`), rozhýbe to materiál `M_JedouciAuto` podle čísel z `BP_Provoz`.
 - Chodci, na které hráč nevidí, nemají schválně spočítaný pohyb. Na fotkách z vedlejší kamery (SceneCapture) proto vypadají, že kloužou: chůzi zkoušej pohledem hráče.
@@ -65,8 +68,8 @@ Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes př�
 
 ## Lampy, značky, lavičky a zaparkovaná auta
 
-- Kde co stojí, počítá `pipeline/vybaveni.py`. Lampy a značky bere z otevřených dat Plzně, lavičky, koše a obsazení parkovacích míst odhaduje. Stejné zadání dá vždy stejný výsledek.
-- Modely: `python ulice/modely.py` (lampy, lavička, koš, obrázek se 64 SPZ), `ulice/znacky.py` (značky podle označení a textu, `python ulice/znacky.py SOUBOR.png` vykreslí ukázku). Po změně `auta/radbuza.py` pusť i `blender --background --factory-startup --python ulice/auta.py`, zaparkovaná auta jsou z ní odvozená.
+- Kde co stojí, počítá `pipeline/vybaveni.py`. Lampy a značky bere z otevřených dat Plzně, místa sloupků semaforů, lavičky, koše a obsazení parkovacích míst odhaduje. Stejné zadání dá vždy stejný výsledek.
+- Modely: `python ulice/modely.py` (lampy, lavička, koš, obrázek se 64 SPZ), `ulice/znacky.py` (značky podle označení a textu, `python ulice/znacky.py SOUBOR.png` vykreslí ukázku), `ulice/semafory.py` (semafory, `python ulice/semafory.py --obrazek SOUBOR.png` vykreslí ukázku; do Unrealu je dává `doprava.py`, ne `importuj.py`). Po změně `auta/radbuza.py` pusť i `blender --background --factory-startup --python ulice/auta.py`, zaparkovaná auta jsou z ní odvozená.
 - V modelech je barva v bodech a místo souřadnic obrázku drsnost a kovovost, lak má k drsnosti přičtené 2. Barvu laku a SPZ vybírá materiál podle kusu (`materialy_ulic` v `do_unrealu/vzhled.py`).
 - Narážení se řídí jednoduchými tvary z `ulice.json` a `auta.json`, ne tvarem modelu. Co je nižší než 45 cm nad zemí, na to postava při chůzi sama vyleze.
 - Jména skutečných firem na značkách nahrazuje `bez_firem`. Když přibude nový čtverec, projdi nápisy znovu (i kvůli registračním značkám a jménům lidí).

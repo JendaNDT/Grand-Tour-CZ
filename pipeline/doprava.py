@@ -1,7 +1,8 @@
 """Kudy jezdí auta: jízdní pruhy, průjezdy křižovatkami, přednosti a přechody.
 
 Osy silnic jsou ze ZABAGED. Jednosměrky, pěší zóny, zákazy odbočení a přednosti prozradí skutečné dopravní značky z otevřených
-dat Plzně. Odhad jsou počty pruhů, povolené rychlosti a přechody. Semafory data neznají, křižovatky proto řídí značky a pravá ruka.
+dat Plzně. Které křižovatky řídí semafory, prozradí detektory ve vozovce, které k nim město vede. Odhad jsou počty pruhů,
+povolené rychlosti, přechody a u semaforů to, kdo má zelenou s kým a jak dlouho.
 Souřadnice jsou místní metry: x = východ, y = jih, z = výška nad počátkem.
 """
 import json
@@ -19,7 +20,7 @@ from shapely.ops import substring, unary_union
 
 from . import vozovky
 from .povrchy import mistni
-from .vybaveni import KROK as POLICKO
+from .vybaveni import KROK as POLICKO, SMYCKY, _body
 from .znaceni import PRECHOD, _bod
 
 KROK = 1.5                        # vzdálenost bodů na pruhu
@@ -32,6 +33,11 @@ PRED_PRECHODEM = PRECHOD / 2 + 1.6      # tady od středu přechodu zastaví př
 RYCHLOST = {"hlavni": 50 / 3.6, "ulice": 38 / 3.6, "zona": 20 / 3.6, "krizovatka": 30 / 3.6}
 DO_STRANY, BRZDENI = 2.2, 1.8     # pohodlné zrychlení v zatáčce a při brzdění (m/s²)
 VEN = "ven"                       # okraj mapy
+# Semafory, všechno ve vteřinách. Oranžovou má ve stejné délce i provoz/logika.py.
+ZELENA, NEJKRATSI_ZELENA = 12.0, 10.0     # zelená pro auta, kratší je u křižovatek, kde se střídají čtyři směry
+ORANZOVA, VYKLIZENI = 3.0, 2.0            # než dostane zelenou další směr
+CHUZE, NEJKRATSI_PRO_LIDI = 1.12, 5.0     # tak rychle (m/s) jde nejpomalejší chodec
+ODBOCUJE = 35                             # od kolika stupňů auto odbočuje a chodcům s ním může svítit zelená zároveň
 
 
 def _vpravo(v):
@@ -90,6 +96,14 @@ def _nejmensi_polomer(b):
     return float((k / np.maximum(np.radians(d), 1e-6)).min())
 
 
+def _rada(faze, start, n):
+    """Fáze, které jdou od `start` hned po sobě (po poslední zase první)."""
+    rada = [start]
+    while len(rada) < n and (rada[-1] + 1) % n in faze:
+        rada.append((rada[-1] + 1) % n)
+    return rada
+
+
 class Doprava:
     """`useky`: pruhy a průjezdy křižovatkami, `prechody`: místa, kde přes vozovku chodí lidé."""
 
@@ -109,6 +123,7 @@ class Doprava:
         self._prednosti()
         self._rychlosti()
         self._prechody_na_pruzich()
+        self._semafory()
 
     def _od_kraje(self, b):
         """Jak daleko uvnitř vozovky bod je, mimo ni záporně."""
@@ -652,7 +667,7 @@ class Doprava:
         """Musí auto na průjezdu i pustit auto na průjezdu j?"""
         a, b = self.useky[i], self.useky[j]
         ha, hb = (self.useky[p["zdroj"]]["hodnost"] for p in (a, b))
-        if ha != hb:
+        if ha != hb and not all("semafor" in self.useky[p["zdroj"]] for p in (a, b)):
             return ha < hb
         va, vb = (_smery(self.useky[p["zdroj"]]["body"])[-1] for p in (a, b))
         if va @ vb < -0.6:                                        # protijedoucí: kdo odbočuje vlevo, čeká
@@ -660,6 +675,118 @@ class Doprava:
         if va @ vb > 0.75:                                        # souběžné pruhy: levý pouští pravý
             return self.useky[a["zdroj"]]["pruh"] > self.useky[b["zdroj"]]["pruh"]
         return bool(vb @ _vpravo(va) < 0)                         # přijíždí zprava
+
+    # ------------------------------------------------------------ semafory
+
+    def _semafory(self):
+        """Najde řízené křižovatky a rozdělí jim zelenou.
+
+        `krizovatky`: [dict(nazev, spojky, pruhy, stred, faze, cyklus)], `skupiny`: [dict(krizovatka, chodci, cyklus, zacatek, zelena)].
+        Pruh i přechod si pamatuje číslo své skupiny světel jako `semafor`.
+        """
+        self.krizovatky, self.skupiny = [], []
+        n = len(self.useky)
+        hrany = [(i, k[0]) for i, p in enumerate(self.useky) for k in p["kolize"]] + [(i, j) for i, p in enumerate(self.useky) if not p["spojka"] for j in p["dalsi"]]
+        _, celek = connected_components(coo_matrix((np.ones(len(hrany)), np.array(hrany).T), (n, n)), directed=False)
+        cary = shapely.STRtree([LineString(p["body"][:, :2]) for p in self.useky])
+        hlasy, data = {}, _body(self.pilot, SMYCKY)
+        for b, nazev in zip(data[0], data[1]["KRIZOVATKA"]):      # smyčka patří ke křižovatce, ke které vede její pruh
+            i = int(cary.query_nearest(Point(b))[0])
+            if cary.geometries[i].distance(Point(b)) < 9:
+                cil = i if self.useky[i]["spojka"] else next(iter(self.useky[i]["dalsi"]), None)
+                hlasy.setdefault(str(nazev), Counter())[None if cil is None else int(celek[cil])] += 1
+        self.smycek = len(data[0])
+        for nazev, h in sorted(hlasy.items()):
+            c, kolik = h.most_common(1)[0]
+            if c is None or kolik < 2 or any(k["celek"] == c for k in self.krizovatky):
+                self.souhrn["řadičů mimo mapu"] += 1
+                continue
+            spojky = [i for i, p in enumerate(self.useky) if p["spojka"] and celek[i] == c]
+            stred = np.mean([self.useky[i]["body"][len(self.useky[i]["body"]) // 2, :2] for i in spojky], 0)
+            self.krizovatky.append(dict(nazev=nazev, celek=c, spojky=spojky, pruhy=sorted({self.useky[i]["zdroj"] for i in spojky}), stred=stred))
+        for k in self.krizovatky:
+            self._rozdel_zelenou(k)
+        for i, p in enumerate(self.useky):                        # značky přednosti platí, jen když semafor nesvítí
+            p["kolize"] = [(j, od, do, self._dava_prednost(i, j)) for j, od, do, _ in p["kolize"]]
+
+    def _spolu(self, a, b):
+        """Můžou mít dva pruhy zelenou zároveň? Ano, když se nekříží, vedou souběžně nebo když jeden odbočuje a dá protijedoucímu přednost."""
+        va, vb = (_smery(self.useky[i]["body"])[-1] for i in (a, b))
+        for i in self.useky[a]["dalsi"]:
+            for j, *_ in self.useky[i]["kolize"]:
+                if self.useky[j]["zdroj"] != b or va @ vb > 0.75:
+                    continue
+                if va @ vb > -0.6 or max(abs(self.useky[k]["uhel"]) for k in (i, j)) < ODBOCUJE:
+                    return False
+        return True
+
+    def _rozdel_zelenou(self, k):
+        """Rozdělí příjezdy do co nejmenšího počtu fází a k nim přidá přechody."""
+        prijezdy = {}
+        for i in k["pruhy"]:
+            prijezdy.setdefault(self.useky[i]["ulice"], []).append(i)
+        prijezdy = list(prijezdy.values())
+        smi = [[all(self._spolu(x, y) and self._spolu(y, x) for x in a for y in b) for b in prijezdy] for a in prijezdy]
+
+        def rozdeleni(zbyva):                                     # všechny způsoby, jak příjezdy rozdělit do skupin, které se snesou
+            if not zbyva:
+                yield []
+                return
+            a, dal = zbyva[0], zbyva[1:]
+            for maska in range(2 ** len(dal)):
+                s = [a] + [x for m, x in enumerate(dal) if maska >> m & 1]
+                if all(smi[x][y] for x in s for y in s):
+                    for d in rozdeleni([x for x in dal if x not in s]):
+                        yield [s] + d
+
+        faze = min(rozdeleni(list(range(len(prijezdy)))), key=len)
+        uhel = lambda i: math.atan2(*(self.useky[i]["body"][-1, :2] - k["stred"])[::-1])
+        faze = [[i for a in f for i in prijezdy[a]] for f in sorted(faze, key=lambda f: uhel(prijezdy[f[0]][0]))]        # zelená jde kolem dokola
+
+        prechody = {}                                             # přechod → ve kterých fázích po něm auta jen odbočují
+        for i in k["spojky"]:
+            p = self.useky[i]
+            for n, s in p["prechody"]:
+                bezpecne = abs(p["uhel"]) >= ODBOCUJE and s > p["delka"] / 2
+                prechody.setdefault(n, set(range(len(faze))))
+                if not bezpecne:
+                    prechody[n] -= {f for f, pruhy in enumerate(faze) if p["zdroj"] in pruhy}
+        vyklizeni = {n: (sum(self.prechody[n]["sirky"]) + 2.0) / CHUZE + 1.0 for n in prechody}
+        delky = [NEJKRATSI_ZELENA if len(faze) > 3 else ZELENA] * len(faze)
+        if any(not f for f in prechody.values()):                 # přes tuhle silnici se jinak nedostanou: fáze jen pro chodce
+            faze.append([])
+            delky.append(1.0)
+            for f in prechody.values():
+                f.add(len(faze) - 1)
+        rady = {n: max((_rada(f, start, len(faze)) for start in f), key=len) for n, f in prechody.items()}
+        mezi = ORANZOVA + VYKLIZENI
+        for n, rada in rady.items():                              # zelená pro chodce i s jejich odchodem se musí do fází vejít
+            chybi = NEJKRATSI_PRO_LIDI + vyklizeni[n] - sum(delky[f] + mezi for f in rada)
+            if chybi > 0:
+                delky[rada[0]] += math.ceil(chybi)
+        zacatky = np.concatenate([[0], np.cumsum(np.array(delky) + mezi)])
+        k["cyklus"], k["faze"], k["zacatky"], k["delky"] = float(zacatky[-1]), faze, zacatky[:-1].tolist(), delky
+        posun = 7.0 * len(self.krizovatky) - 7.0 * self.krizovatky.index(k)      # ať se všechny křižovatky nepřepínají naráz
+        for f, pruhy in enumerate(faze):
+            if pruhy:
+                for i in pruhy:
+                    self.useky[i]["semafor"] = len(self.skupiny)
+                self.skupiny.append(dict(krizovatka=k["nazev"], chodci=False, cyklus=k["cyklus"], zacatek=(zacatky[f] + posun) % k["cyklus"], zelena=float(delky[f])))
+        for n, rada in sorted(rady.items()):
+            self.prechody[n]["semafor"] = len(self.skupiny)
+            zelena = sum(delky[f] + mezi for f in rada) - vyklizeni[n] if len(rada) < len(faze) else k["cyklus"]
+            self.skupiny.append(dict(krizovatka=k["nazev"], chodci=True, cyklus=k["cyklus"], zacatek=(zacatky[rada[0]] + posun) % k["cyklus"], zelena=round(float(zelena), 1)))
+        k["prechody"] = sorted(rady)
+
+    @staticmethod
+    def svetlo(s, cas):
+        """Co skupina světel ukazuje: 1 červená, 2 červená s oranžovou, 3 zelená, 4 oranžová. Stejně to počítá provoz/logika.py."""
+        t = (cas - s["zacatek"]) % s["cyklus"]
+        if t < s["zelena"]:
+            return 3
+        if s["chodci"]:
+            return 1
+        return 4 if t < s["zelena"] + ORANZOVA else 2 if t > s["cyklus"] - 1 else 1
 
     # ------------------------------------------------------------ rychlosti a výšky
 
@@ -716,7 +843,8 @@ class Doprava:
         vsechny = [obrysy(p["body"]) for p in self.useky]
         venku = max(self._presah(p["body"]) for p in self.useky)
         prekazky = shapely.STRtree(self.vybaveni.obrysy + [Point(s["misto"] + n).buffer(0.1) for s in self.vybaveni.sloupky for n in s["nohy"]] +
-                                   [Point(k[:2]).buffer(0.12) for m, kusy in self.vybaveni.kusy.items() if m.startswith("lampa_") and "nastenna" not in m for k in kusy])
+                                   [Point(k[:2]).buffer(0.12) for m, kusy in self.vybaveni.kusy.items() if m.startswith("lampa_") and "nastenna" not in m for k in kusy] +
+                                   [Point(k["misto"]).buffer(0.12) for k in self.vybaveni.semafory])
         srazky = {int(j) for o in vsechny for _, j in prekazky.query(o, predicate="intersects").T}
         schod = max(float(np.abs(np.diff(p["body"][:, 2])).max()) for p in self.useky)
         return [
@@ -726,9 +854,34 @@ class Doprava:
             ("Pruhy přes zaparkovaná auta a sloupky", len(srazky), "kusů", 0, "Zaparkovaných aut, lamp a značek, do kterých by projíždějící auto narazilo."),
             ("Pruhy bez pokračování", len(self.slepe), "pruhů", 0, "Pruhů, ze kterých auto nemá kam jet."),
             ("Schody na pruzích", schod * 100, "cm", 25, f"Největší výškový rozdíl mezi dvěma body pruhu ({KROK} m)."),
+            ("Zelená kolizním směrům zároveň", self._kolizni_zelena(), "dvojic", 0, "Dvojic průjezdů nebo průjezdů a přechodů, které se kříží, jeden druhému nedává přednost a přitom mají zelenou naráz."),
+            ("Nejdelší červená", max((s["cyklus"] - s["zelena"] for s in self.skupiny), default=0), "s", 60, "Jak dlouho se u semaforu nejdéle čeká na zelenou."),
         ]
+
+    def _kolizni_zelena(self):
+        """Projde celý cyklus každé křižovatky po čtvrt vteřině, nezávisle na tom, jak fáze vznikly."""
+        spatne = set()
+        for k in self.krizovatky:
+            for cas in np.arange(0, k["cyklus"], 0.25):
+                jede = lambda i: self.svetlo(self.skupiny[self.useky[self.useky[i]["zdroj"]]["semafor"]], cas) in (3, 4)
+                sviti = [i for i in k["spojky"] if jede(i)]
+                for i in sviti:
+                    p = self.useky[i]
+                    for j, *_ in p["kolize"]:
+                        q = self.useky[j]
+                        proti = _smery(self.useky[p["zdroj"]]["body"])[-1] @ _smery(self.useky[q["zdroj"]]["body"])[-1]
+                        if j not in sviti or proti > 0.75 or self._dava_prednost(i, j) or self._dava_prednost(j, i):
+                            continue
+                        if proti < -0.6 and min(abs(p["uhel"]), abs(q["uhel"])) >= ODBOCUJE:
+                            continue                              # oba protijedoucí odbočují: kdo vjede první, na toho druhý počká
+                        spatne.add((min(i, j), max(i, j)))
+                    for n, s in p["prechody"]:
+                        if self.svetlo(self.skupiny[self.prechody[n]["semafor"]], cas) == 3 and (abs(p["uhel"]) < ODBOCUJE or s < p["delka"] / 2):
+                            spatne.add((i, -1 - n))
+        return len(spatne)
 
     def pocty(self):
         return dict(jizdnich_pruhu=sum(not p["spojka"] for p in self.useky), prujezdu_krizovatkami=sum(p["spojka"] for p in self.useky),
                     pruhu_km=round(sum(p["delka"] for p in self.useky if not p["spojka"]) / 1000, 1), mist_pro_prechazeni=len(self.prechody),
-                    jednosmerek=sum(o["smer"] != 0 and not o["hlavni"] for o in self.osy))
+                    jednosmerek=sum(o["smer"] != 0 and not o["hlavni"] for o in self.osy), krizovatek_se_semafory=len(self.krizovatky),
+                    prechodu_se_semafory=sum(s["chodci"] for s in self.skupiny))

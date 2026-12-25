@@ -16,7 +16,7 @@ def typy(zdrojak):
 def hodnoty(typy_, data, aut, chodcu):
     """Všechny proměnné. Vektory jsou trojice čísel."""
     usek = {"UPrvni", "UPosledni", "UVyjel", "UMiri"}
-    delky = {"P": len(data["POd"]), "A": aut, "C": chodcu}
+    delky = {"P": len(data["POd"]), "S": len(data["SCyklus"]), "A": aut, "C": chodcu}
     ven = {}
     for jmeno, typ in typy_.items():
         if jmeno in data:

@@ -1,4 +1,4 @@
-"""Zapíše jízdní pruhy, křižovatky, přechody a trasy chodců do provoz.json: pole čísel, se kterými pracuje provoz/logika.py.
+"""Zapíše jízdní pruhy, křižovatky, semafory, přechody a trasy chodců do provoz.json: pole čísel, se kterými pracuje provoz/logika.py.
 
 Ve hře i v souboru jsou centimetry a vteřiny, x = východ, y = jih, z = výška nad počátkem.
 """
@@ -14,7 +14,7 @@ def _cm(b):
 def pole(doprava, chodci):
     u, p = doprava.useky, doprava.prechody
     d = {k: [] for k in ("Body BodV UOd UN UL UKrok USpojka UZdroj UUhel URozchod UDalsiOd UDalsiN UKolizeOd UKolizeN UPrechodOd UPrechodN Dalsi DalsiP "
-                         "Kolize KolizeDo KolizePrednost PrechodC PrechodS POd PDo TOd TN TBody TPrechod TStranou Losy").split()}
+                         "Kolize KolizeDo KolizePrednost PrechodC PrechodS POd PDo TOd TN TBody TPrechod TStranou Losy USemafor UStop PSemafor SCyklus SZacatek SZelena SChodci").split()}
     for i, x in enumerate(u):
         d["UOd"].append(len(d["Body"]))
         d["UN"].append(len(x["body"]))
@@ -26,6 +26,8 @@ def pole(doprava, chodci):
         d["UZdroj"].append(int(x["zdroj"]) if x["spojka"] else -1)
         d["UUhel"].append(round(float(x.get("uhel") or 0), 1))
         d["URozchod"].append(round(x.get("rozchod", 0) * 100))
+        d["USemafor"].append(x.get("semafor", -1))
+        d["UStop"].append(round(x.get("stop", 0) * 100))
         vahy = np.array([_oblibenost(u[u[j]["dalsi"][0]] if u[j]["spojka"] else u[j], u[j]) for j in x["dalsi"]])
         for nazev, seznam in (("Dalsi", [int(j) for j in x["dalsi"]]), ("Kolize", [int(k[0]) for k in x["kolize"]]), ("Prechod", x["prechody"])):
             d[f"U{nazev}Od"].append(len(d["PrechodC" if nazev == "Prechod" else nazev]))
@@ -42,12 +44,18 @@ def pole(doprava, chodci):
     for x in p:
         for k, konec in (("POd", "od"), ("PDo", "do")):
             d[k].append(_cm([*x[konec], float(doprava.zem.vyska(*x["stred"])[0])]))
+        d["PSemafor"].append(x.get("semafor", -1))
+    for x in doprava.skupiny:
+        for k in ("cyklus", "zacatek", "zelena", "chodci"):
+            d["S" + k.capitalize()].append(x[k])
     for body, prechod, stranou in chodci.trasy:
         d["TOd"].append(len(d["TBody"]))
         d["TN"].append(len(body))
         d["TBody"] += _cm(body)
         d["TPrechod"] += [int(i) for i in prechod]
         d["TStranou"] += [round(float(s) * 100) for s in stranou]
+    # Kde sloupky stojí: v cm a stupních. Do logiky nepatří, staví je do_unrealu/doprava.py.
+    d["Semafory"] = [dict(model=s["model"], misto=_cm([*s["misto"], s["z"] - 0.01]), smer=round(s["smer"], 1), skupina=s["skupina"]) for s in doprava.vybaveni.semafory]
     return d
 
 
@@ -59,4 +67,4 @@ def _oblibenost(cil, spojka):
 def uloz(slozka, doprava, chodci):
     d = pole(doprava, chodci)
     (slozka / "provoz.json").write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
-    return dict(useku=len(d["UOd"]), bodu=len(d["Body"]), kolizi=len(d["Kolize"]), prechodu=len(d["POd"]), tras=len(d["TOd"]), bodu_tras=len(d["TBody"]))
+    return dict(useku=len(d["UOd"]), bodu=len(d["Body"]), kolizi=len(d["Kolize"]), prechodu=len(d["POd"]), tras=len(d["TOd"]), bodu_tras=len(d["TBody"]), semaforu=len(d["Semafory"]))

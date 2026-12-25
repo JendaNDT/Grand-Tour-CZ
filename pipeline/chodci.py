@@ -18,6 +18,8 @@ from .znaceni import PRECHOD
 
 KROK = 1.0                   # vzdálenost bodů na trase
 OKRUHU = 260
+OKRUHU_NA_SEMAFOR = 8        # a k tomu tolik přes každý přechod se semafory
+OD_SEMAFORU = 110.0          # aspoň tak daleko od něj vedou: chodci se objevují nejblíž 48 m od hráče a musí k němu mít odkud přijít
 DELKA = (120.0, 800.0)       # jak dlouhé okruhy hledáme
 ODSTUP = 0.36                # tolik místa potřebuje chodec na každou stranu, kolem lampy na úzkém chodníku víc není
 POHODLI = 1.5
@@ -62,7 +64,7 @@ class Chodci:
         # Sloup je užší než políčko. Kruh musí zakrýt střed aspoň jednoho, jinak by v mapě překážek chyběl.
         sloup = POLICKO * 0.72
         kusy = [(m, Point(k[:2])) for m, k in ((m, k) for m, v in ulice.kusy.items() for k in v) if not m.startswith("auto") and "nastenna" not in m]
-        sloupky = [Point(s["misto"] + n) for s in ulice.sloupky for n in s["nohy"]]
+        sloupky = [Point(s["misto"] + n) for s in ulice.sloupky for n in s["nohy"]] + [Point(s["misto"]) for s in ulice.semafory]
         stoji = [b.buffer(sloup if m.startswith("lampa") else 0.95 if m == "lavicka" else 0.3) for m, b in kusy] + [b.buffer(sloup) for b in sloupky]
         kmeny = [s.buffer(0.35) for s in ulice.stromy]
         self.v_ceste = shapely.STRtree(ulice.stromy + [b for m, b in kusy if m != "lavicka"] + sloupky)
@@ -202,8 +204,10 @@ class Chodci:
         blizko_centra = np.exp(-np.hypot(*(self.body[dost] - start).T) / 260)
         radky = np.repeat(np.arange(len(self.body)), np.diff(self.graf.indptr))
         self.trasy = []
+        self._pres_semafory(r)
+        cil_okruhu = OKRUHU + len(self.trasy)
         for _ in range(OKRUHU * 4):
-            if len(self.trasy) >= OKRUHU:
+            if len(self.trasy) >= cil_okruhu:
                 break
             vaha = (0.35 + blizko_centra) / (1 + proslapano) ** 3 / natesno
             a = int(r.choice(dost, p=vaha / vaha.sum()))
@@ -224,6 +228,46 @@ class Chodci:
             blizke = strom.query_ball_point(t[0][::3, :2], 2.5)
             proslapano[np.unique(np.concatenate([np.asarray(x, int) for x in blizke]))] += 1
         self.proslapano = float((proslapano >= 1).mean())
+
+    def _pres_semafory(self, r):
+        """Okruhy přes přechody se semafory. Řízené křižovatky jsou na kraji mapy a náhodou by na ně skoro žádný okruh nevyšel."""
+        radky = np.repeat(np.arange(len(self.body)), np.diff(self.graf.indptr))
+        for k, x, y in self.prechody:
+            if "semafor" not in self.doprava.prechody[k]:
+                continue
+            g = self.graf.copy()                                      # síť bez tohohle přechodu
+            g.data = np.where((radky == x) & (g.indices == y) | (radky == y) & (g.indices == x), 1e7, g.data)
+
+            def prochazka(odkud, kam):
+                """Cesta z `odkud` někam na procházku a pokud možno jinudy zpátky do `kam`. Na konci slepého chodníku se člověk otočí."""
+                d, zpet = dijkstra(g, directed=False, indices=odkud, return_predecessors=True, limit=DELKA[1] / 2)
+                cile = np.nonzero(np.isfinite(d) & (d > min(OD_SEMAFORU, 0.6 * d[np.isfinite(d)].max())) & (d > 12))[0]
+                if len(cile) < 2:
+                    return []
+                tam = self._cesta(zpet, odkud, int(r.choice(cile)))
+                blizko = cKDTree(self.body[tam]).query(self.body)[0] < 7
+                h = g.copy()
+                h.data = h.data * np.where(blizko[radky] & blizko[h.indices], 8.0, 1.0)
+                d, zpet = dijkstra(h, directed=False, indices=tam[-1], return_predecessors=True, limit=1e6)
+                return tam + self._cesta(zpet, tam[-1], kam)[1:] if np.isfinite(d[kam]) else []
+
+            hotovo = 0
+            for pokus in range(40):
+                if hotovo == OKRUHU_NA_SEMAFOR:
+                    break
+                a, b = (x, y) if pokus % 2 else (y, x)
+                cesta = prochazka(b, a)                               # přes přechod a na druhé straně jinudy zpátky
+                if cesta:
+                    cesta = [a] + cesta[:-1]
+                else:                                                 # jinudy to nejde: projde se po obou stranách a přejde tam i zpátky
+                    tady, tam = prochazka(a, a), prochazka(b, b)
+                    if not tady or not tam:
+                        continue
+                    cesta = tady + tam
+                t = self._hladka(cesta, True)
+                if t is not None and (t[1] == k).any() and len(t[0]) * KROK < 2 * DELKA[1] and self._schod(t) < 0.35:
+                    self.trasy.append(t)
+                    hotovo += 1
 
     def _dokola(self, tam, zpatky):
         """Z cesty tam a zpátky nechá jen okruh: společný začátek i konec odřízne."""
@@ -250,13 +294,13 @@ class Chodci:
                 return []
         return c[::-1]
 
-    def _hladka(self, cesta):
-        """Uzavřený okruh z bodů sítě: bez otoček na místě, narovnaný a zakulacený."""
+    def _hladka(self, cesta, i_zpatky=False):
+        """Uzavřený okruh z bodů sítě: narovnaný a zakulacený. Tam a zpátky po stejné cestě vede, jen když je `i_zpatky`."""
         zmena = True
-        while zmena and len(cesta) > 6:                              # tam a zpátky po stejné cestě se vynechá
+        while zmena and len(cesta) > 6:                              # otočky na místě se vynechají
             zmena = False
             for i in range(len(cesta)):
-                if cesta[i] == cesta[(i + 2) % len(cesta)] or cesta[i] == cesta[(i + 1) % len(cesta)]:
+                if cesta[i] == cesta[(i + 2) % len(cesta)] and not i_zpatky or cesta[i] == cesta[(i + 1) % len(cesta)]:
                     cesta = [x for k, x in enumerate(cesta) if k != (i + 1) % len(cesta)]
                     zmena = True
                     break
@@ -272,9 +316,11 @@ class Chodci:
             j = i
             while j < n and hrany[j] < 0:
                 j += 1
-            b = self.body[[cesta[k % n] for k in range(i, j + 1)]]
-            if len(b) > 1:
-                kusy.append((self._narovnej(b), -1))
+            usek = [cesta[k % n] for k in range(i, j + 1)]
+            otocky = [k for k in range(1, len(usek) - 1) if usek[k - 1] == usek[k + 1]]      # na konec slepého chodníku se opravdu dojde
+            for od, do in zip([0] + otocky, otocky + [len(usek) - 1]):
+                if do > od:
+                    kusy.append((self._narovnej(self.body[usek[od:do + 1]]), -1))
             if j < n:
                 kusy.append((self.body[[cesta[j], cesta[(j + 1) % n]]], hrany[j]))
             i = j + 1
@@ -306,6 +352,8 @@ class Chodci:
         q = np.arange(m) * s[-1] / m
         uzavreny = np.vstack([b, b[:1]])
         c = np.column_stack([np.interp(q, s, uzavreny[:, i]) for i in (0, 1)])
+        if len(self.v_ceste.query(shapely.points(c), predicate="dwithin", distance=0.25)[0]):
+            return None                                               # mapa překážek je po 25 cm, tenký sloupek by člověk po zakulacení mohl zavadit
         k = np.clip(np.searchsorted(s, q, side="right") - 1, 0, len(z) - 1)
         prechod = z[k]
         for i in np.unique(prechod[prechod >= 0]):                    # přechod platí jen na vozovce, ne na chodníku před ní
@@ -341,13 +389,18 @@ class Chodci:
             i = j
         return np.array(nove)
 
+    @staticmethod
+    def _schod(t):
+        """Největší výškový rozdíl dvou sousedních bodů trasy mimo přechody."""
+        return float(np.abs(np.diff(np.append(t[0][:, 2], t[0][0, 2])))[t[1] < 0].max())
+
     # ------------------------------------------------------------ kontrola
 
     def zkontroluj(self):
         b = np.concatenate([t[0] for t in self.trasy])
         p = np.concatenate([t[1] for t in self.trasy])
         mimo = (p < 0) & (self._misto(b[:, :2]) < 0.27)
-        schod = max(float(np.abs(np.diff(np.append(t[0][:, 2], t[0][0, 2])))[t[1] < 0].max()) for t in self.trasy)
+        schod = max(self._schod(t) for t in self.trasy)
         krok = max(float(np.hypot(*np.diff(np.vstack([t[0], t[0][:1]])[:, :2], axis=0).T).max()) for t in self.trasy)
         stoji = self.v_ceste.query(shapely.points(b[:, :2]), predicate="dwithin", distance=0.25)
         return [
