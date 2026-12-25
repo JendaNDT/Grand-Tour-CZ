@@ -322,7 +322,7 @@ def spust():
     if not v_poradku:
         dovetek = "Pošli Claudovi obsah souboru:\n" + ZPRAVA
     elif unreal.EditorAssetLibrary.does_asset_exist("/Game/GrandTour/Postava/BP_Hrac"):
-        dovetek = "Spusť hru zeleným trojúhelníkem nahoře."
+        dovetek = "Teď stejným způsobem spusť doprava.py a noc.py, ať doprava i lampy sedí na nové mapě."
     else:
         dovetek = "Teď stejným způsobem spusť hrac.py a po něm auto.py."
     unreal.EditorDialog.show_message(nadpis, text + "\n\n" + dovetek, unreal.AppMsgType.OK)

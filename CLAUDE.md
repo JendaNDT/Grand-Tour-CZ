@@ -49,7 +49,7 @@ Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes př�
 
 ## Doprava a chodci
 
-- Pořadí v editoru: `importuj.py` → `hrac.py` → `auto.py` → `doprava.py` (asi minuta, výsledek je v `do_unrealu/posledni_doprava.txt`). Po každé nové přípravě mapy pusť `doprava.py` znovu, trasy si ukládá do Blueprintu.
+- Pořadí v editoru: `importuj.py` → `hrac.py` → `auto.py` → `doprava.py` (asi minuta, výsledek je v `do_unrealu/posledni_doprava.txt`) → `noc.py`. Po každé nové přípravě mapy pusť `doprava.py` i `noc.py` znovu, trasy a místa lamp si ukládají do Blueprintů.
 - Pravidla provozu jsou jen v `provoz/logika.py`. `do_unrealu/preklad.py` je překládá do Blueprintu a umí jen část Pythonu (popsaná je v `provoz/jazyk.py`), počáteční hodnoty jsou v `provoz/vychozi.py`. Blueprint nerozlišuje velikost písmen, na to pozor u jmen. Jedna proměnná nesmí mít v téže funkci jednou celé a podruhé desetinné číslo: zkouška provozu to neodhalí, až `doprava.py` v editoru.
 - Po každé změně pravidel nebo tras pusť `python testy/test_provozu.py --minut 3 --seminko 1` s několika různými semínky zároveň, jednou i s `--bourat` (hráč naráží do aut) a s `--bez-hrace`. U semaforů se provoz sejde s `--semafory`, semínko 0 až 5 vybírá křižovatku, pusť všech šest.
 - Trasy počítají `pipeline/doprava.py` (pruhy, křižovatky, přednosti) a `pipeline/chodci.py` (okruhy po chodnících), do `provoz.json` je zapisuje `pipeline/provoz.py`. Tenký sloup se v mapě překážek po 25 cm snadno ztratí, hlídá to kontrola „Trasy chodců přes stromy a sloupy“.
@@ -63,6 +63,16 @@ Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes př�
 - Co se na jedoucím autě točí a svítí, je zakódované v souřadnicích obrázku (`ulice/auta.py`), rozhýbe to materiál `M_JedouciAuto` podle čísel z `BP_Provoz`.
 - Chodci, na které hráč nevidí, nemají schválně spočítaný pohyb. Na fotkách z vedlejší kamery (SceneCapture) proto vypadají, že kloužou: chůzi zkoušej pohledem hráče.
 - Zkušební editor s `-nosound` nehraje žádný zvuk, `is_playing` tam vyjde vždy ne.
+
+## Den a noc
+
+- `do_unrealu/noc.py` (3 s, výsledek je v `do_unrealu/posledni_noc.txt`) staví `BP_Obloha`: slunce, měsíc, hvězdy, noční expozici a světla lamp. Pouští se až po `doprava.py`. Rychlost času, začátek hry, podíl svítících oken a jas měsíce jsou nahoře v souboru.
+- Denní dobu si všechno předává přes `MPC_Obloha` (`do_unrealu/denni_doba.py`): `Noc`, `Den`, `Lampy`, `Okna`, `Vylohy`, `Cas`, `Hodiny`. Výchozí hodnoty jsou den. Hotové číslo v ní nemaž ani nezakládej znovu, materiály by ho přestaly vidět.
+- Jak která lampa svítí, je v `ulice/modely.py` (`m.sviti`), do Unrealu to jde přes `ulice.json`: po změně stačí `python ulice/modely.py` a `noc.py`. Jas oken a skla lamp je nahoře u `_svit_oken` v `do_unrealu/vzhled.py`, mění ho až `importuj.py`.
+- Která okna smí svítit a jak, kreslí `SVIT` ve `fasady/atlas.py` do `T_fasada_Svit.png`. Číslo okna (0 až 254, 255 nikdy) zapisuje `pipeline/fasady.py` do průhlednosti barvy bodů.
+- Ve hře se čas nastaví proměnnou `Cas` u `BP_Obloha`. Po skoku v čase počkej aspoň 4 vteřiny, než se přizpůsobí obloha, odrazy a oko, jinak je fotka přesvícená.
+- SpotLight je v Unrealu sám od sebe otočený o −90°, a proto má `BP_Lampa` natočení dílu vynulované. Bez toho svítí všechny lampy vodorovně do zdí.
+- Plynulost měř, jen když neběží jiný editor: dva se o grafickou kartu dělí a čísla vyjdou třikrát horší.
 
 ## Fasády a stromy
 

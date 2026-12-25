@@ -56,7 +56,7 @@ def napodobenina(rezim):
         def get_editor_property(self, n): return self._v.get(n)
         def get_name(self): return self.cesta.split("/")[-1]
         def get_path_name(self): return self.cesta
-    for jmeno in ("Material", "Texture2D", "MaterialInstanceConstant", "FoliageType"):
+    for jmeno in ("Material", "Texture2D", "MaterialInstanceConstant", "FoliageType", "MaterialParameterCollection"):
         setattr(u, jmeno, type(jmeno, (Asset,), {}))
     class FoliageType_InstancedStaticMesh(u.FoliageType):
         def __init__(self): super().__init__(); self._v["body_instance"] = Asset()
@@ -265,9 +265,9 @@ def napodobenina(rezim):
         def __getattr__(self, n): return n
     for n in ("MaterialProperty", "TextureCompressionSettings", "MaterialSamplerType", "BlendMode", "MaterialShadingModel", "CustomMaterialOutputType"):
         setattr(u, n, Vycet())
-    for n in ("MaterialFactoryNew", "MaterialInstanceConstantFactoryNew", "FoliageType_InstancedStaticMeshFactory", "CustomInput",
+    for n in ("MaterialFactoryNew", "MaterialInstanceConstantFactoryNew", "FoliageType_InstancedStaticMeshFactory", "CustomInput", "MaterialParameterCollectionFactoryNew", "CollectionScalarParameter",
               *["MaterialExpression" + x for x in ("Multiply", "Constant", "Constant3Vector", "TextureSampleParameter2D", "Power", "VertexColor", "TextureCoordinate",
-                "ScalarParameter", "LinearInterpolate", "Add", "Panner", "PerInstanceRandom", "TwoSidedSign", "Custom", "WorldPosition", "ComponentMask")]):
+                "ScalarParameter", "LinearInterpolate", "Add", "Panner", "PerInstanceRandom", "TwoSidedSign", "Custom", "WorldPosition", "ComponentMask", "CollectionParameter")]):
         setattr(u, n, type(n, (Asset,), {}))
     u.LinearColor = u.Vector4 = lambda *a: a
     class KAggregateGeom:

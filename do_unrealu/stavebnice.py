@@ -1,11 +1,16 @@
-"""Společné nástroje pro hrac.py a auto.py: import modelů, materiály, ovládání a skládání Blueprintů.
+"""Společné nástroje pro hrac.py, auto.py, doprava.py a noc.py: import modelů, materiály, ovládání a skládání Blueprintů.
 
 Všechno se vyrábí od nuly, ze šablon Unrealu se nic nebere. Sám o sobě se tenhle soubor nespouští.
 """
+import importlib
 import os
 import traceback
 
 import unreal
+
+import denni_doba
+
+importlib.reload(denni_doba)
 
 L = unreal.EditorAssetLibrary
 T = getattr(unreal, "BlueprintToolset", None)
@@ -187,6 +192,10 @@ class Material:
     def cislo(self, jmeno, hodnota):
         return self.uzel("ScalarParameter", parameter_name=jmeno, default_value=hodnota)
 
+    def denni(self, jmeno):
+        """Číslo, které se ve hře mění podle denní doby (denni_doba.py)."""
+        return denni_doba.napoj(self.uzel("CollectionParameter"), jmeno)
+
     def barva(self, jmeno, hodnota=(0.5, 0.5, 0.5)):
         return self.uzel("VectorParameter", parameter_name=jmeno, default_value=unreal.LinearColor(*hodnota, 1))
 
@@ -326,6 +335,26 @@ def cast(bp, trida, jmeno, rodic=None, **hodnoty):
     return nastav(mam[jmeno][0], hodnoty)
 
 
+def zapis_text(bp, text):
+    """Zapíše do Blueprintu události a funkce v textové podobě a přeloží ho. Chyba kterékoli funkce práci zastaví."""
+    D = unreal.BlueprintDslToolset.get_default_object()
+    try:
+        D.call_method("Write", args=(bp.get_path_name().split(".")[0], text))
+    except Exception as chyba:
+        raise Chyba("Do {} se nepodařilo zapsat logiku: {}".format(bp.get_name(), chyba))
+    potize = [str(p) for p in T.compile_blueprint(bp)]
+    if potize:
+        raise Chyba("{} nejde přeložit: {}".format(bp.get_name(), "; ".join(potize[:6])))
+
+
+def funkce(bp, jmena):
+    """Založí prázdné funkce, které v Blueprintu ještě nejsou."""
+    mam = {g.get_name() for g in T.list_graphs(bp)}
+    for jmeno in jmena:
+        if jmeno not in mam:
+            T.add_function_graph(bp, jmeno, None)
+
+
 class Graf:
     """Skládá logiku v Blueprintu: uzel = odkaz na funkci, spoje podle jmen vývodů. Začíná s prázdným grafem."""
 
@@ -392,6 +421,11 @@ class Graf:
         vetev = self.kdyz(podminka)
         self.rada(zacatek, vetev)
         return [self.rada((vetev, "then"), *uzly), (vetev, "else")]
+
+    def denni(self, jmeno):
+        """Přečte číslo, které se ve hře mění podle denní doby (denni_doba.py). Uzel musí být v řadě dřív než ty, co hodnotu použijí."""
+        denni_doba.zaloz()
+        return self.uzel("KismetMaterialLibrary.GetScalarParameterValue", Collection="{0}.{1}".format(denni_doba.CESTA, denni_doba.JMENO), ParameterName=jmeno)
 
     # Časté výpočty
     def fce(self, jmeno, /, **vstupy):

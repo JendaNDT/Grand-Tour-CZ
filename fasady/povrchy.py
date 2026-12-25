@@ -133,6 +133,7 @@ def z_blenderu():
         uloz(jmeno, barva, norm, stin, vlastnosti[..., 1], vlastnosti[..., 2] if jmeno == "fasada" else 1.0)
         for k in ("barva", "vlastnosti", "normala", "zastineni"):
             (VYSTUP / f"{zdroj}_{k}.png").unlink()
+    (VYSTUP / "fasada_svit.png").replace(VYSTUP / "T_fasada_Svit.png")
 
 
 if __name__ == "__main__":

@@ -33,15 +33,16 @@ Všechno klikáš jen jednou. Umět programovat nepotřebuješ.
 3. Pokud se Unreal zeptá na uložení rozdělané práce, ulož ji.
 4. Počkej, až se objeví okno s výsledkem. Editor mezitím může vypadat zamrzle.
 
-## 6. Přidej postavu, auto a provoz
+## 6. Přidej postavu, auto, provoz a noc
 
-Když okno hlásí **Mapa je hotová**, spusť stejným způsobem (**Tools > Execute Python Script…**) ještě tři soubory ze složky `do_unrealu`, v tomhle pořadí:
+Když okno hlásí **Mapa je hotová**, spusť stejným způsobem (**Tools > Execute Python Script…**) ještě čtyři soubory ze složky `do_unrealu`, v tomhle pořadí:
 
 1. `hrac.py` přidá postavu, ovládání a ukazatel rychlosti.
 2. `auto.py` přidá auto.
 3. `doprava.py` přidá jedoucí auta, chodce a semafory. Trvá asi minutu a půl.
+4. `noc.py` přidá střídání dne a noci a rozsvítí lampy.
 
-Žádné okno na konci neukážou. Výsledek je v souborech `posledni_hrac.txt`, `posledni_auto.txt` a `posledni_doprava.txt` tamtéž, první řádek má být **Hráč je hotový.**, **Auto je hotové.** a **Doprava, chodci a semafory jsou hotové.**
+Žádné okno na konci neukážou. Výsledek je v souborech `posledni_hrac.txt`, `posledni_auto.txt`, `posledni_doprava.txt` a `posledni_noc.txt` tamtéž, první řádek má být **Hráč je hotový.**, **Auto je hotové.**, **Doprava, chodci a semafory jsou hotové.** a **Den a noc jsou hotové.**
 
 ## 7. Projdi a projeď se po Plzni
 
@@ -49,12 +50,15 @@ Klikni nahoře na zelený trojúhelník (**Play**). Stojíš na náměstí Repub
 
 Po ulicích jezdí auta a chodí lidé. Když se autu postavíš do cesty, zastaví a po chvíli zatroubí. Na šesti křižovatkách jsou semafory a auta i lidé na nich čekají na zelenou, tebe za jízdu na červenou nikdo nepotrestá. Do aut i do lidí se dá narazit.
 
+Hra začíná ve tři čtvrtě na čtyři odpoledne a celý den trvá 48 minut. Po západu slunce se rozsvítí lampy, okna a světla aut, Radbuza si rozsvítí sama. Když se ti nechce čekat, podrž **N**: hodina uteče za dvě vteřiny a vpravo nahoře uvidíš, kolik je.
+
 | Klávesa pěšky | Co dělá |
 |---|---|
 | **W A S D** | běh, myší se otáčí kamera |
 | **levý Ctrl** | drž a postava půjde krokem |
 | **mezerník** | skok |
 | **E** | nastoupit do auta, když stojíš u něj. Ke dveřím si postava dojde sama, druhé **E** to cestou zruší |
+| **N** | drž a čas poběží rychleji, funguje i v autě |
 
 | Klávesa v autě | Co dělá |
 |---|---|
@@ -63,7 +67,7 @@ Po ulicích jezdí auta a chodí lidé. Když se autu postavíš do cesty, zasta
 | **A**, **D** | řízení |
 | **mezerník** | ruční brzda |
 | **Tab** | kamera za autem, nebo zepředu bez auta v záběru |
-| **L** | světla |
+| **L** | světla, po setmění se rozsvítí sama |
 | **Backspace** | postaví převrácené auto na kola |
 
 ## Když se něco nepovede
@@ -81,6 +85,6 @@ Skript sám měří, jestli modely mají správnou polohu a velikost. Když něc
 
 ## Co v mapě zatím není
 
-Chybí tramvaje a řidiči v jedoucích autech. Lampy zatím nesvítí a do zaparkovaných aut se nedá nastoupit. Na mostech nejsou zvednuté chodníky.
+Chybí tramvaje a řidiči v jedoucích autech. Do zaparkovaných aut se nedá nastoupit. Na mostech nejsou zvednuté chodníky.
 
-Tvary domů, poloha stromů, lamp a dopravních značek, přechody a čáry na silnicích a to, které křižovatky mají semafory, odpovídají skutečnosti. Barvy domů, okna, obchody, druhy stromů a lamp, lavičky, zaparkovaná auta, čáry parkovacích míst a časy semaforů jsou vymyšlené. Šířky silnic odpovídají skutečnosti tam, kde jsou na nich čáry, jinde jsou odhadnuté.
+Tvary domů, poloha stromů, lamp a dopravních značek, přechody a čáry na silnicích a to, které křižovatky mají semafory, odpovídají skutečnosti. Barvy domů, okna, obchody, druhy stromů a lamp, barva jejich světla, lavičky, zaparkovaná auta, čáry parkovacích míst a časy semaforů jsou vymyšlené. Šířky silnic odpovídají skutečnosti tam, kde jsou na nich čáry, jinde jsou odhadnuté.

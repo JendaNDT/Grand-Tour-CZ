@@ -39,7 +39,8 @@ AUT, LIDI = 45, 40                          # kolik jich je v ulicích kolem hr�
 MODELY_AUT = ["auto_radbuza", "auto_berounka", "auto_radbuza", "auto_mze", "auto_berounka", "auto_uslava"]      # častější jsou dvakrát
 HMOTNOST = 1150.0
 KOLO = dict(X=130.0, Y=73.5, R=31.0)        # cm, stejná místa kol má auta/radbuza.py
-ZARE = 4.0                                  # jak silně svítí sklo semaforu; od 15 výš už červená z pohledu hráče bledne do žluta
+ZARE = 4.0, 0.15                            # ve dne a v noci: jak silně svítí sklo semaforu; ve dne od 15 a v noci od 0.9 výš červená z pohledu hráče bledne do žluta
+SVETLO_AUTA = dict(intensity=420.0, attenuation_radius=4200.0, inner_cone_angle=12.0, outer_cone_angle=34.0)     # obě světla dohromady, zapíná je BP_Obloha
 CHUZE = 150.0                               # cm/s, pro tuhle rychlost je spočítaný pohyb A_Chuze
 
 # Barvy oblečení (lineárně). Každý člověk si z řádku jednu vylosuje. Klíč říká, podle kterého ze čtyř náhodných čísel,
@@ -96,10 +97,10 @@ def materialy_aut(laky, vyber_spz):
     m.vystup(m.vypocet("Drsnost", "return U.x > 1.5 ? U.x - 2.0 : U.x;", 1, U=uv), "ROUGHNESS")
     m.vystup(m.vypocet("Kovovost", "return U.y - 2.0 * floor((U.y + 0.02) / 2.0);", 1, U=uv), "METALLIC")
     m.vystup(m.vypocet("Svetla", "const int kod = (int)(floor((U.y + 0.02) / 2.0) + 0.5);\n"
-                       "if (kod == 2) return B * (S > 0.5 ? 25.0 : 0.6);                      // zadní, brzdová\n"
-                       "if (kod == 3) return B * 2.0;                                          // denní svícení\n"
-                       "if (kod == 4 && (I * P.y > 0.0 || I > 1.5) && frac(T * 1.4) < 0.5) return B * 18.0;     // blinkr, po nárazu všechny\n"
-                       "return float3(0, 0, 0);", 3, U=uv, B=bod, S=d["Brzda"], I=d["Blinkr"], P=misto, T=m.uzel("Time")), "EMISSIVE_COLOR")
+                       "if (kod == 2) return B * (S > 0.5 ? lerp(2.4, 25.0, D) : lerp(0.05 + 0.55 * L, 0.6, D));     // zadní, brzdová\n"
+                       "if (kod == 3) return B * lerp(0.3 + 3.2 * L, 2.0, D);                  // denní svícení, v noci tlumená světla\n"
+                       "if (kod == 4 && (I * P.y > 0.0 || I > 1.5) && frac(T * 1.4) < 0.5) return B * lerp(2.0, 18.0, D);     // blinkr, po nárazu všechny\n"
+                       "return float3(0, 0, 0);", 3, U=uv, B=bod, S=d["Brzda"], I=d["Blinkr"], P=misto, T=m.uzel("Time"), L=m.denni("Lampy"), D=m.denni("Den")), "EMISSIVE_COLOR")
     auto = m.hotovo(tangent_space_normal=False, used_with_nanite=True, max_world_position_offset_displacement=64.0)
 
     m = s.Material(CIL + "/Materialy", "M_JedouciSPZ")
@@ -152,7 +153,7 @@ def material_semaforu():
     kod = ("const int sklo = (int)(U.x / 2.0), s = (int)(S + 0.5);\n"
            "const bool sviti = sklo == 1 && (s == 1 || s == 2) || sklo == 2 && (s == 2 || s == 4) || sklo == 3 && s == 3;\n")
     m.vystup(m.vypocet("Barva", kod + "return sklo == 0 ? B : B * (sviti ? 0.1 : 0.06) + 0.004;", 3, U=uv, S=stav, B=bod), "BASE_COLOR")
-    m.vystup(m.vypocet("Zare", kod + "const float3 cista = B - min(B.x, min(B.y, B.z));\nreturn sviti ? cista / max(cista.x, max(cista.y, cista.z)) * {} : float3(0, 0, 0);".format(ZARE), 3, U=uv, S=stav, B=bod), "EMISSIVE_COLOR")
+    m.vystup(m.vypocet("Zare", kod + "const float3 cista = B - min(B.x, min(B.y, B.z));\nreturn sviti ? cista / max(cista.x, max(cista.y, cista.z)) * lerp({1}, {0}, D) : float3(0, 0, 0);".format(*ZARE), 3, U=uv, S=stav, B=bod, D=m.denni("Den")), "EMISSIVE_COLOR")
     m.vystup(m.vypocet("Drsnost", "return U.x - 2.0 * floor(U.x / 2.0);", 1, U=uv), "ROUGHNESS")
     m.vystup(m.vypocet("Kovovost", "return U.y;", 1, U=uv), "METALLIC")
     m.vystup(m.uzel("Constant", r=0.4), "SPECULAR")
@@ -237,26 +238,6 @@ def zvuky():
 M = "KismetMathLibrary."
 
 
-def zapis_text(bp, text):
-    """Zapíše do Blueprintu události a funkce v textové podobě a přeloží ho. Chyba kterékoli funkce práci zastaví."""
-    D = unreal.BlueprintDslToolset.get_default_object()
-    try:
-        D.call_method("Write", args=(bp.get_path_name().split(".")[0], text))
-    except Exception as chyba:
-        raise s.Chyba("Do {} se nepodařilo zapsat logiku: {}".format(bp.get_name(), chyba))
-    potize = [str(p) for p in s.T.compile_blueprint(bp)]
-    if potize:
-        raise s.Chyba("{} nejde přeložit: {}".format(bp.get_name(), "; ".join(potize[:6])))
-
-
-def funkce(bp, jmena):
-    """Založí prázdné funkce, které v Blueprintu ještě nejsou."""
-    mam = {g.get_name() for g in s.T.list_graphs(bp)}
-    for jmeno in jmena:
-        if jmeno not in mam:
-            s.T.add_function_graph(bp, jmeno, None)
-
-
 def kolize(dil, profil, ignoruj=(), jen=None, zapnuta=None):
     """`jen`: jediné, čemu má překážet; `ignoruj`: čemu překážet nemá."""
     dil.set_collision_profile_name(profil)
@@ -288,6 +269,8 @@ def auto(materialy, zvuk):
     kolize(telo, "Vehicle", ignoruj=[unreal.CollisionChannel.ECC_CAMERA])
     s.cast(bp, unreal.AudioComponent, "Zvuk", telo.get_name(), sound=zvuk["S_Projizdejici"], attenuation_settings=zvuk["utlum"], concurrency_set={zvuk["nejvic"]},
            relative_location=unreal.Vector(0, 0, 50), auto_activate=False, volume_multiplier=0.0)
+    s.cast(bp, unreal.SpotLightComponent, "Svetlo", telo.get_name(), relative_location=unreal.Vector(222, 0, 64), relative_rotation=unreal.Rotator(roll=0, pitch=-5, yaw=0),
+           intensity_units=unreal.LightUnits.CANDELAS, light_color=unreal.Color(r=255, g=240, b=214), mobility=unreal.ComponentMobility.MOVABLE, visible=False, **SVETLO_AUTA)
     s.T.compile_blueprint(bp)
     return s.uloz(bp), sloty
 
@@ -307,11 +290,11 @@ def chodec(model):
     kolize(telo, "NoCollision")
     koren = [j for j in s.casti(bp) if "SceneRoot" in j][0]
     s.promenne(bp, Pohyb=unreal.AnimSingleNodeInstance, Lezi="Boolean", Krok="Float")
-    funkce(bp, ["Oblec", "Jdi", "Spadni", "Zvedni"])
+    s.funkce(bp, ["Oblec", "Jdi", "Spadni", "Zvedni"])
     hlavy = {"Oblec": "(params (Meritko :type Float) (Tempo :type Float))", "Jdi": "(params (Rychlost :type Float))",
              "Spadni": '(params (Kam :type "Vector Structure"))', "Zvedni": "(params)"}
-    zapis_text(bp, "\n".join("(fn `{}` {})".format(*p) for p in hlavy.items()))
-    zapis_text(bp, """
+    s.zapis_text(bp, "\n".join("(fn `{}` {})".format(*p) for p in hlavy.items()))
+    s.zapis_text(bp, """
 (fn `Oblec` %(Oblec)s
   (bind (n _ok) (cast `AnimSingleNodeInstance` (`SkeletalMeshComponent.GetAnimInstance` (`self.Telo`)) :!pure true))
   (set `self.Pohyb` n)
@@ -520,8 +503,8 @@ def spravce(auto_bp, chodec_bp, semafor_bp, lidi, zvuk, laku, spz):
     for g in s.T.list_graphs(bp):           # funkce, které už v logice nejsou
         if g.get_name() not in (*chci, "EventGraph", "UserConstructionScript"):
             unreal.BlueprintEditorLibrary.remove_function_graph(bp, g.get_name())
-    funkce(bp, chci)
-    zapis_text(bp, hlavicky + "\n" + "\n".join("(fn `{}` {})".format(*p) for p in vlastni.items()))
+    s.funkce(bp, chci)
+    s.zapis_text(bp, hlavicky + "\n" + "\n".join("(fn `{}` {})".format(*p) for p in vlastni.items()))
 
     doplnky = {p: _cti(p) for p in ("AStav", "AVidel", "Auta", "AOdklad", "AV", "APos", "ASmer", "AKolo", "AVolant", "AZrychleni", "ABlinkr",
                                     "CStav", "CVidel", "Lide", "Semafory", "COdklad", "CPos", "CNatoceni", "CV", "CRychlost")}
@@ -533,8 +516,8 @@ def spravce(auto_bp, chodec_bp, semafor_bp, lidi, zvuk, laku, spz):
                    crychlost_i=_cti("CRychlost", I), avidel=_zapis("AVidel", "(`local.Stav`)", I), cvidel=_zapis("CVidel", "(`local.Stav`)", I),
                    apos_zpet=_zapis("APos", "(`Actor.K2_GetActorLocation` auto)"),
                    cpos_zpet=_zapis("CPos", "(`SceneComponent.GetSocketLocation` (`{}.Telo` clovek) \"panev\")".format(cesta(chodec_bp))))
-    zapis_text(bp, logika + VIDI % doplnky)
-    zapis_text(bp, SPRAVCE % doplnky)
+    s.zapis_text(bp, logika + VIDI % doplnky)
+    s.zapis_text(bp, SPRAVCE % doplnky)
 
     data = data_mapy()
     vychozi_ = unreal.get_default_object(bp.generated_class())

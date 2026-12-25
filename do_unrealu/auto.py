@@ -81,7 +81,9 @@ def materialy():
         m.vystup(barva, "BASE_COLOR")
         m.vystup(m.cislo("Kovovost", 0.0), "METALLIC")
         m.vystup(m.cislo("Drsnost", 0.5), "ROUGHNESS")
-        m.vystup(m.krat(barva, m.cislo("Svit", 0.0)), "EMISSIVE_COLOR")
+        # Proužek couvacích světel vzadu má stejnou látku jako přední světla, rozsvítit se s nimi ale nesmí.
+        m.vystup(m.vypocet("Sviti", "return J > 0.5 && P.x < 0.0 ? float3(0, 0, 0) : B * S;", 3, B=barva, S=m.cislo("Svit", 0.0), J=m.cislo("JenVpredu", 0.0),
+                           P=m.uzel("LocalPosition")), "EMISSIVE_COLOR")
         hodnoty = dict(used_with_nanite=druh != "sklo")
         if druh == "sklo":          # tónované okno: je vidět dovnitř i odraz oblohy
             hodnoty.update(blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
@@ -426,7 +428,7 @@ def postav_auto(modely, sloty, predni, zadni, soucast, zvuk):
            relative_rotation=unreal.Rotator(roll=0, pitch=-5, yaw=0), auto_activate=False)
     s.cast(bp, soucast.generated_class(), "Nastupovani")
     s.promenne(bp, KameraYaw="Float", KameraPitch="Float", KameraCas="Float", NaStrese="Float",
-               MotorHraje="Boolean", Nabeh="Float", OtackyZvuku="Float", PlynZvuku="Float",
+               MotorHraje="Boolean", MaSvitit="Boolean", Nabeh="Float", OtackyZvuku="Float", PlynZvuku="Float",
                MatZadni=unreal.MaterialInstanceDynamic, MatPredni=unreal.MaterialInstanceDynamic)
     logika(bp, sloty, mista["volant_sklon"])
     return s.uloz(bp)
@@ -459,7 +461,8 @@ def logika(bp, sloty, sklon_volantu):
     # Světla: vlastní kopie materiálu, aby se rozsvítila jen tahle Radbuza.
     e = g.udalost("ReceiveBeginPlay")
     mat = [u("PrimitiveComponent.CreateDynamicMaterialInstance", self=u("self.Svetla"), ElementIndex=sloty.index(j)) for j in ("SvetloZadni", "SvetloPredni")]
-    g.rada(e, mat[0], u("set self.MatZadni", MatZadni=(mat[0], "ReturnValue")), mat[1], u("set self.MatPredni", MatPredni=(mat[1], "ReturnValue")))
+    g.rada(e, mat[0], u("set self.MatZadni", MatZadni=(mat[0], "ReturnValue")), mat[1], u("set self.MatPredni", MatPredni=(mat[1], "ReturnValue")),
+           u("MaterialInstanceDynamic.SetScalarParameterValue", self=u("self.MatPredni"), ParameterName="JenVpredu", Value="1.0"))
     sviti = lambda: u("SceneComponent.IsVisible", self=u("self.Reflektor_L"))
     e = g.akce(a["Svetla"])
     g.rada((e, "Started"), *[u("SceneComponent.ToggleVisibility", self=u("self." + k)) for k in ("Reflektor_L", "Reflektor_P")],
@@ -497,9 +500,12 @@ def logika(bp, sloty, sklon_volantu):
     rychlost = u(M + "GetForwardSpeed", self=pohyb)
     pedal = u(M + "GetBrakeInput", self=pohyb)
     brzdi = g.fce("BooleanOR", A=u(M + "GetHandbrakeInput", self=pohyb), B=g.fce("BooleanAND", A=g.vetsi((pedal, "ReturnValue"), 0.05), B=g.vetsi(rychlost, 20.0)))
+    ridi = g.fce("EqualEqual_IntInt", A=z_auta("Stav"), B="3")
+    lampy, denni = g.denni("Lampy"), g.denni("Den")         # v noci se oko přizpůsobí tmě, silná světla by zbělala
+    podle = lambda den, noc: g.fce("Lerp", A=noc, B=den, Alpha=denni)
     zadni = u("MaterialInstanceDynamic.SetScalarParameterValue", self=u("self.MatZadni"), ParameterName="Svit",
-              Value=g.fce("SelectFloat", A="25.0", B=g.fce("SelectFloat", A="3.0", B="0.3", bPickA=sviti()), bPickA=brzdi))
-    g.rada([dvere, (jsou, "else")], pedal, zadni)
+              Value=g.fce("SelectFloat", A=podle(25.0, 2.2), B=g.fce("SelectFloat", A=podle(3.0, 0.5), B=podle(0.3, 0.0), bPickA=sviti()), bPickA=g.a_zaroven(ridi, brzdi)))
+    g.rada([dvere, (jsou, "else")], pedal, lampy, denni, zadni)
     po_zvuku = zvuk_motoru(g, zadni, dt, pohyb, vuz, z_auta)
 
     # Kamera se po dvou vteřinách bez myši za jízdy vrátí za auto.
@@ -518,7 +524,15 @@ def logika(bp, sloty, sklon_volantu):
     dlouho = g.kdyz(g.vetsi(u("self.NaStrese"), 3.0))
     postav = u("Actor.K2_SetActorLocationAndRotation", NewLocation=g.fce("Add_VectorVector", A=u("Actor.K2_GetActorLocation"), B="0,0,90"),
                NewRotation=g.fce("MakeRotator", Yaw=(g.fce("BreakRotator", InRot=u("Actor.K2_GetActorRotation")), "Yaw")), bSweep="false", bTeleport="true")
-    g.rada(natoc, cas, dlouho, postav, u("PrimitiveComponent.SetPhysicsLinearVelocity", self=u("self.Mesh"), NewVel="0,0,0"),
+    # Po setmění si řidič rozsvítí sám a při vystoupení zhasne. Klávesa L mezitím světla přepíná dál.
+    tma = g.a_zaroven(g.vetsi(lampy, 0.5), ridi)
+    zmena = g.kdyz(g.fce("NotEqual_BoolBool", A=tma, B=u("self.MaSvitit")))
+    rozsvit = g.rada((zmena, "then"), u("set self.MaSvitit", MaSvitit=tma),
+                     *[u("SceneComponent.SetVisibility", self=u("self." + k), bNewVisibility=u("self.MaSvitit")) for k in ("Reflektor_L", "Reflektor_P")],
+                     u("MaterialInstanceDynamic.SetScalarParameterValue", self=u("self.MatPredni"), ParameterName="Svit",
+                       Value=g.fce("SelectFloat", A="12.0", B="0.0", bPickA=u("self.MaSvitit"))))
+    g.rada(natoc, zmena)
+    g.rada([rozsvit, (zmena, "else")], cas, dlouho, postav, u("PrimitiveComponent.SetPhysicsLinearVelocity", self=u("self.Mesh"), NewVel="0,0,0"),
            u("PrimitiveComponent.SetPhysicsAngularVelocityInDegrees", self=u("self.Mesh"), NewAngVel="0,0,0"), u("set self.NaStrese", NaStrese="0.0"))
     e = g.akce(a["Prevratit"])
     s.T.connect_pins(g.vyvod(e, "Started", False), g.vyvod(postav, "execute", True))

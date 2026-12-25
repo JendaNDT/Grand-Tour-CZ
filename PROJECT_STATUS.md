@@ -6,7 +6,7 @@ Hra ve stylu GTA ve skutečné České republice, postavená z otevřených geod
 Stack: Unreal Engine 5.9 + Unreal MCP + Claude Code, příprava dat v Pythonu, vlastní modely skriptem v Blenderu 5.3.
 
 ## ⏭️ Příští krok
-**Projet se a projít mezi auty a lidmi a říct, co nesedí** (moc nebo málo aut a lidí, moc opatrní nebo moc drzí řidiči, kudy lidé chodí, jestli semafory stojí a střídají se tak, jak to znáš, a jestli čáry a přechody sedí s tím, co znáš z ulice). Pořád čeká i názor na ulice s lampami a značkami, nastupování, zvuk motoru, jízdu a novou zem. Pak noc se svítícími lampami, semafory už svítí. Jízdu Radbuzy doladit podle Jendova pocitu, čísla pro motor, brzdy, přilnavost a kameru jsou nahoře v `do_unrealu/auto.py`.
+**Projet se a projít mezi auty a lidmi a říct, co nesedí** (moc nebo málo aut a lidí, moc opatrní nebo moc drzí řidiči, kudy lidé chodí, jestli semafory stojí a střídají se tak, jak to znáš, a jestli čáry a přechody sedí s tím, co znáš z ulice). **A projet se večer:** klávesou N se posouvá čas, po setmění řekni, jestli není moc tma nebo moc světlo, jestli lampy mají barvu, jakou znáš, a jestli den dlouhý 48 minut vyhovuje. Pořád čeká i názor na ulice s lampami a značkami, nastupování, zvuk motoru, jízdu a novou zem. Jízdu Radbuzy doladit podle Jendova pocitu, čísla pro motor, brzdy, přilnavost a kameru jsou nahoře v `do_unrealu/auto.py`.
 Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,33 TB volno) v projektu `GrandTourCZ` (Blueprint, bez obsahu šablon), mapa `/Game/GrandTour/Mapy/plzen_centrum`. Výsledek posledního importu je v `do_unrealu/posledni_import.txt`.
 
 ## ✅ Hotovo
@@ -65,6 +65,14 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Zkoušky šířek bez Unrealu (25. 12. 2026): všech 43 kontrol v pořádku se stejnými limity, zkouška importu v pořádku. Ze 150 běhů provozu po 3 minutách (i s narážením, bez hráče a všech šest křižovatek se semafory) prošlo 149, na staré mapě se stejnými semínky taky 149. Neprošel běh se semínkem 14: auta čekala přes minutu, protože přes přechod bez semaforu šli chodci jeden po druhém. Přes semafory projelo 8 041 aut a přešlo 4 720 chodců, na červenou nikdo, u čar zastavilo 4 187 aut předkem 0,1 až 3,0 m před nimi. Z 24 desetiminutových běhů prošlo 22 (na staré mapě 23), oba zbylé kvůli stejnému čekání na chodce, průměrná rychlost je 18,0 km/h proti 19,4
 - Zkoušky šířek ve hře (kopie projektu, 25. 12. 2026): import má 61 modelů s odchylkou 0,0 cm. Autem prošlo 12 z 12 přejezdů mostů, 26 z 26 pruhů a 47 ze 48 obrubníků na posunutých krajích (jedno auto zastavila zeď 2,4 m za obrubníkem). V Pražské auto ve dvou z pěti průjezdů prudce zpomalilo vedle řady zaparkovaných aut, nejspíš o ni škrtlo. Pěšky prošlo 72 ze 72 přechodů, 171 ze 172 přechodů přes stání (za jedním stojí dům) a 493 ze 496 tras přes konce mostů, obrubníky a ostrůvky: dvě vedly po samém okraji lávky a postava spadla (terén se tam nezměnil), jedna skončila o 34 cm výš, než měla, nejspíš na zídce. Přes Rooseveltův most projelo 9 aut oběma směry, kola nejhůř 2 cm od vozovky. U všech šesti křižovatek se semafory nikdo nejel ani nešel na červenou a auta u čar zastavila 115krát, 29 až 32 cm před nimi. Po objezdu u Nádražní jela auta jen správným směrem. Nastoupení, jízda, brzdění a vystoupení fungují
 - Skutečné šířky jsou i ve skutečném projektu `GrandTourCZ` (25. 12. 2026, místní Git `a71bed4`): import přes MCP trval 87 s a `doprava.py` 60 s, 61 modelů, odchylka rozměrů 0,0 cm, 423 úseků silnic, 163 míst k přecházení, 348 tras pro pěší a 53 sloupků semaforů. Čistý klon z téhle zálohy prošel ve hře: nastoupení, jízda, brzda i vystoupení, 72 ze 72 přechodů, 493 ze 496 tras chůze se stejnými třemi výjimkami jako v kopii, u křižovatky Americké a Ukrajinské za 50 s 18 aut přes semafory, nikdo na červenou, auta stojí předkem 27 až 31 cm před čarou
+- Den a noc (25. 12. 2026, `do_unrealu/noc.py`, `do_unrealu/denni_doba.py`): slunce jde po obloze jako v Plzni začátkem května (východ asi v 5:50, západ asi ve 20:20), v noci svítí měsíc a hvězdy. Celý den trvá 48 minut, hra začíná v 15:45, držením klávesy N čas běží rychleji a vpravo nahoře se ukážou hodiny
+- Všech 926 lamp v mapě po západu slunce svítí a vrhá stíny, rozsvěcejí se postupně během pár vteřin. Kde stojí, je z dat města. Druh žárovky data neuvádějí, je to odhad: hlavní ulice a parky mají bílé ledky, vedlejší ulice oranžový sodík, centrum teplé lucerny
+- V noci svítí i okna a výklady (večer asi polovina oken, nad ránem skoro žádná, kdo kdy svítí, je vymyšlené), světla jedoucích aut a semafory. Radbuza si po setmění rozsvítí sama, když do ní sedneš, a při vystoupení zhasne. Prázdné zaparkované Radbuze už nesvítí brzdová světla
+- Zkoušky dne a noci ve hře (kopie projektu, 25. 12. 2026): všech 926 lamp míří tam, kam má, večer se rozsvítí a ráno zhasnou všechny, světla má všech 45 jedoucích aut, přechod přes půlnoc funguje, herní den trvá 48,0 minuty. Nastoupení, jízda, brzdění, klávesa L a vystoupení v noci fungují. Rozsvěcení hrou necuklo, nejdelší snímek měl 18 ms
+- Plynulost s nocí: 74 až 84 snímků za sekundu, ve dne i v noci stejně (neviditelný editor, 1600 × 900, bez omezení). Noc i se světly aut přidává asi 1 ms na snímek, lampy samy skoro nic
+- Den a noc jsou i ve skutečném projektu `GrandTourCZ` (25. 12. 2026, místní Git `fa5f0e3`): převzaté přes Git z čisté kopie, kde prošlo celé pořadí skriptů (61 modelů, odchylka 0,0 cm, 926 lamp) i závěrečná zkouška ve hře. V Jendově editoru se noc zatím nehrála
+- Vlastní světlo listí, semaforů a aut se řídí hodnotou `Den`, ne `Noc`: krátce po západu slunce ubývá denní světlo rychleji, než přibývá noc, a stromy by jinak zeleně zářily. Proužek couvacích světel Radbuzy se s předními světly nerozsvěcí
+- Zkoušky bez Unrealu po těchhle změnách: všech 43 kontrol mapy v pořádku, zkouška importu v pořádku, devět běhů provozu po 3 minutách (náhodně, s narážením, bez hráče a všech šest křižovatek se semafory) bez chyby. V připravené mapě se změnila jen čísla oken v `budovy.glb`
 - Skutečná zem místo leteckého snímku (24. 12. 2026): asfaltové vozovky se značením, chodníky s dlažbou a 29,7 km obrubníků, dlážděné náměstí Republiky, tráva v parcích, parkoviště, koleje a řeka. Co kde leží, počítá `pipeline/povrchy.py`, zem rozřeže `pipeline/zem.py`, čáry a koleje kreslí `pipeline/znaceni.py`, obrázky povrchů dělá `zem/povrchy.py`
 - Obrubník má 10 cm, u přechodů, u míst, kde se přechází vedlejší ulice, u vjezdů a mostů se snižuje. Vozovky zůstaly na milimetr tam, kde byly, zvedlo se jen okolí
 - Rovná hladina řek (`pipeline/hladina.py`): v datech ČÚZK tekla voda na 23 % plochy do kopce, teď jen přes jez
@@ -86,7 +94,8 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Víc druhů výkladů: všechny obchody mají podobné zboží, liší se hlavně nápisem a barvou
 
 ### Backlog (později)
-- Rozsvítit lampy (zatím je to jen model) a přidat noc
+- Nasvícené památky a zemní světla (v datech města je jich 72, zatím jsou vynechaná)
+- Počasí a roční období
 - Zastávkové přístřešky, zábradlí a sloupky na chodnících
 - Semafory s tlačítkem pro chodce, šipky pro odbočení, noční blikající žlutá a zvuk pro nevidomé
 - Nastupovat i do zaparkovaných aut
@@ -123,7 +132,9 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Dlažba na chodnících se v zatáčkách nestáčí, má jeden směr pro celý kus chodníku
 - Břeh řeky je zubatý po dvou metrech a u nábřežních zdí místy trčí špička kamení
 - Asi 12 % vysoké zeleně nemá svůj strom (kontrola „Vysoká zeleň bez stromu“, limit 20 %)
-- Listí má přidané slabé vlastní světlo (`SVETLO_V_KORUNE` v `do_unrealu/vzhled.py`), na noc se bude muset ztlumit
+- Pořád je začátek května a měsíc je vždycky v úplňku. V noci jezdí stejně aut a chodí stejně lidí jako ve dne
+- Při nízkém slunci projde mezi domy naproti úzký proužek světla a kreslí na zeď tenkou čáru, nejspíš škvírou mezi sousedními domy
+- Oblast za okrajem mapy je v noci vidět jako prázdná obloha se září města
 - Unreal hru neposouvá, když je editor minimalizovaný: zkoušky přes MCP pak zůstanou viset
 - V dálce za městem je jen modrá obloha bez krajiny
 - 60 objektů se nedotýká země (například přístřešky nástupišť) – seznam je v `popis_dlazdice.json`, projít ručně
@@ -167,7 +178,10 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - **Fasády jsou obrázky na rovných stěnách, vystupují jen římsy:** domů je hodně a tvar stěn dává město, jednotlivá okna jako modely by hru zpomalila
 - **Barvy, okna, obchody a druhy stromů jsou vymyšlené:** otevřená data je neobsahují a fotky z Google nebo Mapy.com použít nesmíme. Dům má při každé přípravě stejný vzhled
 - **Modely stromů a obrázky fasád jsou vlastní:** žádné cizí licence, všechno jde znovu vyrobit skriptem
-- **Rozsah expozice je omezený (0,5–2,2):** jinak Unreal pod stromy přepálí všechno, co je na slunci
+- **Rozsah expozice je omezený (ve dne 0,5–2,2):** jinak Unreal pod stromy přepálí všechno, co je na slunci. V noci se posune na −2,1 až −0,6, na šero si oko začne zvykat ještě před západem slunce
+- **Lampy svítí přes MegaLights v Unrealu:** stíny všech 926 lamp stojí stejně jako stíny jedné, klasické stíny byly v noci až o 4 ms na snímek pomalejší
+- **Lampy se jako světla objeví až ve hře, v editoru je pořád den:** mapa zůstane malá a práce v editoru se nezpomalí
+- **Svítící okna jsou součást obrázků fasád:** číslo okna je uložené v modelu domu, a tak se rozsvěcejí jednotlivě a nic nestojí
 - **Zem je pořád jeden model rozřezaný podle povrchů, ne vrstvy na sobě:** hrany jsou ostré i zblízka a nic neproblikává. Jen čáry a koleje jsou tenká vrstva 4–15 mm nad zemí bez kolizí
 - **Vozovka se nehýbe, zvedají se chodníky:** jízda a mosty byly vyzkoušené, změna výšky vozovky by je rozbila. Rozšířené kraje proto srovná `vozovky.dorovnej` jen dál od osy, u os a u mostů zůstala výška stejná
 - **Vozovka se rozšíří jen tam, kde to něco dokazuje:** čára, značka, vyznačené stání nebo snímek. Odhad z okolních ulic by se od skutečnosti lišil stejně jako dosavadní odhad a nešel by zkontrolovat
@@ -190,7 +204,7 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - `vystup/` – hotová data pro Unreal (206 MB, z toho 44 MB budovy, 42 MB obrázky povrchů a 33 MB obrázky fasád)
 - `auta/` – skripty na model auta (Blender), na zvuky auta a na ciferník rychloměru
 - `postava/` – skripty na postavu, její kostru, pohyby a látky a na osm chodců (Blender)
-- `do_unrealu/` – import mapy, materiály a stromy, stavba hráče, auta a provozu, překladač pravidel do Blueprintu, společné nástroje a návod
+- `do_unrealu/` – import mapy, materiály a stromy, stavba hráče, auta, provozu a dne s nocí, překladač pravidel do Blueprintu, společné nástroje a návod
 - `provoz/` – pravidla provozu a chodců, ze stejného souboru běží zkouška i hra
 - `testy/` – zkouška importu a provozu bez Unrealu
 - `nahled/` – 3D náhled do prohlížeče

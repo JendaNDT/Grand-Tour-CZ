@@ -1,5 +1,22 @@
 {
  "jednotky": "metry",
+ "zarovky": {
+  "ledka": [
+   255,
+   222,
+   184
+  ],
+  "sodik": [
+   255,
+   172,
+   92
+  ],
+  "lucerna": [
+   255,
+   200,
+   136
+  ]
+ },
  "modely": {
   "lampa_silnicni": {
    "od": [
@@ -24,7 +41,19 @@
      "polomer": 0.11,
      "vyska": 7.5
     }
-   ]
+   ],
+   "svetlo": {
+    "misto": [
+     2.368,
+     0,
+     8.57
+    ],
+    "zarovka": "ledka",
+    "kandel": 420,
+    "uhel": 66,
+    "dosah": 28,
+    "sklon": -90
+   }
   },
   "lampa_ulicni": {
    "od": [
@@ -49,7 +78,19 @@
      "polomer": 0.085,
      "vyska": 6.0
     }
-   ]
+   ],
+   "svetlo": {
+    "misto": [
+     1.045,
+     0,
+     5.97
+    ],
+    "zarovka": "sodik",
+    "kandel": 210,
+    "uhel": 66,
+    "dosah": 21,
+    "sklon": -90
+   }
   },
   "lampa_historicka": {
    "od": [
@@ -74,7 +115,19 @@
      "polomer": 0.17,
      "vyska": 3.4
     }
-   ]
+   ],
+   "svetlo": {
+    "misto": [
+     0,
+     0,
+     3.8
+    ],
+    "zarovka": "lucerna",
+    "kandel": 95,
+    "uhel": 79,
+    "dosah": 16,
+    "sklon": -90
+   }
   },
   "lampa_parkova": {
    "od": [
@@ -99,7 +152,19 @@
      "polomer": 0.075,
      "vyska": 3.7
     }
-   ]
+   ],
+   "svetlo": {
+    "misto": [
+     0,
+     0,
+     3.8
+    ],
+    "zarovka": "ledka",
+    "kandel": 60,
+    "uhel": 79,
+    "dosah": 15,
+    "sklon": -90
+   }
   },
   "lampa_nastenna": {
    "od": [
@@ -113,7 +178,19 @@
     0.29
    ],
    "trojuhelniku": 172,
-   "kolize": []
+   "kolize": [],
+   "svetlo": {
+    "misto": [
+     1.163,
+     0,
+     0.14
+    ],
+    "zarovka": "sodik",
+    "kandel": 190,
+    "uhel": 66,
+    "dosah": 21,
+    "sklon": -70
+   }
   },
   "lampa_nastenna_historicka": {
    "od": [
@@ -127,7 +204,19 @@
     0.22
    ],
    "trojuhelniku": 1188,
-   "kolize": []
+   "kolize": [],
+   "svetlo": {
+    "misto": [
+     0.72,
+     0,
+     -0.42
+    ],
+    "zarovka": "lucerna",
+    "kandel": 85,
+    "uhel": 72,
+    "dosah": 16,
+    "sklon": -66
+   }
   },
   "lavicka": {
    "od": [

@@ -2,10 +2,18 @@
 
 Samostatně se nespouští, používá ho importuj.py. Opakované spuštění stávající materiály a stromy nahradí.
 """
+import importlib
 import json
 import os
+import sys
 
 import unreal
+
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import denni_doba  # noqa: E402
+
+importlib.reload(denni_doba)
 
 KOREN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OBRAZKY_FASAD = os.path.join(KOREN, "vystup", "fasady")
@@ -113,6 +121,10 @@ class Material:
         """Barva domu uložená v bodech modelu. V souboru je tak, jak ji vidí oko, materiál ji chce lineární."""
         return self.uzel("Power", {"Base": self.uzel("VertexColor")}, const_exponent=2.2)
 
+    def denni(self, jmeno):
+        """Číslo, které se ve hře mění podle denní doby (denni_doba.py)."""
+        return denni_doba.napoj(self.uzel("CollectionParameter"), jmeno)
+
     def vypocet(self, popis, kod, vysledek, **vstupy):
         """Uzel s vlastním výpočtem. `vysledek`: kolik čísel vrací (2 nebo 3)."""
         u = self.uzel("Custom", code=kod, description=popis, output_type=getattr(unreal.CustomMaterialOutputType, "CMOT_FLOAT{}".format(vysledek)))
@@ -139,7 +151,31 @@ class Material:
         return self.m
 
 
-def _material_domu(jmeno, textury, opakovat):
+JAS_OKEN = 0.20             # jak silně v noci svítí okna, výklady jsou o něco jasnější
+JAS_LAMP = 5.0              # sklo lampy
+NESVITI = ("kostel_okno", "kostel_portal", "hala", "vrata", "garaz", "cihla_vrata", "cihla_dvere", "dvur_dvere")      # pole fasády, za kterými je v noci tma
+VYLOHY = ("obchod", "moderni_obchod")
+
+
+def _svit_oken():
+    """Výpočet pro materiál: které okno zrovna svítí a jakou barvou. A je číslo okna uložené v průhlednosti barvy bodů (pipeline/fasady.py)."""
+    with open(os.path.join(KOREN, "fasady", "atlas.json"), encoding="utf-8") as f:
+        atlas = json.load(f)
+
+    def maska(jmena):
+        bity = sum(1 << (radek * atlas["poli"] + sloupec) for j in jmena for sloupec, radek in atlas["pole"][j])
+        return "{{ {}u, {}u }}".format(bity & 0xffffffff, bity >> 32)
+    return ("const int2 p = (int2)floor(saturate(U) * {0}.0);\nconst int i = min(p.x, {1}) + min(p.y, {1}) * {0};\n"
+            "const uint vylohy[2] = {2}, tma[2] = {3};\nconst uint bit = 1u << (uint)(i % 32);\nconst float n = round(A * 255.0);\n"
+            "if (n > 254.5 || (tma[i / 32] & bit) != 0u) return float3(0, 0, 0);\n"
+            "const bool vyloha = (vylohy[i / 32] & bit) != 0u;\nif (n >= (vyloha ? V : O) * 255.0) return float3(0, 0, 0);\n"
+            "if (vyloha) return S * float3(1.0, 0.95, 0.86) * {4};\n"
+            "const float druh = frac(n * 0.6180), jas = 0.45 + 0.75 * frac(n * 0.7549);       // žárovky, bílé světlo a občas televize\n"
+            "return S * (druh < 0.66 ? float3(1.0, 0.86, 0.66) : druh < 0.93 ? float3(1.0, 1.0, 0.96) : float3(0.42, 0.62, 1.15)) * jas * {5};"
+            ).format(atlas["poli"], atlas["poli"] - 1, maska(VYLOHY), maska(NESVITI), 1.3 * JAS_OKEN, JAS_OKEN)
+
+
+def _material_domu(jmeno, textury, opakovat, svit=None):
     m = Material(jmeno)
     uv = m.krat(m.uzel("TextureCoordinate"), m.uzel("ScalarParameter", parameter_name="Opakovani", default_value=0.25)) if opakovat else None
     barva, vlastnosti = m.obrazek("Barva", textury["Barva"], uv), m.obrazek("Vlastnosti", textury["Vlastnosti"], uv)
@@ -149,6 +185,9 @@ def _material_domu(jmeno, textury, opakovat):
     m.vystup((vlastnosti, "R"), V.MP_AMBIENT_OCCLUSION)
     m.vystup((vlastnosti, "G"), V.MP_ROUGHNESS)
     m.vystup((m.obrazek("Normala", textury["Normala"], uv), "RGB"), V.MP_NORMAL)
+    if svit:
+        m.vystup(m.vypocet("Okna", _svit_oken(), 3, U=m.uzel("TextureCoordinate"), A=(m.uzel("VertexColor"), "A"), S=(m.obrazek("Svit", svit), "RGB"),
+                           O=m.denni("Okna"), V=m.denni("Vylohy")), V.MP_EMISSIVE_COLOR)
     return m.hotovo()
 
 
@@ -157,9 +196,9 @@ def materialy_domu():
     with open(os.path.join(OBRAZKY_FASAD, "povrchy.json"), encoding="utf-8") as f:
         metru = json.load(f)
     druhy = ("Barva", "Normala", "Vlastnosti")
-    t = obrazky(OBRAZKY_FASAD, ["T_{}_{}".format(p, d) for p in ["fasada"] + sorted(metru) for d in druhy], MATERIALY)
+    t = obrazky(OBRAZKY_FASAD, ["T_{}_{}".format(p, d) for p in ["fasada"] + sorted(metru) for d in druhy] + ["T_fasada_Svit"], MATERIALY)
     sada = lambda p: {d: t["T_{}_{}".format(p, d)] for d in druhy}
-    hotove = {"fasada": _material_domu("M_Fasada", sada("fasada"), False)}
+    hotove = {"fasada": _material_domu("M_Fasada", sada("fasada"), False, t["T_fasada_Svit"])}
     zaklad = _material_domu("M_Povrch", sada("omitka"), True)
     for povrch, m in sorted(metru.items()):
         hotove[povrch] = _podle_vzoru("MI_" + povrch, zaklad, sada(povrch), Opakovani=1.0 / m)
@@ -275,7 +314,7 @@ def uklid_letecky_snimek(slozka):
             L.delete_asset(cesta)
 
 
-SVETLO_V_KORUNE = 0.3       # platí pro denní světlo, na noc se bude muset ztlumit
+SVETLO_V_KORUNE = 0.3, 0.002        # ve dne a v noci
 
 
 def materialy_stromu():
@@ -291,7 +330,7 @@ def materialy_stromu():
     m.vystup(barva, V.MP_BASE_COLOR)
     m.vystup(m.krat(barva, m.barva(0.95, 1.15, 0.38)), V.MP_SUBSURFACE_COLOR)        # listí prosvítá do žlutozelena
     # Světlo, které se v koruně odráží od listu k listu, Unreal u řídkého listí nespočítá a stinná strana by byla skoro černá.
-    m.vystup(m.krat(barva, m.cislo(SVETLO_V_KORUNE)), V.MP_EMISSIVE_COLOR)
+    m.vystup(m.krat(barva, m.uzel("LinearInterpolate", {"Alpha": m.denni("Den")}, const_a=SVETLO_V_KORUNE[1], const_b=SVETLO_V_KORUNE[0])), V.MP_EMISSIVE_COLOR)
     m.vystup((obr, "A"), V.MP_OPACITY_MASK)
     m.vystup(m.cislo(0.72), V.MP_ROUGHNESS)
     m.vystup(m.cislo(0.25), V.MP_SPECULAR)
@@ -448,11 +487,19 @@ def materialy_ulic():
 
     # Barva je v bodech modelu, drsnost a kovovost v souřadnicích obrázku. Lak má k drsnosti přičtené 2 a barvu dostane podle kusu.
     # Ke kovovosti aut je přičtené, co se na jedoucím autě hýbe nebo svítí (viz ulice/auta.py), tady se to jen odečte.
+    # U lamp je to číslo žárovky za sklem. Lampy se rozsvěcejí jedna po druhé.
+    with open(os.path.join(MODELY_ULIC, "ulice.json"), encoding="utf-8") as f:
+        zarovky = json.load(f)["zarovky"].values()
     m = Material("M_Ulice")
     uv = m.uzel("TextureCoordinate")
     m.vystup(m.barva_bodu(), V.MP_BASE_COLOR)
     m.vystup(m.uzel("ComponentMask", {"": uv}, r=True, g=False, b=False, a=False), V.MP_ROUGHNESS)
-    m.vystup(m.uzel("ComponentMask", {"": uv}, r=False, g=True, b=False, a=False), V.MP_METALLIC)
+    kovovost = m.vypocet("Kovovost", "return float2(U.y - 2.0 * floor((U.y + 0.02) / 2.0), 0);", 2, U=uv)
+    m.vystup(m.uzel("ComponentMask", {"": kovovost}, r=True, g=False, b=False, a=False), V.MP_METALLIC)
+    barvy = ", ".join("float3({:.3f}, {:.3f}, {:.3f})".format(*[(x / 255.0) ** 2.2 for x in b]) for b in zarovky)
+    m.vystup(m.vypocet("Zarovka", "const float3 b[{0}] = {{ {1} }};\nconst int k = (int)floor((U.y + 0.02) / 2.0);\n"
+                                  "return k > 0 && N < L ? b[min(k, {0}) - 1] * {2} : float3(0, 0, 0);".format(len(zarovky), barvy, JAS_LAMP), 3,
+                       U=uv, N=m.uzel("PerInstanceRandom"), L=m.denni("Lampy")), V.MP_EMISSIVE_COLOR)
     hotove["ulice"] = m.hotovo()
 
     m = Material("M_ZaparkovaneAuto")
@@ -531,7 +578,8 @@ def _typ_vybaveni(jmeno, model, prekazi):
     t.set_editor_property("mesh", model)
     telo = t.get_editor_property("body_instance")
     telo.set_editor_property("collision_profile_name", "BlockAll" if prekazi else "NoCollision")
-    nastav(t, dict(body_instance=telo, affect_distance_field_lighting=jmeno.startswith("auto"), mobility=unreal.ComponentMobility.STATIC))
+    nastav(t, dict(body_instance=telo, affect_distance_field_lighting=jmeno.startswith("auto"), mobility=unreal.ComponentMobility.STATIC,
+                   visible_in_ray_tracing=not jmeno.startswith("lampa")))       # světlo je uvnitř lampy a její kryt by ho jinak zastínil, denní stín jí zůstává
     uloz(t)
     return t
 

@@ -203,7 +203,7 @@ def hrac(model, pohyby):
 # ---------------------------------------------------------------- ukazatel rychlosti a pravidla hry
 
 def palubka():
-    """Budík s rychlostí a převodem vpravo dole. Kreslí se jen za volantem."""
+    """Budík s rychlostí a převodem vpravo dole, kreslí se jen za volantem. Hodiny vpravo nahoře ukazuje BP_Obloha (noc.py), když se posouvá čas."""
     cislik = s.importuj_obrazek(os.path.join(KOREN, "vystup", "auta", "T_Ukazatel.png"), PRAVIDLA, "T_Ukazatel")
     s.nastav(cislik, dict(lod_group=unreal.TextureGroup.TEXTUREGROUP_UI, mip_gen_settings=unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS))
     s.uloz(cislik)
@@ -234,7 +234,15 @@ def palubka():
     cislo = lambda n: u("KismetStringLibrary.Conv_IntToString", InInt=n)
     zarazeno = g.fce("SelectString", A=cislo(prevod), B=g.fce("SelectString", A="N", B="R", bPickA=g.fce("EqualEqual_IntInt", A=prevod, B="0")),
                      bPickA=g.fce("Greater_IntInt", A=prevod, B="0"))
-    g.rada(e, auto, u("HUD.DrawTextureSimple", Texture=cislik.get_path_name(), ScreenX=g.minus(stred_x, g.krat(zoom, 140.0)),
+
+    cas, videt = g.denni("Cas"), g.denni("Hodiny")
+    minuty = cislo(g.fce("FFloor", A=g.krat(g.minus(cas, g.fce("Conv_IntToDouble", InInt=g.fce("FFloor", A=cas))), 60.0)))
+    spoj = lambda a, b: u("KismetStringLibrary.Concat_StrStr", A=a, B=b)
+    minuty = u("KismetStringLibrary.Right", SourceString=spoj("0", minuty), Count="2")
+    je_cas = g.kdyz(g.vetsi(videt, 0.5))
+    g.rada(e, videt, cas, je_cas)
+    hodiny = g.rada((je_cas, "then"), napis(spoj(spoj(cislo(g.fce("FFloor", A=cas)), ":"), minuty), -850.0, 2.4), napis("N = posunout čas", -800.0, 1.2, "(R=0.75,G=0.75,B=0.75,A=1.0)"))
+    g.rada([hodiny, (je_cas, "else")], auto, u("HUD.DrawTextureSimple", Texture=cislik.get_path_name(), ScreenX=g.minus(stred_x, g.krat(zoom, 140.0)),
                       ScreenY=g.minus(stred_y, g.krat(zoom, 140.0)), Scale=g.krat(zoom, 280 / 1024)),
            rucicka, napis(cislo(g.fce("Round", A=kmh)), -8.0, 2.6), napis("km/h", 34.0, 0.8, "(R=0.75,G=0.75,B=0.75,A=1.0)"),
            napis(zarazeno, 84.0, 1.4, "(R=1.0,G=0.45,B=0.12,A=1.0)"))

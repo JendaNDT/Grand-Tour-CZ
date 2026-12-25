@@ -4,7 +4,7 @@
 
 Vymodeluje 64 polí fasády (okna se šambránou, výklady, vrata, kostelní okna…) podle fasady/atlas.json, vyfotí je zepředu
 a uloží do vystup/fasady: barvu, normálovou mapu a vlastnosti (červená = zastínění, zelená = drsnost, modrá = kolik barvy
-omítky se má na dané místo použít). Vedle toho vyrobí i opakovatelnou cihlovou zeď. Vše je vymyšlené, žádný skutečný dům.
+omítky se má na dané místo použít) a svit (jak okna a výklady vypadají v noci, když se za nimi svítí). Vedle toho vyrobí i opakovatelnou cihlovou zeď. Vše je vymyšlené, žádný skutečný dům.
 """
 import json
 import math
@@ -38,6 +38,13 @@ LATKY = {
     "plech": ((176, 180, 180), .6, .45), "plech_tmavy": ((140, 144, 146), .6, .45), "vrata": ((196, 198, 196), .25, .45),
     "cihla1": ((150, 78, 58), 0, .86), "cihla2": ((136, 66, 48), 0, .86), "cihla3": ((164, 92, 68), 0, .86), "cihla4": ((120, 58, 46), 0, .86), "malta": ((158, 150, 138), 0, .92),
     "vitraz1": ((46, 60, 78), 0, .1), "vitraz2": ((70, 62, 52), 0, .1), "vitraz3": ((60, 74, 66), 0, .1),
+}
+
+# Jak látka vypadá v noci, když se za ní svítí (sRGB). Co tu není, nesvítí. Která okna zrovna svítí, vybírá až materiál v Unrealu.
+SVIT = {
+    "sklo": (206, 160, 98), "sklo_svetle": (228, 186, 122), "sklo_tmave": (122, 88, 52),
+    "zaclona": (250, 222, 176), "zaclona_stin": (220, 188, 140), "zaves": (150, 80, 44), "zaves_stin": (104, 54, 30), "roleta": (178, 140, 92),
+    "vyloha": (212, 174, 116), "vyloha_svetla": (255, 232, 188), "zbozi1": (172, 84, 58), "zbozi2": (216, 184, 106), "zbozi3": (106, 132, 102), "zbozi4": (228, 220, 206),
 }
 
 
@@ -503,6 +510,8 @@ def nastav_latky(ktera):
         s.new(svit.outputs[0], konec.inputs[0])
         if ktera == "barva":
             svit.inputs[0].default_value = (*linearne(barva), 1)
+        elif ktera == "svit":
+            svit.inputs[0].default_value = (*linearne(SVIT.get(jmeno, (0, 0, 0))), 1)
         elif ktera == "vlastnosti":     # R se doplní zastíněním
             svit.inputs[0].default_value = (0, drsnost, omitka, 1)
         elif ktera == "zastineni":
@@ -527,8 +536,8 @@ def vyfot(cil, stred, strana, rozliseni, ktera):
     kamera = sc.camera
     kamera.data.ortho_scale = strana
     kamera.location = (stred[0], -10, stred[1])
-    sc.render.resolution_x = sc.render.resolution_y = rozliseni // 2 if ktera == "zastineni" else rozliseni      # zastínění je měkké
-    sc.view_settings.view_transform = "Standard" if ktera == "barva" else "Raw"
+    sc.render.resolution_x = sc.render.resolution_y = rozliseni // 2 if ktera in ("zastineni", "svit") else rozliseni      # tady ostrost není poznat
+    sc.view_settings.view_transform = "Standard" if ktera in ("barva", "svit") else "Raw"
     sc.cycles.samples = 32 if ktera == "zastineni" else 16
     sc.render.filepath = str(cil)
     nastav_latky(ktera)
@@ -575,6 +584,7 @@ def hlavni():
     for ktera in ("barva", "vlastnosti", "zastineni", "normala"):
         vyfot(VYSTUP / f"fasada_{ktera}.png", (N * P / 2, N * P / 2), N * P, ROZLISENI, ktera)
         vyfot(VYSTUP / f"cihla_{ktera}.png", (40 + P / 2, P / 2), P, 1024, ktera)
+    vyfot(VYSTUP / "fasada_svit.png", (N * P / 2, N * P / 2), N * P, ROZLISENI, "svit")
     print("HOTOVO", VYSTUP)
 
 

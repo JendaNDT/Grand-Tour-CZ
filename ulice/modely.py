@@ -4,6 +4,7 @@ Všechno se počítá, nic se nestahuje. Výsledek je ve vystup/ulice: ulice.glb
 a T_spz.png. Zaparkovaná auta dělá ulice/auta.py, dopravní značky ulice/znacky.py.
 Metry; x = kam model míří (rameno lampy k silnici, sedící na lavičce), y = doprava, z = nahoru.
 Barva je v bodech modelu, drsnost a kovovost místo souřadnic obrázku. Všem modelům tak stačí jeden materiál.
+Sklo, které v noci svítí, má ke kovovosti přičtený dvojnásobek čísla žárovky. Kde a jak silně lampa svítí, je v ulice.json u "svetlo".
 """
 import json
 import math
@@ -24,12 +25,22 @@ SPZ = 4, 16                 # sloupců a řad značek v obrázku, stejně jako S
 # povrch: (barva, drsnost, kovovost)
 ZINEK, GRAFIT, LITINA = ((148, 153, 156), .48, .75), ((58, 62, 65), .5, .4), ((26, 32, 30), .46, .35)
 SKLO, DIFUZOR = ((226, 220, 202), .22, 0), ((232, 234, 230), .3, 0)
+# Barva světla (sRGB). Data města druh zdroje neuvádějí, je to odhad: hlavní ulice a parky mají bílé ledky, vedlejší oranžový sodík.
+ZAROVKY = {"ledka": (255, 222, 184), "sodik": (255, 172, 92), "lucerna": (255, 200, 136)}
 DREVO, PLECH, CERNA = ((116, 82, 54), .72, 0), ((70, 78, 74), .5, .3), ((18, 18, 19), .8, 0)
+
+
+def svitici(sklo, zarovka):
+    return sklo[0], sklo[1], sklo[2] + 2 * (1 + list(ZAROVKY).index(zarovka))
 
 
 class Model:
     def __init__(self):
-        self.casti, self.kolize = [], []
+        self.casti, self.kolize, self.svetlo = [], [], None
+
+    def sviti(self, x, z, zarovka, kandel, uhel, dosah, sklon=-90):
+        """Světlo lampy: místo (m), síla (cd), polovina kuželu (stupně), dosah (m) a sklon (-90 = přímo dolů, -60 = i trochu dopředu)."""
+        self.svetlo = dict(misto=[round(x, 3), 0, round(z, 3)], zarovka=zarovka, kandel=kandel, uhel=uhel, dosah=dosah, sklon=sklon)
 
     def pridej(self, body, normaly, troj, povrch):
         """Trojúhelníky otočí tak, aby koukaly ven podle normál."""
@@ -124,11 +135,12 @@ def _oblouk(x0, z0, x1, z1, bodu=9):
     return np.column_stack([x0 + (x1 - x0) * (1 - np.cos(u)), np.zeros(bodu), z0 + (z1 - z0) * np.sin(u)])
 
 
-def _hlava(m, x, z, delka, sirka, povrch):
+def _hlava(m, x, z, delka, sirka, povrch, zarovka, **svetlo):
     """Ploché svítidlo na konci ramene, světlo míří dolů."""
     m.lat((x - .06, 0, z), (x + delka, 0, z + .03), sirka, .085, povrch, zkos=.028)
     m.lat((x + .02, 0, z + .05), (x + delka * .55, 0, z + .065), sirka * .55, .05, povrch, zkos=.02)
-    m.lat((x + delka * .22, 0, z - .040), (x + delka * .95, 0, z - .018), sirka * .74, .016, DIFUZOR)
+    m.lat((x + delka * .22, 0, z - .040), (x + delka * .95, 0, z - .018), sirka * .74, .016, svitici(DIFUZOR, zarovka))
+    m.sviti(x + delka * .58, z - .06, zarovka, **svetlo)
 
 
 def _patka(m, r, povrch):
@@ -145,7 +157,7 @@ def lampa_silnicni():
     m.lat((-.082, 0, .55), (-.082, 0, .95), .10, .02, ZINEK, (1, 0, 0), .004)          # dvířka
     o = _oblouk(0, 7.2, 1.55, 8.55)
     m.trubka(np.vstack([o, [1.95, 0, 8.62]]), np.linspace(.050, .032, len(o) + 1), ZINEK, 12)
-    _hlava(m, 1.95, 8.63, .72, .30, ZINEK)
+    _hlava(m, 1.95, 8.63, .72, .30, ZINEK, "ledka", kandel=420, uhel=66, dosah=28)
     m.valec_kolize(.11, 7.5)
     return m
 
@@ -157,7 +169,7 @@ def lampa_ulicni():
     m.lat((-.063, 0, .45), (-.063, 0, .80), .08, .016, GRAFIT, (1, 0, 0), .003)
     m.trubka([(0, 0, 5.75), (.32, 0, 5.95), (.72, 0, 6.02)], [.026, .024, .022], GRAFIT, 10)
     m.rotacni([(.044, 5.98), (.044, 6.03), (.0, 6.07)], GRAFIT, stran=12)
-    _hlava(m, .72, 6.03, .56, .24, GRAFIT)
+    _hlava(m, .72, 6.03, .56, .24, GRAFIT, "sodik", kandel=210, uhel=66, dosah=21)
     m.valec_kolize(.085, 6.0)
     return m
 
@@ -172,7 +184,7 @@ def _lucerna(m, x, z, k=1.0):
         j = (i + 1) % hran
         n = np.cross(dole[j] - dole[i], nahore[i] - dole[i])
         n = n if n @ (dole[i] - [x, 0, z + .05 * k]) > 0 else -n
-        m.pridej([dole[i], dole[j], nahore[j], nahore[i]], np.tile(n, (4, 1)), [(0, 1, 2), (0, 2, 3)], SKLO)
+        m.pridej([dole[i], dole[j], nahore[j], nahore[i]], np.tile(n, (4, 1)), [(0, 1, 2), (0, 2, 3)], svitici(SKLO, "lucerna"))
         m.trubka([dole[i], nahore[i]], .010 * k, LITINA, 6)
         for a, b in ((dole[i], dole[j]), (nahore[i], nahore[j])):
             m.trubka([a, b], .013 * k, LITINA, 6)
@@ -189,6 +201,7 @@ def lampa_historicka():
     m.trubka([(0, -.24, 3.02), (0, .24, 3.02)], .014, LITINA, 8)            # příčka na žebřík
     m.rotacni([(.046, 3.30), (.075, 3.36), (.040, 3.42), (.040, 3.46)], LITINA, stran=16)
     _lucerna(m, 0, 3.45, 1.25)
+    m.sviti(0, 3.8, "lucerna", kandel=95, uhel=79, dosah=16)
     m.valec_kolize(.17, 3.4)
     return m
 
@@ -198,7 +211,8 @@ def lampa_parkova():
     _patka(m, .06, GRAFIT)
     m.trubka([(0, 0, 0), (0, 0, .9), (0, 0, .93), (0, 0, 3.55)], [.060, .058, .044, .038], GRAFIT)
     m.rotacni([(.05, 3.52), (.085, 3.56), (.085, 3.60)], GRAFIT)
-    m.rotacni([(.080, 3.60), (.115, 3.92)], SKLO)
+    m.rotacni([(.080, 3.60), (.115, 3.92)], svitici(SKLO, "ledka"))
+    m.sviti(0, 3.8, "ledka", kandel=60, uhel=79, dosah=15)
     m.rotacni([(.10, 3.915), (.27, 3.92), (.27, 3.94), (.10, 4.0), (0, 4.02)], GRAFIT, stran=28)
     m.valec_kolize(.075, 3.7)
     return m
@@ -209,7 +223,7 @@ def lampa_nastenna():
     m = Model()
     m.lat((.012, 0, -.17), (.012, 0, .17), .14, .024, GRAFIT, (1, 0, 0), .005)
     m.trubka([(.02, 0, -.08), (.35, 0, .10), (.85, 0, .20)], [.026, .024, .021], GRAFIT, 10)
-    _hlava(m, .85, .20, .54, .24, GRAFIT)
+    _hlava(m, .85, .20, .54, .24, GRAFIT, "sodik", kandel=190, uhel=66, dosah=21, sklon=-70)
     return m
 
 
@@ -224,6 +238,7 @@ def lampa_nastenna_historicka():
     m.trubka(np.column_stack([.17 + r * np.cos(w + 2.4), 0 * w, .015 + r * np.sin(w + 2.4)]), .007, LITINA, 6)
     m.trubka([(.66, 0, .12), (.66, 0, .04)], .012, LITINA, 8)
     _lucerna(m, .66, -.66, 1.0)
+    m.sviti(.72, -.42, "lucerna", kandel=85, uhel=72, dosah=16, sklon=-66)
     return m
 
 
@@ -298,10 +313,10 @@ def hlavni():
         m = vyrob()
         cast = m.cast()
         modely[jmeno] = [cast]
-        popis[jmeno] = dict(od=cast[1].min(0)[[0, 2, 1]].round(3).tolist(), do=cast[1].max(0)[[0, 2, 1]].round(3).tolist(), trojuhelniku=len(cast[4]), kolize=m.kolize)
+        popis[jmeno] = dict(od=cast[1].min(0)[[0, 2, 1]].round(3).tolist(), do=cast[1].max(0)[[0, 2, 1]].round(3).tolist(), trojuhelniku=len(cast[4]), kolize=m.kolize) | (dict(svetlo=m.svetlo) if m.svetlo else {})
         print(f"  {jmeno}: {len(cast[4])} trojúhelníků, výška {popis[jmeno]['do'][2]} m")
     glb.zapis(VYSTUP / "ulice.glb", modely, {"ulice": (255, 255, 255)})
-    (VYSTUP / "ulice.json").write_text(json.dumps(dict(jednotky="metry", modely=popis), ensure_ascii=False, indent=1), encoding="utf-8")
+    (VYSTUP / "ulice.json").write_text(json.dumps(dict(jednotky="metry", zarovky=ZAROVKY, modely=popis), ensure_ascii=False, indent=1), encoding="utf-8")
     obrazek_spz()
 
 

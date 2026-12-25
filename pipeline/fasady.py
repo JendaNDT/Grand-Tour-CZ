@@ -166,11 +166,12 @@ class _Sit:
     def __init__(self, pilot):
         self.pilot, self.data = pilot, {}
 
-    def pridej(self, material, body, normala, uv, troj, barva):
+    def pridej(self, material, body, normala, uv, troj, barva, okno=255):
+        """`okno`: náhodné číslo okna 0–254, podle kterého se v noci rozsvítí. Uloží se místo průhlednosti barvy, 255 nesvítí nikdy."""
         x, z = self.pilot.mistni(body[:, 0], body[:, 1])
         b = np.column_stack([x, body[:, 2] - self.pilot.vyska_pocatku_m, z])
         n = np.broadcast_to(np.asarray(normala, float), b.shape)[:, [0, 2, 1]] * [1, 1, -1]
-        self.data.setdefault(material, []).append((b, n, np.asarray(uv, float), np.asarray(troj), np.broadcast_to(np.asarray(barva), b.shape)))
+        self.data.setdefault(material, []).append((b, n, np.asarray(uv, float), np.asarray(troj), np.column_stack([np.broadcast_to(np.asarray(barva), b.shape), np.full(len(b), okno)])))
 
 
 def _do_atlasu(pole, fu, fv):
@@ -210,6 +211,7 @@ class _Dum:
 
     def __init__(self, o, druh_zabaged, plocha, rovna, barva_strechy, v_centru):
         self.nahoda = np.random.default_rng(zlib.crc32(f"{o.id}/{len(o.body)}".encode()))
+        self.okna = np.random.default_rng(zlib.crc32(f"{o.id}/okna".encode()))
         r = self.nahoda
         self.zem, self.okap = zem_domu(o), max(o.atributy["vyska_okapu_m"], 2.2)
         self.v_centru, self.barva_strechy = v_centru, barva_strechy
@@ -383,6 +385,10 @@ def _fasada(sit, dum, okoli, teren, fasada, vlastni, do_ulice, vchodu, souhrn):
                 obchody.append(volba[s, r])
             souhrn[jmeno] = souhrn.get(jmeno, 0) + 1
 
+    cisla = {}
+    for s, r in volba:          # sousední okna bývají z jednoho bytu a rozsvítí se spolu
+        cisla[s, r] = cisla[s - 1, r] if (s - 1, r) in cisla and dum.okna.random() < 0.4 else int(dum.okna.integers(255))
+
     # 4. trojúhelníky
     zdivo, barva = ("cihla", (188, 188, 188)) if dum.styl == "cihla" else ("omitka", dum.omitka)
     for k, s, r, g in casti:
@@ -394,7 +400,7 @@ def _fasada(sit, dum, okoli, teren, fasada, vlastni, do_ulice, vchodu, souhrn):
             else:
                 uv = np.column_stack([b[:, 0], -b[:, 1]])
                 material, odstin = ("kamen", (150, 146, 138)) if r < prvni and dum.styl != "cihla" else (zdivo, barva)
-            sit.pridej(material, k.do_prostoru(b[:, 0] - k.posun, b[:, 1]), k.normala, uv, troj, odstin)
+            sit.pridej(material, k.do_prostoru(b[:, 0] - k.posun, b[:, 1]), k.normala, uv, troj, odstin, cisla.get((s, r), 255))
     return zem
 
 

@@ -9,7 +9,7 @@ _SLOZEK = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}
 
 
 def zapis(cil, modely, materialy, obrazek=None):
-    """modely: {název: [(materiál, body, normály, uv, trojúhelníky[, barvy bodů 0–255]), …]}, materialy: {název: (r, g, b) nebo None = obrázek}"""
+    """modely: {název: [(materiál, body, normály, uv, trojúhelníky[, barvy bodů 0–255, i s průhledností]), …]}, materialy: {název: (r, g, b) nebo None = obrázek}"""
     data, pohledy, pristupy, site, uzly = bytearray(), [], [], [], []
 
     def uloz(pole, cil_typ=None):
@@ -39,7 +39,7 @@ def zapis(cil, modely, materialy, obrazek=None):
                 attributes=dict(POSITION=pristup(body.astype("<f4"), "VEC3", 34962, True),
                                 NORMAL=pristup(normaly.astype("<f4"), "VEC3", 34962),
                                 TEXCOORD_0=pristup(uv.astype("<f4"), "VEC2", 34962))
-                | ({"COLOR_0": pristup(np.column_stack([barvy[0], np.full(len(body), 255)]).astype("u1"), "VEC4", 34962)} if barvy else {}),
+                | ({"COLOR_0": pristup(np.column_stack([barvy[0], np.full((len(body), 4 - np.shape(barvy[0])[1]), 255)]).astype("u1"), "VEC4", 34962)} if barvy else {}),
                 indices=pristup(cisla, "SCALAR", 34963), material=poradi[material]))
         site.append(dict(name=nazev, primitives=primitiva))
         uzly.append(dict(name=nazev, mesh=len(site) - 1))

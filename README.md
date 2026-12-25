@@ -85,7 +85,7 @@ Po ulicích jezdí auta a chodí lidé. Kudy, počítá příprava mapy (`pipeli
 
 Šest křižovatek má semafory pro auta a pro chodce. Že tam ve skutečnosti jsou, je z otevřených dat Plzně (dopravní detektory s číslem křižovatky). Odhad jsou časy zelené a červené, místa sloupků a to, které přechody mají vlastní světla. Modely vyrobí `python ulice/semafory.py`, příprava mapy ho pouští sama.
 
-Jak se auta a lidé chovají, je v jediném souboru `provoz/logika.py`. Do Unrealu ho převede skript `do_unrealu/doprava.py`, který se spouští jako poslední po `auto.py`. Stejný soubor se dá vyzkoušet i bez Unrealu:
+Jak se auta a lidé chovají, je v jediném souboru `provoz/logika.py`. Do Unrealu ho převede skript `do_unrealu/doprava.py`, který se spouští po `auto.py`. Stejný soubor se dá vyzkoušet i bez Unrealu:
 
 ```bash
 python testy/test_provozu.py --minut 3
@@ -99,6 +99,12 @@ Osm různých chodců vyrobí Blender z hráčovy postavy, hotové soubory jsou 
 ```bash
 blender --background --factory-startup --python postava/chodci.py
 ```
+
+## Den a noc
+
+Střídání dne a noci přidá skript `do_unrealu/noc.py`, spouští se jako poslední po `doprava.py`. Slunce jde po obloze jako v Plzni začátkem května, po setmění se rozsvítí lampy, okna, výklady a světla aut. Celý den trvá 48 minut, podržením klávesy N čas běží rychleji.
+
+Kde lampy stojí, je z otevřených dat města. Barva a síla světla jsou odhad, stejně jako to, která okna zrovna svítí.
 
 ## Prohlížení
 
