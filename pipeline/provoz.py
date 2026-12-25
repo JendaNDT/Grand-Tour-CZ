@@ -54,6 +54,8 @@ def pole(doprava, chodci):
         d["TBody"] += _cm(body)
         d["TPrechod"] += [int(i) for i in prechod]
         d["TStranou"] += [round(float(s) * 100) for s in stranou]
+    # Pro zkoušku testy/test_provozu.py: [pruh, kde na něm začíná skutečná stopčára]. Kousek za koncem pruhu, auto zastaví před ní.
+    d["Stopcary"] = [[i, round(u[i]["delka"] * 100 + (dal - u[i].get("stop", 0.0) - 0.1) * 100)] for _, i, dal in doprava.stopcary()]
     # Kde sloupky stojí: v cm a stupních. Do logiky nepatří, staví je do_unrealu/doprava.py.
     d["Semafory"] = [dict(model=s["model"], misto=_cm([*s["misto"], s["z"] - 0.01]), smer=round(s["smer"], 1), skupina=s["skupina"]) for s in doprava.vybaveni.semafory]
     return d

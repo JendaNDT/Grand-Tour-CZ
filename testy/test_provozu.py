@@ -63,14 +63,14 @@ def bezi(data, minut, aut, chodcu, seminko, hrac=True, podrobne=False, bourat=Fa
     start = p.HracPos = p.TBody[p.TOd[p.trasa_hrace]]
     if u_semaforu:
         stred = {}
-        for sl in data["Semafory"]:                              # křižovatka jsou sloupky do 45 m od sebe
-            stred.setdefault(next((m for m in stred if math.hypot(m[0] - sl["misto"][0], m[1] - sl["misto"][1]) < 4500), tuple(sl["misto"])), 0)
+        for sl in data["Semafory"]:                              # křižovatka jsou sloupky do 75 m od sebe
+            stred.setdefault(next((m for m in stred if math.hypot(m[0] - sl["misto"][0], m[1] - sl["misto"][1]) < 7500), tuple(sl["misto"])), 0)
         krizovatka, hrac = Vector(*sorted(stred)[seminko % len(stred)]), False
     p.VuzPos = Vector(start.x, start.y, start.z + 5000)          # hráčovo auto je zatím mimo
     n = Counter()
     rychlost, stani, dvojice, sraz_chodec, uvizla = [], [], {}, {}, {}
     kroku = int(minut * 60 / KROK)
-    semafory = Semafory(p)
+    semafory = Semafory(p, data.get("Stopcary", ()), bourat)
     ujeto = 0.0
     for k in range(kroku):
         cas = k * KROK
@@ -111,13 +111,15 @@ def bezi(data, minut, aut, chodcu, seminko, hrac=True, podrobne=False, bourat=Fa
 class Semafory:
     """Hlídá, že nikdo nevyrazí na červenou a že se u semaforů nic nezasekne. Čas stání si měří sám, nezávisle na logice."""
 
-    def __init__(self, p):
+    def __init__(self, p, stopcary=(), bourat=False):
+        self.bourat = bourat
         self.nejdelsi = max(p.SCyklus, default=0.0)
         self.auto_za, self.chodec_na = [None] * len(p.AStav), [-1] * len(p.CStav)
         self.stoji, self.ceka = {}, {}                           # auto: (úsek, místo, od kdy); chodec: (přechod, od kdy)
         self.na_cervenou, self.zasekle, self.stavy = {}, {}, {}
         self.projelo, self.preslo, self.cekalo = Counter(), Counter(), Counter()
         self.zelena = {}                                         # kdy skupina naposled svítila zeleně
+        self.stopcary, self.pred_carou, self.za_carou = dict(stopcary), {}, {}
 
     def krok(self, p, cas):
         for g, stav in enumerate(p.SStav):
@@ -134,6 +136,9 @@ class Semafory:
                 if p.SStav[g] not in (3, 4):
                     self.na_cervenou.setdefault(("auto", a, int(cas)), f"v {cas:.0f}. s, pruh {u}, skupina {g}, světlo {p.SStav[g]}, rychlost {p.AV[a]:.0f}")
             self.auto_za[a] = misto
+            if p.AV[a] < 2 and not p.ASmi[a] and self.stopcary.get(u, 1e9) - p.AS[a] < 520:      # čeká první u skutečné stopčáry, předek je 2,2 m před středem
+                mezera = self.stopcary[u] - p.AS[a] - 220
+                (self.pred_carou if mezera >= 0 else self.za_carou)[a, u, int(cas) // 20] = mezera / 100
             s = self.stoji.get(a)
             if s is None or s[0] != u or p.AS[a] - s[1] > 100:
                 self.stoji[a] = u, p.AS[a], cas
@@ -155,6 +160,8 @@ class Semafory:
             pred = p.TPrechod[p.index_trasy(t, jazyk.floor(p.CS[c] + 0.5 + 2.8 * p.CSmer[c]))]
             if pred < 0 or p.PSemafor[pred] < 0 or p.CV[c] > 10 or na >= 0:
                 self.ceka.pop(c, None)
+            elif self.bourat and self.zatarasen(p, pred):         # hráč naboural auto a další za ním uvázlo na přechodu: přes něj se jít nedá
+                self.ceka.pop(c, None)
             else:
                 od = self.ceka.setdefault(c, (pred, cas))[1]
                 self.cekalo[p.PSemafor[pred]] += abs(cas - od - 1) < KROK / 2
@@ -164,9 +171,21 @@ class Semafory:
             if stav == 3:
                 self.zelena[g] = cas
 
+    @staticmethod
+    def zatarasen(p, prechod):
+        """Stojí na přechodu auto?"""
+        for a in range(len(p.AStav)):
+            if p.AStav[a] == 1 and p.AV[a] < 5:
+                u = p.AUsek[a]
+                for k in range(p.UPrechodOd[u], p.UPrechodOd[u] + p.UPrechodN[u]):
+                    if p.PrechodC[k] == prechod and -350 < p.PrechodS[k] - p.AS[a] <= 390:
+                        return True
+        return False
+
     def chyby(self, p):
         """Co u semaforů nebylo v pořádku, jako seznam vět."""
-        ven = [f"na červenou {x[0]} {x[1]}: {popis}" for x, popis in self.na_cervenou.items()] + [f"zaseklo se {x[0]} {x[1]}: {popis}" for x, popis in self.zasekle.items()]
+        ven = [f"auto {a} stojí v {t * 20}. s na stopčáře, pruh {u}, {-d:.1f} m za jejím začátkem" for (a, u, t), d in self.za_carou.items()]
+        ven += [f"na červenou {x[0]} {x[1]}: {popis}" for x, popis in self.na_cervenou.items()] + [f"zaseklo se {x[0]} {x[1]}: {popis}" for x, popis in self.zasekle.items()]
         for g, stavy in self.stavy.items():
             if stavy != ({1, 3} if p.SChodci[g] else {1, 2, 3, 4}):
                 ven.append(f"skupina {g} se nestřídá, ukázala jen {sorted(stavy)}")
@@ -174,19 +193,19 @@ class Semafory:
 
 
 def _hrac(p, faze, k):
-    """Hráč: jde po chodníku, stoupne si před auto, sedne do auta a popojíždí, zase jde."""
-    p.HracRidi = faze == 2
-    if faze in (0, 3):
-        i = int(p.Cas * 1.5) % p.TN[p.trasa_hrace]
-        p.HracPos = p.TBody[p.TOd[p.trasa_hrace] + i]
-        p.HracVel = Vector(100.0, 0.0, 0.0)
-    elif faze == 1 and k % 1350 == 0 or faze == 2 and k % 1350 == 0:
+    """Hráč: jde po chodníku, stoupne si před auto, sedne do auta a popojíždí, zase jde. Když na silnici není místo, jde po chodníku dál."""
+    if faze in (1, 2) and k % 1350 == 0:
         u = max(range(len(p.UOd)), key=lambda u: (not p.USpojka[u] and p.UN[u] > 40) / (1 + jazyk.delka2d(p.bod_useku(u, p.UL[u] / 2) - p.HracPos)))
         p.usek_hrace, p.s_hrace = u, p.UL[u] / 2
         volno = p.UPosledni[u] < 0 or all(abs(p.AS[a] - p.s_hrace) > 1500 for a in range(len(p.AS)) if p.AStav[a] == 1 and p.AUsek[a] == u)
         if not volno:
             p.s_hrace = None
-    if faze in (1, 2) and p.s_hrace is not None:
+    p.HracRidi = faze == 2 and p.s_hrace is not None
+    if faze in (0, 3) or p.s_hrace is None:
+        i = int(p.Cas * 1.5) % p.TN[p.trasa_hrace]
+        p.HracPos = p.TBody[p.TOd[p.trasa_hrace] + i]
+        p.HracVel = Vector(100.0, 0.0, 0.0)
+    else:
         u = p.usek_hrace
         b, q = p.bod_useku(u, p.s_hrace), p.bod_useku(u, p.s_hrace - 60)
         if faze == 1:
@@ -196,7 +215,7 @@ def _hrac(p, faze, k):
             p.s_hrace += v * KROK
             p.VuzPos, p.VuzSmer = b, jazyk.smer2d(b - q)
             p.VuzVel, p.HracPos = p.VuzSmer * v, b
-    if faze not in (2,):
+    if not p.HracRidi:
         p.VuzPos, p.VuzVel = Vector(p.HracPos.x, p.HracPos.y, p.HracPos.z + 5000), Vector()
 
 
@@ -281,6 +300,9 @@ def main():
     print("Řady aut a počty na přechodech sedí." if rady == 0 else f"Řady aut nebo počty na přechodech nesedí ({rady}).")
     spatne = semafory.chyby(p)
     print(f"Semafory: skupin {len(p.SStav)}, projelo {sum(semafory.projelo.values())} aut, přešlo {sum(semafory.preslo.values())} chodců, na zelenou jich čekalo {sum(semafory.cekalo.values())}.")
+    if semafory.pred_carou:
+        d = sorted(semafory.pred_carou.values())
+        print(f"U skutečných stopčar zastavilo {len(d)} aut na {len({u for _, u, _ in semafory.pred_carou})} pruzích, předkem {d[0]:.1f} až {d[-1]:.1f} m před čarou, v polovině případů do {d[len(d) // 2]:.1f} m.")
     print("Na červenou nikdo nejel ani nešel a nic se nezaseklo." if not spatne else "Chyby u semaforů:\n  " + "\n  ".join(spatne[:20]))
     ok = auta == 0 and chodci == 0 and rady == 0 and not spatne and (uvizla == 0 or v.bourat) and cisla["ujeto km"] > v.minut
     print("Provoz je v pořádku." if ok else "V provozu je chyba.")

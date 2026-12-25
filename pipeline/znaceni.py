@@ -1,7 +1,9 @@
 """Co leží na zemi navrch: bílé značení, asfalt na mostech, tramvajové a železniční koleje, vzor dlažby na náměstí.
 
-Všechno je jen vidět, kolize tyhle tenké vrstvy nemají. Kde přesně ve skutečnosti přechody a čáry jsou, otevřená data
-neříkají: rozmístění je odhad podle šířky ulice, směru provozu a tvaru křižovatek. Rozměry jsou podle českých předpisů.
+Všechno je jen vidět, kolize tyhle tenké vrstvy nemají. Přechody, stopčáry, dělicí čáry, vodicí čáry, stíny, žluté čáry a část
+šipek leží tam, kde je vede město v otevřených datech (vodorovne.py). Šířky vozovek jsou ale jen odhad: co z čar padne mimo ně,
+se ořízne, vodicí čáry a stopčáry se přitáhnou k našemu obrubníku. Odhad jsou čáry parkovacích míst a místa bez čar, kde se
+přechází vedlejší ulice. Rozměry čar jsou podle TP 133.
 Souřadnice jsou místní metry: x = východ, y = jih.
 """
 import numpy as np
@@ -9,14 +11,18 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import substring, unary_union
 
-from . import povrchy, vozovky
+from . import povrchy, vodorovne, vozovky
 from .povrchy import POVRCHY, STRED_MESTA, V_ROVINE, _plochy, _uzavri, mistni
 
-BILA, SPARA, OCEL = (208, 207, 201), (52, 51, 49), (150, 146, 140)
+BILA, ZLUTA, SPARA, OCEL = (208, 207, 201), (205, 160, 38), (52, 51, 49), (150, 146, 140)
 MATERIALY = ("asfalt", "cara", "kov", "kostky", "koleje")
 NAD_ZEMI = {"asfalt": 0.005, "kostky": 0.004, "koleje": 0.012, "kov": 0.009, "cara": 0.009}     # metry; na mostě přijde ještě asfalt pod to
 CARA, PREKOP = 0.125, 0.5                # tloušťka čáry a pruhu přechodu
 PRECHOD = 3.0                            # délka přechodu ve směru jízdy
+STOPCARA = 0.5                           # tloušťka stopčáry
+OD_OBRUBNIKU = 0.35                      # kam se přitáhne vodicí čára, která podle dat vychází mimo naši vozovku
+NEJDAL = 4.0                             # čáru, která je od naší vozovky dál, nekreslíme: vede po silnici, kterou mapa nemá
+V_KRIZOVATCE = 20.0                      # blíž u křižovatky má přerušovaná čára V2b kratší čárky (na snímku sedí u 31 ze 40 čar)
 ROZCHOD = 1.435
 OSY_KOLEJI = 4.9                         # vzdálenost sousedních kolejí na nádraží
 KOLEJOVE_POLE = 2.9                      # šířka pásu se štěrkem a pražci
@@ -81,9 +87,16 @@ class Znaceni:
         self.na_mostech = unary_union([g for _, g in plochy.vozovka_na_mostech] or [Polygon()])
         self.jizdni = unary_union([self.vozovka, plochy.podle_druhu["vozovka_kostky"]])
         self.krizovatky, _ = povrchy.uzly(plochy.osy)
-        self._konce(domy)
+        self.data = vodorovne.nacti(pilot)
+        self.silnice = unary_union([self.jizdni, self.na_mostech])
+        self.skutecne, self.kraje = [], []       # tvary podle dat, odhad se jim vyhne; vodicí čáry zvlášť
+        self._konce()
         self._prechody()
-        self._delici_cary(domy)
+        self._mista_bez_car()
+        self._stopcary()
+        self._podelne()
+        self._stiny_a_sipky()
+        self.skutecne = unary_union(self.skutecne)
         self._parkovani()
         self._parkoviste()
         self._koleje(linie)
@@ -92,16 +105,16 @@ class Znaceni:
             self.tvary.append(("asfalt", g, POVRCHY["vozovka"][1], 0.0, True))
 
     def mimo_vozovku(self):
-        """Plocha bílých čar, které neleží na asfaltu."""
-        smi = unary_union([self.vozovka, self.na_mostech, self.plochy.podle_druhu.get("parkoviste", Polygon())]).buffer(0.01)
-        bile = np.array([t[1] for t in self.tvary if t[0] == "cara" and t[2] == BILA], dtype=object)
+        """Plocha bílých a žlutých čar, které neleží na vozovce."""
+        smi = unary_union([self.silnice, self.plochy.podle_druhu.get("parkoviste", Polygon())]).buffer(0.01)
+        bile = np.array([t[1] for t in self.tvary if t[0] == "cara" and t[2] in (BILA, ZLUTA)], dtype=object)
         shapely.prepare(smi)
         venku = bile[~shapely.contains(smi, bile)]
         return float(shapely.area(shapely.difference(venku, smi)).sum())
 
     # ------------------------------------------------------------ křižovatky
 
-    def _konce(self, domy):
+    def _konce(self):
         """U každého konce ulice zjistí, jestli tam je křižovatka a jak daleko od ní už má vozovka běžnou šířku."""
         osy = self.plochy.osy
         for o in osy:
@@ -126,43 +139,187 @@ class Znaceni:
                         o["volno"][konec] = float(t)
                         break
 
+    def _ulice_v(self, bod, napric, nejdal):
+        """Ulice, kterou úsečka `napric` kříží nejblíž bodu: (ulice, bod na její ose, směr osy, vzdálenost od `bod`) nebo None."""
+        nej, dosah = None, LineString([bod - napric * nejdal, bod + napric * nejdal])
+        for o in self.plochy.osy:
+            if o["cara"].distance(Point(bod)) > nejdal:
+                continue
+            for q in shapely.get_parts(o["cara"].intersection(dosah)):
+                if q.is_empty:
+                    continue
+                q = np.array(q.centroid.coords[0])
+                v = _bod(o["cara"], o["cara"].project(Point(q)))[1][0]
+                d = np.hypot(*(q - bod))
+                if abs(napric @ v) < 0.5 and (nej is None or d < nej[3]):
+                    nej = o, q, v, d
+        return nej
+
     def _prechody(self):
-        """Přechody přes ulice u křižovatek, kde je na obou stranách chodník."""
+        """Přechody z dat města. Těch pár, které v nich chybí, je v pilot.json podle leteckého snímku."""
+        useky = [(np.array(c.coords[0]), np.array(c.coords[-1]), kod) for kod in ("V7a", "V7b") for c in vodorovne.cary(self.data, kod)]
+        useky += [(np.array(q["od"], float), np.array(q["do"], float), "V7a") for q in self.pilot.prechody]
+        skupiny, self.prechodu_mimo = [], 0
+        for a, b, kod in useky:                                        # dvě půlky s ostrůvkem uprostřed jsou jeden přechod
+            u, stred = (b - a) / np.hypot(*(b - a)), (a + b) / 2
+            ulice = self._ulice_v(stred, u, 5.5)
+            if ulice is None:
+                self.prechodu_mimo += 1
+                continue
+            o, q, v, _ = ulice
+            g = next((g for g in skupiny if g["kod"] == kod and np.hypot(*(g["q"] - q)) < 3.0 and abs(g["u"] @ u) > 0.9), None)
+            if g is None:
+                skupiny.append(g := dict(kod=kod, q=q, v=v, u=u, useky=[]))
+            g["useky"].append(sorted(((a - g["q"]) @ g["u"], (b - g["q"]) @ g["u"])))
+        pruhy, okoli = [], []
+        for g in skupiny:
+            q, u, v = g["q"], g["u"], g["v"]
+            pres = np.array([-u[1], u[0]])
+            pres = pres * np.sign(pres @ v)                            # kolmo na přechod, zhruba ve směru ulice
+            vpravo, vlevo = _prurez(self.silnice, q, u)
+            od, do = min(k[0] for k in g["useky"]), max(k[1] for k in g["useky"])
+            od, do = (-vlevo if od - 1.5 < -vlevo else od), (vpravo if do + 1.5 > vpravo else do)       # od obrubníku k obrubníku
+            useky = [(od, do)]
+            if len(g["useky"]) > 1 and vpravo + vlevo > max(k[1] for k in g["useky"]) - min(k[0] for k in g["useky"]) - 1.5:
+                hrany = sorted(g["useky"])                             # na užší vozovce místo na ostrůvek není a přechod vede vcelku
+                useky = [(od if i == 0 else k[0], do if i == len(hrany) - 1 else k[1]) for i, k in enumerate(hrany)]
+            for a, b in useky:
+                if b - a < 1.2:
+                    continue
+                if g["kod"] == "V7b":                                  # místo pro přecházení: jen přerušované čáry po stranách
+                    pruhy += [c for z in (1, -1) for c in _carkovana(LineString([q + u * a + pres * z * (PRECHOD / 2 + 0.2), q + u * b + pres * z * (PRECHOD / 2 + 0.2)]), 0.1, b - a - 0.1, 0.5, 0.5, 0.25)]
+                    continue
+                rozestup = 2 * PREKOP / abs(u[0] * v[1] - u[1] * v[0])
+                s = np.arange(a + PREKOP * 1.1, b - PREKOP * 1.1 + 1e-6, rozestup)
+                s += (b - PREKOP * 1.1 - s[-1]) / 2
+                pruhy += list(_obdelnik(q + u * s[:, None], np.tile(v, (len(s), 1)), PRECHOD / abs(pres @ v), PREKOP))
+            okoli.append(_pas(LineString([q + u * (od - 0.5), q + u * (do + 0.5)]), PRECHOD + 1.0))
+            g["useky"] = [(q + u * od, q + u * do)]
+        self.plochy_prechodu = unary_union(okoli) if okoli else Polygon()
+        self._z_dat(pruhy, okoli=0.0)
+        self._cesty_pres(skupiny)
+
+    def _cesty_pres(self, skupiny):
+        """Kudy se po přechodech jde od chodníku k chodníku. Dvě poloviny silnice se přecházejí naráz, když mapa mezi nimi ostrůvek nemá.
+
+        `prechody`: místa na ose ulice, `cesty`: [(začátek, konec)] na obrubnících.
+        """
+        rady = []
+        for g in sorted(skupiny, key=lambda g: tuple(g["q"])):
+            a, b = g["useky"][0]
+            u = (b - a) / np.hypot(*(b - a))
+            for r in rady:
+                s, kolmo = (np.array([a, b]) - r["a"]) @ r["u"], np.array([-r["u"][1], r["u"][0]])
+                if abs(u @ r["u"]) > 0.95 and np.abs((np.array([a, b]) - r["a"]) @ kolmo).max() < 2.0 and s.min() < r["konec"] + 5 and s.max() > r["zacatek"] - 5:
+                    r["zacatek"], r["konec"] = min(r["zacatek"], s.min()), max(r["konec"], s.max())
+                    break
+            else:
+                rady.append(dict(a=a, u=u, zacatek=0.0, konec=np.hypot(*(b - a))))
+        self.cesty, self.prechodu_bez_brehu = [], 0
+        kraj, uvnitr = self.silnice.boundary, self.silnice.buffer(-0.3)
+        for r in rady:
+            konce = []
+            for z, s in ((-1, r["zacatek"]), (1, r["konec"])):
+                b = r["a"] + r["u"] * s
+                rovne = [np.array(c) for g in shapely.get_parts(LineString([b - r["u"] * z * 1.5, b + r["u"] * z * 3.0]).intersection(kraj)) if g.geom_type == "Point" for c in g.coords]
+                if rovne:
+                    konce.append(min(rovne, key=lambda c: np.hypot(*(c - b))))
+                else:                                                  # rovně k obrubníku je daleko: na nejbližší, třeba na ostrůvek
+                    c = np.array(shapely.shortest_line(Point(b), kraj).coords[-1])
+                    konce.append(c if np.hypot(*(c - b)) < 6.0 else None)
+            if any(c is None for c in konce):
+                self.prechodu_bez_brehu += 1
+                continue
+            u = konce[1] - konce[0]
+            for c in shapely.get_parts(LineString(konce).intersection(uvnitr)):       # skutečný ostrůvek přechod rozdělí
+                if c.geom_type == "LineString" and c.length > 1.0:
+                    v = u / np.hypot(*u) * 0.3
+                    self.cesty.append((np.array(c.coords[0]) - v, np.array(c.coords[-1]) + v))
+        self.prechody = []
+        for a, b in self.cesty:
+            cara = LineString([a, b])
+            osa = [q for o in self.plochy.osy for q in shapely.get_parts(o["cara"].intersection(cara)) if q.geom_type == "Point"]
+            stred = min(osa, key=lambda q: q.distance(cara.centroid), default=cara.centroid)
+            self.prechody.append(stred.coords[0])
+            self.plochy.snizene += [(*a, PRECHOD / 2 + 0.3), (*b, PRECHOD / 2 + 0.3)]
+        self.prechody = np.array(self.prechody).reshape(-1, 2)
+
+    def _mista_bez_car(self):
+        """Odhad: konce ulic, kde je na obou stranách chodník a vozovka se přechází, i když tam čáry nejsou. Obrubník je tam snížený."""
         p = self.plochy
         chodniky = unary_union([p.podle_druhu[d] for d in ("chodnik", "chodnik_centrum") if d in p.podle_druhu])
         shapely.prepare(chodniky)
-        mista, hotove, pruhy = [], [], []
+        mista, hotove = [], []
         for o in p.osy:
             if o["kostky"] or not o["nazev"] or (o["hlavni"] and o["smer"]) or o["cara"].length < 34:
                 continue
             for konec in (0, 1):
                 if 0 < o["volno"][konec] < 17:
                     mista.append((-o["cara"].length, o, konec))
-        self.stopcary = []
         for _, o, konec in sorted(mista, key=lambda m: (m[0], m[2])):
             g = o["cara"]
             t = o["volno"][konec] + 0.5 + PRECHOD / 2
             b, v = _bod(g, t if konec == 0 else g.length - t)
-            b, v = b[0], v[0] * (1 if konec else -1)                       # směr jízdy ke křižovatce
+            b, v = b[0], v[0]
             vpravo = np.array([-v[1], v[0]])
             w = _prurez(self.jizdni, b, vpravo)
             if not 2 < min(w) or sum(w) > o["sirka"] + 2.6 or Point(b).within(self.na_mostech):
                 continue
             if not all(chodniky.contains(Point(b + vpravo * z * (q + 0.8))) for z, q in zip((1, -1), w)):
                 continue
-            if any(np.hypot(*(b - h)) < 14 for h in hotove):
+            if any(np.hypot(*(b - h)) < 14 for h in [*self.prechody, *hotove]):
                 continue
             hotove.append(b)
-            q = np.arange(-w[1] + PREKOP * 0.9, w[0] - PREKOP * 0.6, 2 * PREKOP)
-            q += (w[0] - PREKOP * 0.9 - q[-1]) / 2
-            pruhy += list(_obdelnik(b + vpravo * q[:, None], np.tile(v, (len(q), 1)), PRECHOD, PREKOP))
             for z, s in zip((1, -1), w):
                 p.snizene.append((*(b + vpravo * z * s), PRECHOD / 2 + 0.3))
-            if o["krizi_hlavni"][konec]:
-                self.stopcary += list(_obdelnik(b - v * (PRECHOD / 2 + 1.2) + vpravo * w[0] / 2, vpravo, w[0] - 0.4, 0.5))
-        self.prechody = np.array(hotove).reshape(-1, 2)
-        self._ulozit("cara", pruhy + self.stopcary, self.vozovka)
-        self.u_prechodu = shapely.union_all(shapely.points(self.prechody).tolist() or [Polygon()]).buffer(4.2)
+        self.mista_bez_car = np.array(hotove).reshape(-1, 2)
+        self.u_prechodu = unary_union([self.plochy_prechodu.buffer(2.2), *(Point(b).buffer(4.2) for b in hotove)])
+
+    def _stopcary(self):
+        """Stopčáry z dat. Každá patří ke směru jízdy, který před ní zastavuje; která leží mimo naši vozovku, posune se na ni podél sebe.
+
+        `stopcary`: [dict(cara, smer)], `cara` jde napříč pruhem prostředkem čáry, `smer` je směr jízdy.
+        """
+        self.stopcary, self.stopcar_mimo, self.stopcar_posunuto = [], 0, 0
+        moznosti = []
+        for c in vodorovne.cary(self.data, "V5"):
+            a, b = np.array(c.coords[0]), np.array(c.coords[-1])
+            u, stred = (b - a) / np.hypot(*(b - a)), (a + b) / 2
+            ulice = self._ulice_v(stred, u, 8.0)
+            if ulice is None:
+                self.stopcar_mimo += 1
+                continue
+            o, q, v, d = ulice
+            smer = v * (o["smer"] or self._ke_krizovatce(o, q, stred, v))
+            moznosti.append((d, u, smer, o, q, c))
+        for d, u, smer, o, q, c in sorted(moznosti, key=lambda m: m[0]):
+            kus = max(shapely.get_parts(c.intersection(self.silnice)), key=lambda k: k.length, default=None)
+            dal = [s for s in self.stopcary if s["smer"] @ smer > 0.8 and np.hypot(*(s["q"] - q)) < 25]
+            if kus is None or kus.length < 2.4:                        # „nesedí“: stejně daleko od křižovatky, ale přes náš jízdní pruh
+                if dal:
+                    self.stopcar_mimo += 1                             # tenhle směr už svou čáru má, druhá patří pruhu, který mapa nemá
+                    continue
+                u = u * np.sign(u @ np.array([-smer[1], smer[0]]))
+                w, vlevo = _prurez(self.silnice, q, u)
+                kus = LineString([q + u * (0.2 if not o["smer"] else 0.2 - vlevo), q + u * (min(w, 8.0) - 0.2)])
+                self.stopcar_posunuto += 1
+            self.stopcary.append(dict(cara=kus, smer=smer, q=q))
+        self._z_dat([_pas(s["cara"], STOPCARA) for s in self.stopcary], okoli=0.1)
+
+    def _ke_krizovatce(self, ulice, q, stred, v):
+        """Kterým směrem se jede přes stopčáru v obousměrné ulici: před ní je přechod nebo křižovatka blíž než za ní. Jinak se jezdí vpravo."""
+        g = ulice["cara"]
+        s, dal = g.project(Point(q)), {1: [99.0], -1: [99.0]}
+        for konec, z in ((0, -1), (1, 1)):
+            if ulice["volno"][konec]:
+                dal[z].append((s if z < 0 else g.length - s) - ulice["volno"][konec] / 2)
+        for c in self.cesty:
+            for b in shapely.get_parts(g.intersection(LineString(c))):
+                if b.geom_type == "Point":
+                    d = g.project(b) - s
+                    dal[1 if d > 0 else -1].append(abs(d))
+        rozdil = min(dal[-1]) - min(dal[1])
+        return (1 if rozdil > 0 else -1) if abs(rozdil) > 5 else (1 if (stred - q) @ np.array([-v[1], v[0]]) > 0 else -1)
 
     # ------------------------------------------------------------ čáry
 
@@ -178,46 +335,126 @@ class Znaceni:
         for g in [*tvary[cele], *(c for g in orez for c in _plochy(g, 0.01))]:
             self.tvary.append((material, g, barva, natoceni, na_moste))
 
-    def _delici_cary(self, domy):
-        """Čáry mezi jízdními pruhy a na krajích hlavních silnic."""
-        cary, osy = [], self.plochy.osy
-        for o in osy:
-            g, (od, do) = o["cara"], o["volno"]
-            if o["kostky"] or g.length - od - do < 9:
+    def _z_dat(self, tvary, okoli=0.2, barva=BILA, zbytek=0.35, na_moste=None):
+        """Uloží skutečné značení. `okoli` = jak daleko od přechodů má skončit, `na_moste` = jen na mostech, jen na zemi, nebo (None) podle místa."""
+        smi = self.silnice.buffer(-0.05)
+        if okoli:
+            smi = smi.difference(self.plochy_prechodu.buffer(okoli - 0.5))
+        pred = len(self.tvary)
+        if na_moste is not True:
+            self._ulozit("cara", tvary, smi if na_moste is False else smi.difference(self.na_mostech), barva, zbytek=zbytek)
+        if na_moste is not False:
+            self._ulozit("cara", tvary, smi.intersection(self.na_mostech), barva, na_moste=True, zbytek=zbytek)
+        self.skutecne += [t[1] for t in self.tvary[pred:]]
+
+    def _na_zemi_a_na_mostech(self, cary):
+        """Rozdělí čáry podle toho, kde leží. Co vede pod mostem napříč, patří silnici dole."""
+        zem, mosty = [], []
+        for c in cary:
+            for m, g in self.plochy.vozovka_na_mostech:
+                for kus in shapely.get_parts(c.intersection(g)):
+                    if kus.geom_type != "LineString" or kus.length < 0.1:
+                        continue
+                    osa, stred = mistni(self.pilot, m.osa), kus.interpolate(0.5, True)
+                    if abs(_bod(osa, osa.project(stred))[1][0] @ _bod(kus, kus.length / 2)[1][0]) > 0.7:
+                        mosty.append(kus)
+                        c = c.difference(g.buffer(1e-6))
+            zem += [k for k in shapely.get_parts(c) if k.geom_type == "LineString" and k.length > 0.1]
+        return zem, mosty
+
+    def _k_obrubniku(self, cary, od_kraje=OD_OBRUBNIKU):
+        """Čáry, které vedou podél obrubníku. Kde podle dat vycházejí mimo naši vozovku, posunou se na její kraj: (na místě, posunuté)."""
+        uvnitr, na_miste, posunute = self.silnice.buffer(-od_kraje), [], []
+        shapely.prepare(uvnitr)
+        for c in cary:
+            s = np.linspace(0, c.length, max(int(c.length / 0.5), 1) + 1)
+            b = shapely.get_coordinates(shapely.line_interpolate_point(c, s))
+            venku = ~shapely.contains_xy(uvnitr, *b.T)
+            d = shapely.distance(uvnitr, shapely.points(b))
+            if venku.any():
+                b[venku] = shapely.get_coordinates(shapely.shortest_line(uvnitr, shapely.points(b[venku])))[::2]
+            krok = np.hypot(*np.diff(b, axis=0).T)
+            ok = (d < NEJDAL)[1:] & (d < NEJDAL)[:-1] & (krok < 1.3) & (krok > 0.05)
+            presne = ~(venku[1:] | venku[:-1])
+            for ktere, kam, aspon in ((ok & presne, na_miste, 1.0), (ok & ~presne, posunute, 3.0)):
+                for i, j in _useky(ktere):
+                    if (j - i) * 0.5 >= aspon:
+                        kam.append(LineString(b[i:j + 1]).simplify(0.04))
+        return na_miste, posunute
+
+    def _podelne(self):
+        """Dělicí a vodicí čáry, žluté zákazy stání a přejezdy pro cyklisty podle dat."""
+        cary = lambda *kody: vodorovne.cary(self.data, *kody)
+        hlavni = unary_union([o["cara"].buffer(o["sirka"] / 2 + 6) for o in self.plochy.osy if o["hlavni"]] or [Polygon()])
+        u_krizovatky = shapely.union_all(shapely.points(self.krizovatky).tolist() or [Polygon()]).buffer(V_KRIZOVATCE)
+        na_miste, posunute = self._k_obrubniku(cary("V4"))
+        vedle = unary_union(cary("V1a", "V1b", "V2a", "V2b") + na_miste).buffer(1.0)
+        posunute = [k for c in posunute for k in shapely.get_parts(c.difference(vedle)) if k.geom_type == "LineString" and k.length > 3]      # jinak by vedle sebe byly dvě čáry
+        self.vodicich_m = sum(c.length for c in na_miste), sum(c.length for c in posunute)
+        zlute, zlute_posunute = self._k_obrubniku(cary("V12c"), 0.19)
+        zlute_prerusovane = sum(self._k_obrubniku(cary("V12d"), 0.19), [])
+        zlute += zlute_posunute + [c for c in cary("V12a") if c.intersection(self.silnice).length > 0.7 * c.length]
+        self.delici, self.mezi_pruhy = 0, cary("V1a", "V1b", "V2a", "V2b") + na_miste      # mezi nimi jezdí auta (doprava.py)
+        for na_moste in (False, True):
+            tady = lambda c: self._na_zemi_a_na_mostech(c)[na_moste]
+            plne = [_pas(c, CARA) for c in tady(cary("V1a"))] + [_pas(c.offset_curve(z * CARA), CARA) for c in tady(cary("V1b")) for z in (1, -1)]
+            kraje = [_pas(c, 2 * CARA if c.intersection(hlavni).length > c.length / 2 else CARA) for c in tady(na_miste + posunute)]
+            carky = [k for c in tady(cary("V2a")) for k in _carkovana(c, 0, c.length, 3.0, 6.0)]
+            for c in tady(cary("V2b")):
+                carky += _carkovana(c, 0, c.length, *((1.5, 1.5) if c.intersection(u_krizovatky).length > c.length / 2 else (3.0, 1.5)))
+            carky += [k for c in tady(cary("V8b")) for k in _carkovana(c, 0, c.length, 0.5, 0.5, 0.5)]
+            self.delici += len(plne) + len(carky)
+            self._z_dat(_plochy(unary_union(plne), 0.05), zbytek=0.0, na_moste=na_moste)
+            self._z_dat(carky, na_moste=na_moste)
+            zluta = [_pas(c, CARA) for c in tady(zlute)] + [k for c in tady(zlute_prerusovane) for k in _carkovana(c, 0, c.length, 1.5, 1.5)]
+            self._z_dat(_plochy(unary_union(zluta), 0.03), barva=ZLUTA, zbytek=0.0, na_moste=na_moste)
+            pred = len(self.skutecne)
+            self._z_dat(_plochy(unary_union(kraje), 0.05), zbytek=0.0, na_moste=na_moste)        # po přitažení se můžou sejít, spojené neproblikávají
+            self.kraje += self.skutecne[pred:]
+            del self.skutecne[pred:]                                   # podél vodicí čáry se parkovat smí
+        self._z_dat(vodorovne.plochy(self.data, "V12b"), barva=ZLUTA, zbytek=0.0)
+
+    def _stiny_a_sipky(self):
+        """Šikmé pruhy V13a a šipky, u kterých data mají i obrys. U zbylých šipek neříkají směr ani druh, proto chybí."""
+        tvary = []
+        for g in self.data.get("V13a", []):
+            casti = [c for c in shapely.get_parts(g) if c.geom_type == "LineString"]
+            if not casti:
                 continue
-            if o["hlavni"]:
-                cary += _carkovana(g, od, g.length - do, 3.0, 6.0)
-                ostatni = unary_union([x["cara"].buffer(x["sirka"] / 2 + 0.2, cap_style="round") for x in osy if x is not o and x["cara"].distance(g) < 14])
-                stred = substring(g, min(od, 6.0), g.length - min(do, 6.0))
-                for z in (1, -1):
-                    kraj = stred.offset_curve(z * (o["sirka"] / 2 - 0.45)).difference(ostatni)
-                    cary += [_pas(k, 0.25) for k in getattr(kraj, "geoms", [kraj]) if k.geom_type == "LineString" and k.length > 8]
-            elif o["nazev"] and g.length > 40:
-                s, b, smer = vozovky._body_podel(g, 4.0)
-                kolmo = np.column_stack([-smer[:, 1], smer[:, 0]])
-                sevrena = np.median(povrchy._volno(b, kolmo, domy) + povrchy._volno(b, -kolmo, domy)) < 17
-                if not sevrena:                                 # v úzkých uličkách mezi domy se dělicí čára nemaluje
-                    cary += _carkovana(g, od + 5.5, g.length - do - 5.5, 3.0, 6.0)
-        self.delici = len(cary)
-        na_zemi = self.vozovka.buffer(-0.12).difference(self.u_prechodu)
-        self._ulozit("cara", cary, na_zemi.difference(self.na_mostech))
-        self._ulozit("cara", cary, self.na_mostech.buffer(-0.12), na_moste=True)
+            obal = unary_union(shapely.get_parts(shapely.polygonize(shapely.get_parts(shapely.node(shapely.multilinestrings(casti))))))
+            if obal.is_empty:
+                continue
+            obvod = obal.boundary
+            tvary += [_pas(c, CARA).intersection(obal) for c in shapely.get_parts(shapely.line_merge(obvod)) if c.geom_type == "LineString"]
+            for c in casti:
+                uvnitr = c.difference(obvod.buffer(0.08))
+                tvary += [_pas(k, PREKOP).intersection(obal) for k in shapely.get_parts(uvnitr) if k.geom_type == "LineString" and k.length > 0.4]
+        self.stinu = len(tvary)
+        self._z_dat([c for c in _plochy(unary_union(tvary), 0.02)], zbytek=0.0)
+        sipky = vodorovne.plochy(self.data, "V9a")
+        self.sipek = sum(self.silnice.buffer(0.1).contains(s) for s in sipky)
+        self._z_dat([s for s in sipky if self.silnice.buffer(0.1).contains(s)])
 
     def _parkovani(self):
         """Podélná stání podél obrubníku."""
-        cary, self.podelna_stani = [], []                 # stání: (střed, směr osy, strana, na kostkách?)
+        cary, self.podelna_stani, self.zrusenych_stani = [], [], 0      # stání: (střed, směr osy, strana, na kostkách?)
         for osa, strana, kostky in self.plochy.parkovani:
             n = max(int(osa.length // 5.75), 1)
+            b, v = _bod(osa, (np.arange(n) + 0.5) * osa.length / n)
+            stredy = b + np.column_stack([-v[:, 1], v[:, 0]]) * strana * povrchy.PARKOVACI_PRUH / 2
+            volna = ~shapely.intersects(_obdelnik(stredy, v, osa.length / n - 0.3, povrchy.PARKOVACI_PRUH - 0.3), self.skutecne)      # v řadicím pruhu ani u žluté čáry se neparkuje
+            self.zrusenych_stani += int((~volna).sum())
             if osa.length / n > 5.2:
-                b, v = _bod(osa, (np.arange(n) + 0.5) * osa.length / n)
-                self.podelna_stani += [(q + np.array([-w[1], w[0]]) * strana * povrchy.PARKOVACI_PRUH / 2, w, strana, kostky) for q, w in zip(b, v)]
+                self.podelna_stani += [(q, w, strana, kostky) for q, w, ok in zip(stredy, v, volna) if ok]
             if kostky:
                 continue
-            b, v = _bod(osa, np.linspace(0.06, osa.length - 0.06, n + 1))
-            kolmo = np.column_stack([-v[:, 1], v[:, 0]]) * strana
-            cary += list(_obdelnik(b + kolmo * povrchy.PARKOVACI_PRUH / 2, kolmo, povrchy.PARKOVACI_PRUH, CARA))
-            cary.append(_pas(osa, CARA))
-        self._ulozit("cara", cary, self.vozovka.difference(self.u_prechodu), zbytek=0.6)
+            for i, j in _useky(volna):
+                kus = substring(osa, i * osa.length / n, j * osa.length / n)
+                b, v = _bod(kus, np.linspace(0.06, kus.length - 0.06, j - i + 1))
+                kolmo = np.column_stack([-v[:, 1], v[:, 0]]) * strana
+                cary += list(_obdelnik(b + kolmo * povrchy.PARKOVACI_PRUH / 2, kolmo, povrchy.PARKOVACI_PRUH, CARA))
+                cary.append(_pas(kus, CARA))
+        self._ulozit("cara", cary, self.vozovka.difference(unary_union([self.u_prechodu, self.skutecne.buffer(0.3), unary_union(self.kraje).buffer(0.3)])), zbytek=0.6)
 
     def _parkoviste(self):
         """Kolmá stání na velkých parkovištích: dvě řady proti sobě a mezi nimi 6 metrů na projetí."""
@@ -368,9 +605,14 @@ class Znaceni:
         return _do_bloku(casti, zem, bloku)
 
 
+def _useky(maska):
+    """Souvislé úseky, kde maska platí: (první, za posledním)."""
+    hrany = np.flatnonzero(np.diff(np.concatenate([[0], np.asarray(maska, int), [0]])))
+    return list(zip(hrany[::2], hrany[1::2]))
+
+
 def _rozsahy(maska, s, meritko):
-    hrany = np.flatnonzero(np.diff(np.concatenate([[0], maska.astype(int), [0]])))
-    for a, b in zip(hrany[::2], hrany[1::2]):
+    for a, b in _useky(maska):
         yield (0.0 if a == 0 else (s[a - 1] + s[a]) / 2) * meritko, (s[-1] if b == len(s) else (s[b - 1] + s[b]) / 2) * meritko
 
 

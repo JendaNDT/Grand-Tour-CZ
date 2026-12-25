@@ -25,5 +25,37 @@
       "vlevo": 3.5,
       "vpravo": 6
     }
+  ],
+  "prechody": [
+    {
+      "nazev": "náměstí Republiky, západní strana u ústí Dominikánské",
+      "duvod": "Zebra je na leteckém snímku ČÚZK, v datech města chybí.",
+      "od": [-407.3, -33.5],
+      "do": [-399.5, -31.7]
+    },
+    {
+      "nazev": "náměstí Republiky, západní strana uprostřed",
+      "duvod": "Zebra je na leteckém snímku ČÚZK, v datech města chybí.",
+      "od": [-427.1, 52.4],
+      "do": [-420.0, 54.3]
+    },
+    {
+      "nazev": "náměstí Republiky, jihozápadní roh",
+      "duvod": "Zebra je na leteckém snímku ČÚZK, v datech města chybí.",
+      "od": [-440.4, 106.4],
+      "do": [-432.6, 108.4]
+    },
+    {
+      "nazev": "Americká, severní půlka přechodu s ostrůvkem",
+      "duvod": "Zebra je na leteckém snímku ČÚZK, v datech města chybí.",
+      "od": [-366.2, 472.8],
+      "do": [-366.2, 476.1]
+    },
+    {
+      "nazev": "Americká, jižní půlka přechodu s ostrůvkem",
+      "duvod": "Zebra je na leteckém snímku ČÚZK, v datech města chybí.",
+      "od": [-366.7, 480.0],
+      "do": [-366.7, 483.3]
+    }
   ]
 }

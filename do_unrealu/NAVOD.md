@@ -83,4 +83,4 @@ Skript sám měří, jestli modely mají správnou polohu a velikost. Když něc
 
 Chybí tramvaje a řidiči v jedoucích autech. Lampy zatím nesvítí a do zaparkovaných aut se nedá nastoupit. Na mostech nejsou zvednuté chodníky.
 
-Tvary domů, poloha stromů, lamp a dopravních značek a to, které křižovatky mají semafory, odpovídají skutečnosti. Barvy domů, okna, obchody, druhy stromů a lamp, lavičky, zaparkovaná auta, časy semaforů, přechody a čáry na silnicích jsou vymyšlené, šířky silnic odhadnuté.
+Tvary domů, poloha stromů, lamp a dopravních značek, přechody a čáry na silnicích a to, které křižovatky mají semafory, odpovídají skutečnosti. Barvy domů, okna, obchody, druhy stromů a lamp, lavičky, zaparkovaná auta, čáry parkovacích míst a časy semaforů jsou vymyšlené, šířky silnic odhadnuté.

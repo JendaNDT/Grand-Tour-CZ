@@ -12,7 +12,7 @@ Nástroj, který z veřejných dat připraví jeden čtverec mapy (1008 × 1008 
 |---|---|
 | `teren_x0_y0.png` | výšková mapa pro ruční založení terénu typu Landscape, 1009 × 1009 bodů po 1 m |
 | `teren.glb` | zem rozřezaná podle povrchů: vozovky, chodníky s obrubníky, dlažba, tráva, voda, 16 bloků |
-| `znaceni.glb` | přechody, čáry, parkovací stání, tramvajové a železniční koleje, asfalt na mostech; tenká vrstva bez kolizí |
+| `znaceni.glb` | přechody, stopčáry, dělicí čáry a šipky podle dat města, parkovací stání, tramvajové a železniční koleje, asfalt na mostech; tenká vrstva bez kolizí |
 | `budovy.glb` | budovy s českými fasádami a střechami, mosty a zdi, 16 bloků |
 | `stromy.json` | poloha, druh, výška a šířka koruny každého stromu a keře |
 | `znacky.glb` | dopravní značky a tabule podle dat města, i s nápisy |
@@ -65,7 +65,9 @@ Modely stromů vyrobí `python stromy/modely.py`, příprava mapy ho pouští sa
 
 Kde je vozovka, park, voda, parkoviště nebo koleje, říká ZABAGED, trávu a štěrk mezi nimi pozná skript z leteckého snímku. Vozovky leží přesně ve výšce srovnaného terénu, chodníky jsou o 10 cm výš a u přechodů, vjezdů a mostů se snižují. Hladina řek je rovná. Obrázky povrchů jsou ve `vystup/zem/`, jsou vlastní, bez cizích fotek, a vyrobí je `python zem/povrchy.py` (příprava mapy ho pouští sama).
 
-Šířky vozovek, přechody, čáry, parkovací pruhy a druhy dlažby jsou odhad: otevřená data je neobsahují.
+Přechody, stopčáry, dělicí a krajní čáry, šikmé pruhy, žluté čáry a část šipek jsou z otevřených dat města Plzně. Pět přechodů, které v datech chybí, je doplněných ručně podle leteckého snímku ČÚZK (`prechody` v `pilot.json`). Kde město čáru nevede, ve hře není.
+
+Šířky vozovek, parkovací pruhy s jejich čarami a druhy dlažby jsou odhad. Kde je naše vozovka užší než skutečná, krajní čáry a stopčáry se přitáhnou k obrubníku a zbytek se ořízne.
 
 ## Lampy, značky, lavičky a zaparkovaná auta
 
@@ -79,7 +81,7 @@ blender --background --factory-startup --python ulice/auta.py
 
 ## Doprava a chodci
 
-Po ulicích jezdí auta a chodí lidé. Kudy, počítá příprava mapy (`pipeline/doprava.py` a `pipeline/chodci.py`) ze silnic, značek a chodníků. Pruhy, přednosti a trasy chodců jsou proto odhad.
+Po ulicích jezdí auta a chodí lidé. Kudy, počítá příprava mapy (`pipeline/doprava.py` a `pipeline/chodci.py`) ze silnic, značek, čar na vozovce a chodníků. Pruhy, přednosti a trasy chodců jsou proto odhad, ale auta zastavují před skutečnými stopčárami a kde to šířka vozovky dovolí, drží se mezi skutečnými čarami.
 
 Šest křižovatek má semafory pro auta a pro chodce. Že tam ve skutečnosti jsou, je z otevřených dat Plzně (dopravní detektory s číslem křižovatky). Odhad jsou časy zelené a červené, místa sloupků a to, které přechody mají vlastní světla. Modely vyrobí `python ulice/semafory.py`, příprava mapy ho pouští sama.
 
@@ -90,7 +92,7 @@ python testy/test_provozu.py --minut 3
 python testy/test_provozu.py --minut 3 --semafory --seminko 0
 ```
 
-Druhý příkaz postaví hráče k jedné z křižovatek se semafory, číslo 0 až 5 vybírá kterou. Zkouška hlídá i to, že nikdo nejede ani nejde na červenou a že se nic nezasekne.
+Druhý příkaz postaví hráče k jedné z křižovatek se semafory, číslo 0 až 5 vybírá kterou. Zkouška hlídá i to, že nikdo nejede ani nejde na červenou, že auta zastaví před skutečnou stopčárou a že se nic nezasekne.
 
 Osm různých chodců vyrobí Blender z hráčovy postavy, hotové soubory jsou ve `vystup/postava/chodci/`:
 
@@ -129,6 +131,7 @@ python testy/test_importu.py
 - Terén (DMR 5G), povrch (DMP OK), ortofoto a ZABAGED: © ČÚZK, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.cs). Terén je pod silnicemi, u mostů a v řekách upravený.
 - 3D model budov 2024: [město Plzeň, otevřená data](https://opendata.plzen.eu/public/opendata/detail/238)
 - Lampy, dopravní značky a semafory: [světelná místa](https://opendata.plzen.eu/public/opendata/detail/130) a [svislé dopravní značení](https://opendata.plzen.eu/public/opendata/detail/6), křižovatky se semafory: [dopravní detektory](https://opendata.plzen.eu/public/opendata/detail/162), město Plzeň, otevřená data. Město upozorňuje, že u silnic I. až III. třídy nemusí být značky aktuální.
+- Přechody, stopčáry a další čáry na silnicích: [vodorovné dopravní značení](https://opendata.plzen.eu/public/opendata/detail/258), město Plzeň, otevřená data.
 - Korekční mřížka pro převod souřadnic: ČÚZK přes [cdn.proj.org](https://cdn.proj.org), CC BY 4.0
 
 Uvedení ČÚZK jako zdroje je podmínka licence a musí být i v titulcích hry.

@@ -44,7 +44,8 @@
       "tramvaj": 1741
     },
     "obrubniku_m": 29705,
-    "prechodu": 81,
+    "prechodu": 36,
+    "stopcar": 27,
     "stani": 222,
     "vybaveni": {
       "lamp": 927,
@@ -52,20 +53,20 @@
       "sloupku_se_znackami": 871,
       "lavicek": 117,
       "kosu": 63,
-      "aut": 403,
-      "semaforu": 32
+      "aut": 388,
+      "semaforu": 48
     },
     "provoz": {
       "jizdnich_pruhu": 180,
       "prujezdu_krizovatkami": 253,
-      "pruhu_km": 16.3,
-      "mist_pro_prechazeni": 161,
+      "pruhu_km": 15.9,
+      "mist_pro_prechazeni": 174,
       "jednosmerek": 51,
       "krizovatek_se_semafory": 6,
-      "prechodu_se_semafory": 5,
-      "okruhu_pro_chodce": 300,
-      "okruhy_km": 133.1,
-      "pouzitych_prechodu": 84
+      "prechodu_se_semafory": 13,
+      "okruhu_pro_chodce": 340,
+      "okruhy_km": 142.9,
+      "pouzitych_prechodu": 96
     }
   },
   "kontroly": [
@@ -227,7 +228,7 @@
       "jednotka": "m²",
       "mez": 0.5,
       "v_poradku": true,
-      "vysvetleni": "Plocha bílého značení, která neleží na asfaltu nebo na mostě."
+      "vysvetleni": "Plocha bílého a žlutého značení, která neleží na vozovce nebo na mostě."
     },
     {
       "nazev": "Lampy, značky a lavičky ve vozovce",
@@ -342,6 +343,14 @@
       "vysvetleni": "Pruhů, ze kterých auto nemá kam jet."
     },
     {
+      "nazev": "Stopčáry, před kterými auta nezastaví",
+      "hodnota": 0.0,
+      "jednotka": "čar",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Skutečných stopčar na ulicích s provozem, za kterými by auto zastavilo pozdě, nebo víc než 1,5 m před nimi."
+    },
+    {
       "nazev": "Schody na pruzích",
       "hodnota": 22.493,
       "jednotka": "cm",
@@ -359,7 +368,7 @@
     },
     {
       "nazev": "Nejdelší červená",
-      "hodnota": 42.4,
+      "hodnota": 52.1,
       "jednotka": "s",
       "mez": 60,
       "v_poradku": true,
@@ -375,7 +384,7 @@
     },
     {
       "nazev": "Trasy chodců mimo chodník",
-      "hodnota": 0.121,
+      "hodnota": 0.141,
       "jednotka": "%",
       "mez": 0.5,
       "v_poradku": true,
@@ -383,7 +392,7 @@
     },
     {
       "nazev": "Schody na trasách chodců",
-      "hodnota": 36.874,
+      "hodnota": 33.826,
       "jednotka": "cm",
       "mez": 40,
       "v_poradku": true,
@@ -391,7 +400,7 @@
     },
     {
       "nazev": "Mezery na trasách chodců",
-      "hodnota": 1.004,
+      "hodnota": 1.006,
       "jednotka": "m",
       "mez": 1.6,
       "v_poradku": true,
@@ -476,6 +485,6 @@
   },
   "zdroje": [
     "Terén, ortofoto, silnice a zeleň © ČÚZK, CC BY 4.0",
-    "3D model budov 2024, světelná místa, svislé dopravní značení a dopravní detektory: Město Plzeň, otevřená data"
+    "3D model budov 2024, světelná místa, svislé a vodorovné dopravní značení a dopravní detektory: Město Plzeň, otevřená data"
   ]
 }

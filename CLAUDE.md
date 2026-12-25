@@ -21,6 +21,7 @@ Ruční postup je v `do_unrealu/NAVOD.md`. Když běžíš přímo na počítač
 2. **Spusť ho v otevřeném editoru** (takhle prošel 24. 12. 2026). Unreal MCP běží na `http://127.0.0.1:8000/mcp` a v 5.9 je zapnutý rovnou, stejně jako plugin All Toolsets, který zapíná i Python. `.uproject` se proto upravovat nemusí. Přes `call_tool` zavolej `execute_python` ze sady `editor_toolset.toolsets.python_scripting.PythonScriptingTools` s kódem, který spustí `do_unrealu/importuj.py` přes `runpy.run_path`:
    - Začni řádkem `await asyncio.sleep(0)`, jinak se celý import zabalí do jedné vratné operace.
    - Skript na konci ukáže okno a čeká na potvrzení. Buď ho potvrdí Jenda, nebo po dobu běhu nahraď `unreal.EditorDialog` třídou, která `show_message` jen zapíše do logu.
+   - Po importu editor ještě chvíli kontroluje uložené soubory a další volání odmítne hláškou „slow task“. Nic se tím nepokazí, chvíli počkej a `doprava.py` pusť znovu.
 3. **Když MCP neběží, použij příkazovou řádku.** Editor nikdy nezavírej násilím. Popros Jendu, ať práci uloží a editor zavře. Zálohuj `.uproject` a v poli `Plugins` zapni `PythonScriptPlugin` a `EditorScriptingUtilities`. Pak spusť:
 
    ```
@@ -53,6 +54,7 @@ Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes př�
 - Po každé změně pravidel nebo tras pusť `python testy/test_provozu.py --minut 3 --seminko 1` s několika různými semínky zároveň, jednou i s `--bourat` (hráč naráží do aut) a s `--bez-hrace`. U semaforů se provoz sejde s `--semafory`, semínko 0 až 5 vybírá křižovatku, pusť všech šest.
 - Trasy počítají `pipeline/doprava.py` (pruhy, křižovatky, přednosti) a `pipeline/chodci.py` (okruhy po chodnících), do `provoz.json` je zapisuje `pipeline/provoz.py`. Tenký sloup se v mapě překážek po 25 cm snadno ztratí, hlídá to kontrola „Trasy chodců přes stromy a sloupy“.
 - Semafory: které křižovatky je mají, říkají dopravní detektory z otevřených dat Plzně. Fáze a časy počítá `_semafory` v `pipeline/doprava.py` (časy jsou nahoře v souboru), sloupky staví `postav_semafory` v `pipeline/vybaveni.py`, chodce k nim posílá `_pres_semafory` v `pipeline/chodci.py`. Ve hře je přepíná `prepni_semafory` v `provoz/logika.py`.
+- Jízdní pruh končí u skutečné stopčáry (`_u_stopcary` v `pipeline/doprava.py`), zbytek ulice až do křižovatky patří k průjezdu. Kde auta u čar zastaví, hlídá kontrola „Stopčáry, před kterými auta nezastaví“ a za jízdy `testy/test_provozu.py` podle pole `Stopcary` v `provoz.json`, které hra nepoužívá.
 - Stavy světel jsou 1 červená, 2 červená a žlutá, 3 zelená, 4 žlutá. `BP_Provoz` je posílá do materiálu `M_Semafor` jako číslo 0 u každého sloupku (Custom Primitive Data), jas je `ZARE` v `do_unrealu/doprava.py`. Barvy a jas posuzuj pohledem hráče (`HighResShot`, kameru nastaví `set_view_target_with_blend`), fotka z vedlejší kamery (SceneCapture) je přesvícená a červená v ní vypadá žlutě.
 - Chodci se ve hře objevují nejblíž asi 48 m od hráče a mimo jeho pohled. K semaforu proto dojdou až po půl minutě, zkouška ve hře musí trvat aspoň minutu a půl.
 - Chodci: `blender --background --factory-startup --python postava/chodci.py`, po změně `postava/clovek.py` je vyrob znovu, mají stejnou kostru.
@@ -78,6 +80,8 @@ Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes př�
 
 - Pořadí v `priprav_mapu.py` je důležité: `vozovky.srovnej` → `hladina.srovnej` → `povrchy.urci` (co kde leží) → `Znaceni` (u přechodů snižuje obrubníky, proto před zemí) → `Zem` (rozřezaná síť a výšky) → domy, stromy, vybavení ulic, doprava a chodci, kontrola.
 - Obrázky povrchů: `python zem/povrchy.py` (4 s). Barvy povrchů jsou v `POVRCHY` v `pipeline/povrchy.py`, výška obrubníku nahoře v `pipeline/zem.py`, materiály v Unrealu dělá `materialy_zeme` v `do_unrealu/vzhled.py`.
+- Vodorovné značení čte `pipeline/vodorovne.py` z otevřených dat Plzně (sada 258), kreslí ho `pipeline/znaceni.py`. Kde město čáru nevede, nic se nekreslí. Zebru, která v datech chybí a je na snímku ČÚZK, dopiš do `prechody` v `pilot.json`. Odhad jsou jen čáry parkovacích míst.
+- Naše vozovky jsou místy užší než skutečné: krajní čáry a stopčáry se přitahují k našemu obrubníku, zbytek se ořízne. Když čára nesedí, porovnej ji nejdřív s ortofotem ve `vystup`, data města bývají přesná na decimetry.
 - Vozovky musí zůstat přesně ve výšce z `vozovky.srovnej`, zvedá se jen okolí. Značení je tenká vrstva 4 až 15 mm nad zemí bez kolizí.
 
 ## Pravidla

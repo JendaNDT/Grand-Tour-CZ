@@ -21,6 +21,7 @@ class Pilot:
     start_y: float         # a na jih
     povrchy: tuple = ()    # povrch určený ručně: {"nazev", "duvod", "povrch", "obvod": [[x, y], …]}
     nasypy: tuple = ()     # nájezdy, které v terénu chybí: body osy [x, y, výška nad počátkem] a šířka od osy
+    prechody: tuple = ()   # přechody, které v datech města chybí: {"nazev", "duvod", "od": [x, y], "do": [x, y]} napříč vozovkou
 
     @property
     def vystup(self) -> Path:

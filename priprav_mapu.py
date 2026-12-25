@@ -92,7 +92,7 @@ def hlavni():
         objektu_nad_zemi=len(dalsi["nad_zemi"]), stromu=sum(s["druh"] != "ker" for s in porost), keru=sum(s["druh"] == "ker" for s in porost),
         domy=vzhled["styly"],
         povrchy_m2={d: round(g.area) for d, g in sorted(povrch.podle_druhu.items(), key=lambda x: -x[1].area)},
-        obrubniku_m=round(zem.delka_obrubniku), prechodu=len(znaceni.prechody), stani=znaceni.stani, vybaveni=ulice.pocty(), provoz=jizda.pocty() | pesi.pocty())
+        obrubniku_m=round(zem.delka_obrubniku), prechodu=len(znaceni.prechody), stopcar=len(znaceni.stopcary), stani=znaceni.stani, vybaveni=ulice.pocty(), provoz=jizda.pocty() | pesi.pocty())
     pul = pilot.velikost_m * 50
     popis = dict(
         nazev=pilot.nazev, popis=pilot.popis, souradnicovy_system="ETRS89 / UTM 33N (EPSG:25833), výšky Bpv",
@@ -101,7 +101,7 @@ def hlavni():
         landscape=dict(poznamka="Jen pro ruční založení terénu typu Landscape. Běžný import používá unreal_import.json.",
                     vyskova_mapa=png.name, landscape_scale=[100, 100, meritko_z],
                     landscape_location_cm=[-pul, -pul, ((pilot.vyska_min_m + pilot.vyska_max_m) / 2 - pilot.vyska_pocatku_m) * 100]),
-        zdroje=["Terén, ortofoto, silnice a zeleň © ČÚZK, CC BY 4.0", "3D model budov 2024, světelná místa, svislé dopravní značení a dopravní detektory: Město Plzeň, otevřená data"])
+        zdroje=["Terén, ortofoto, silnice a zeleň © ČÚZK, CC BY 4.0", "3D model budov 2024, světelná místa, svislé a vodorovné dopravní značení a dopravní detektory: Město Plzeň, otevřená data"])
     (pilot.vystup / "popis_dlazdice.json").write_text(json.dumps(popis, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print("10/10 Náhled do prohlížeče")

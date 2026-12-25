@@ -213,7 +213,7 @@ def zkontroluj(pilot, teren, png, budovy, linie, plochy, mosty, stavby, porost, 
     pridej("Nejvyšší obrubník", zem.vysky_obrubniku().max() * 100, "cm", 12, "Běžný městský obrubník má 10 až 12 cm.")
     pridej("Chodník prorostlý mostem", _nad_mostem(pilot, zem, mosty) * 100, "cm", 3, "O kolik zvednutá zem přerostla mostovku proti původnímu terénu.")
     pridej("Voda do kopce", _voda_do_kopce(zem), "%", 2, "Podíl hladiny se sklonem přes 1 : 10. Dovolené jsou jen jezy.")
-    pridej("Čáry mimo vozovku", znaceni.mimo_vozovku(), "m²", 0.5, "Plocha bílého značení, která neleží na asfaltu nebo na mostě.")
+    pridej("Čáry mimo vozovku", znaceni.mimo_vozovku(), "m²", 0.5, "Plocha bílého a žlutého značení, která neleží na vozovce nebo na mostě.")
 
     # 10. lampy, značky, lavičky a zaparkovaná auta nepřekážejí
     for kontrola in vybaveni.zkontroluj() + doprava.zkontroluj() + chodci.zkontroluj():

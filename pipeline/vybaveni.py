@@ -20,7 +20,7 @@ from scipy.ndimage import distance_transform_edt
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import nearest_points, unary_union
 
 from . import glb, povrchy, vozovky
@@ -29,6 +29,7 @@ from .nastaveni import SUROVA
 from .povrchy import STRED_MESTA, mistni
 from .souradnice import jtsk_na_utm, ramecek_jtsk
 from .stahovani import stahni
+from .vodorovne import stahni_vse as stahni_vodorovne
 from .znaceni import _bod
 
 LAMPY, ZNACKY = (372, "svetelna_mista", "svetelnamista.shp"), (10, "svisle_znaceni", "dz_svisle_pnt.shp")
@@ -52,6 +53,7 @@ SLOUPY = ("lampa_silnicni", "lampa_ulicni", "lampa_historicka", "lampa_parkova")
 def stahni_vse():
     for cislo, jmeno, _ in (LAMPY, ZNACKY, SMYCKY):
         stahni(STAZENI.format(cislo), SUROVA / "plzen" / f"{jmeno}.zip", typ=b"PK")
+    stahni_vodorovne()
 
 
 def _body(pilot, sada):
@@ -477,7 +479,8 @@ class Vybaveni:
         if np.hypot(*(b - self.start)) < DOSAH_STARTU + 6 or not self.vozovky.contains(o) or self.pruhy.intersects(o) or np.abs(b).max() > self.pul - 4:
             self.souhrn["míst, kam se auto nevešlo"] += 1
             return
-        if len(self.znaceni.prechody) and np.hypot(*(self.znaceni.prechody - b).T).min() < 8.0 or self._na_moste(b):
+        prechody = [LineString(c) for c in self.znaceni.cesty] + [Point(c) for c in self.znaceni.mista_bez_car]
+        if min((p.distance(Point(b)) for p in prechody), default=99) < 7.5 or self._na_moste(b):
             self.souhrn["míst u přechodu"] += 1
             return
         # Sklon podle výšky země pod koly
@@ -560,7 +563,7 @@ class Vybaveni:
         for konec in ("od", "do"):
             ven = prechod[konec] - prechod["stred"]
             ven = ven / np.hypot(*ven)
-            for stranou, dal in ((s * z, d) for s in (1.95, 2.3, 2.8) for d in (0.5, 0.9) for z in (1, -1)):     # vedle přechodu, ne v cestě
+            for stranou, dal in ((s * z, d) for s in (1.95, 2.3, 2.8, 3.5) for d in (0.5, 0.9, 1.4) for z in (1, -1)):     # vedle přechodu, ne v cestě
                 if self._sloupek_semaforu("semafor_chodci", prechod[konec] + ven * dal + prechod["podel"] * stranou, -ven, prechod["semafor"], 0.5):
                     break
             else:

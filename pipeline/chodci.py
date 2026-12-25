@@ -25,6 +25,7 @@ ODSTUP = 0.36                # tolik místa potřebuje chodec na každou stranu,
 POHODLI = 1.5
 CHODI_SE = ("chodnik", "chodnik_centrum", "namesti", "cesta_asfalt", "cesta_dlazba", "mlat")
 KRAJNICE = ("trava", "dvur", "sterk")      # kde u vedlejší ulice chodník v datech chybí, jde se podél ní
+NEJVYSSI_SCHOD = 0.35        # okruh, na kterém by po zakulacení byl vyšší schod na metr chůze, se nepoužije
 MIMO_CHODNIK = 2.2           # o kolik delší se zdá cesta po ulici bez provozu
 
 
@@ -221,7 +222,7 @@ class Chodci:
                 g.data = g.data * np.where(blizko[radky] & blizko[g.indices], 8.0, 1.0)
                 _, zpet = dijkstra(g, directed=False, indices=tam[-1], return_predecessors=True)
                 t = self._hladka(self._dokola(tam, self._cesta(zpet, tam[-1], a)))
-            if t is None:
+            if t is None or self._schod(t) > NEJVYSSI_SCHOD:
                 proslapano[strom.query_ball_point(self.body[a], 6)] += 0.5
                 continue
             self.trasy.append(t)
@@ -265,7 +266,7 @@ class Chodci:
                         continue
                     cesta = tady + tam
                 t = self._hladka(cesta, True)
-                if t is not None and (t[1] == k).any() and len(t[0]) * KROK < 2 * DELKA[1] and self._schod(t) < 0.35:
+                if t is not None and (t[1] == k).any() and len(t[0]) * KROK < 2 * DELKA[1] and self._schod(t) < NEJVYSSI_SCHOD:
                     self.trasy.append(t)
                     hotovo += 1
 
