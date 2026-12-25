@@ -43,11 +43,12 @@ def hlavni():
     s_kopci = teren
     teren, voda, rovna_voda = hladina.srovnej(pilot, teren, plochy, linie, mosty)
     hladina.protahni_pilire(pilot, ostatni, s_kopci, voda)
-    png, meritko_z = T.uloz_vyskovou_mapu(pilot, teren)
     print("4/10 Povrchy: vozovky, chodníky, dlažba, tráva a značení")
     ortofoto = T.uloz_ortofoto(pilot)
     obrazky_zeme.hlavni()
     povrch = povrchy.urci(pilot, teren, budovy, linie, plochy, mosty, ortofoto, silnice.nacti_namesti(pilot), rovna_voda)
+    teren = vozovky.dorovnej(pilot, teren, povrch.podle_druhu["vozovka"], [o["cara"] for o in povrch.osy], mosty)      # skutečná vozovka bývá širší než pás srovnaný podél osy
+    png, meritko_z = T.uloz_vyskovou_mapu(pilot, teren)
     znaceni = Znaceni(pilot, povrch, linie, mosty, povrchy.pudorysy(pilot, budovy))      # u přechodů sníží obrubníky, proto je před zemí
     zem = Zem(pilot, teren, povrch, mosty, ortofoto)
     print("5/10 Fasády a střechy")

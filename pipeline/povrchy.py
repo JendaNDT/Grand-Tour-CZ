@@ -1,7 +1,8 @@
 """Čím je pokrytá zem: vozovky, chodníky, náměstí, tráva, cesty, voda.
 
 Poloha silnic, zeleně, parkovišť, kolejiště a vody je ze ZABAGED. Kde ZABAGED nic neříká (dvory, volné plochy),
-rozhodne barva na leteckém snímku. Šířky vozovek, chodníky a parkovací pruhy jsou odhad.
+rozhodne barva na leteckém snímku. Šířky vozovek jsou skutečné tam, kde je dokazuje vodorovné značení nebo snímek (sirky.py),
+jinde je to odhad podle typu ulice. Chodníky a parkovací pruhy bez čar jsou odhad.
 Všechny souřadnice jsou místní metry: x = východ, y = jih.
 """
 from dataclasses import dataclass, field
@@ -15,7 +16,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import polygonize, substring, unary_union
 
-from . import parkovani as stani, vodorovne, vozovky
+from . import parkovani as stani, sirky, vodorovne, vozovky
 
 # povrch: (materiál v Unrealu, barva 0–255). Obrázky povrchů jsou šedé, barvu dostanou až tady.
 POVRCHY = {
@@ -27,6 +28,9 @@ POVRCHY = {
 V_ROVINE = ("vozovka", "parkoviste", "namesti", "vozovka_kostky")      # tady obrubník končí, všechno ostatní je o něj výš
 
 NEJMIN_CHODNIK = 1.3        # tolik místa zbude u domu, i když by se vozovka vešla širší
+ZAREZ = 15.0                # tak malý zářez v kraji vozovky se zacelí, i když na snímku není vidět, co v něm je
+NEJMIN_OSTRUVEK = 4.0       # menší kousek uprostřed vozovky už ostrůvek není, ani když na snímku nevypadá jako asfalt
+U_DOMU = 0.5                # a tolik tam, kde šířku dokazují čáry
 PRUJEZD = 1.9               # půlka šířky, kterou vozovka má vždycky, aby projelo auto
 PARKOVACI_PRUH = 2.0
 CHODNIK = 3.0               # šířka chodníku tam, kde vedle nestojí dům
@@ -47,6 +51,8 @@ class Plochy:
     barvy: dict = field(default_factory=dict)           # povrch → [(plocha, barva)] tam, kde barvu říká letecký snímek
     smer_namesti: float = 0.0
     rady: list = field(default_factory=list)            # vyznačená parkovací stání (parkovani.Rada)
+    prokazana: object = field(default_factory=Polygon)  # vozovka, kterou dokazují čáry nebo letecký snímek (sirky.py)
+    ve_dvore: object = field(default_factory=Polygon)   # asfalt se skutečným značením tam, kde mapa silnici nemá
 
     @property
     def v_rovine(self):
@@ -127,6 +133,18 @@ def _vozovky(pilot, linie, domy, teren, mosty):
         osy.append(dict(cara=mistni(pilot, cara), na_zemi=na_zemi, na_moste=na_moste, sirka=l["sirka"], nazev=l["nazev"],
                         kostky=l["nazev"].startswith("náměstí"), hlavni=l["druh"] == "silnice", smer=l.get("smer", 0)))
     return osy
+
+
+def _mostovky(pilot, teren, mosty):
+    """[(osa mostu, mostovka, její část, která je výš než zem)] v místních souřadnicích."""
+    vysledek = []
+    for m in mosty:
+        s, b, smer = vozovky._body_podel(m.osa, 1.0)
+        vys = vozovky.vyska_na_moste([m], b, smer) - vozovky.vyska_site(pilot, teren, *b.T)
+        deska = mistni(pilot, m.deska)
+        vysoko = unary_union([mistni(pilot, k).buffer(40, cap_style="flat") for k in _useky(m.osa, vys > 0.3, s)] or [Polygon()])
+        vysledek.append((mistni(pilot, m.osa), deska, vysoko.intersection(deska)))
+    return vysledek
 
 
 def uzly(osy):
@@ -251,7 +269,9 @@ def urci(pilot, teren, budovy, linie, plochy, mosty, ortofoto, bod_namesti=(), r
                 if pruh.geom_type == "Polygon" and not pruh.intersects(unary_union([x.deska for x in mosty] or [Point(1e6, 1e6)])):
                     casti[o["kostky"]].append(pruh)
                     parkovani.append((osa, strana, o["kostky"]))
-    silnice = unary_union(casti[False] + casti[True])
+    rady = stani.rady(pilot, vodorovne.nacti(pilot), [o["cara"] for o in osy], domy)
+    skutecna, skutecna_na_mostech, neni, za_carou, snimek = sirky.vozovka(pilot, domy, _mostovky(pilot, teren, mosty), rady, osy)
+    silnice = unary_union(casti[False] + casti[True]).difference(neni.difference(skutecna))
     # Slepý konec ulice je rovný, ne půlkruhový, a obrubník má až kousek za koncem osy.
     for b in slepe:
         if max(abs(b)) > pul - 1:
@@ -271,8 +291,21 @@ def urci(pilot, teren, budovy, linie, plochy, mosty, ortofoto, bod_namesti=(), r
     k_trave = _uzavri(unary_union([u_hlavni, zelen_zabaged]), 2.2).difference(zelen_zabaged).intersection(u_hlavni.buffer(4.4))
     silnice = unary_union([silnice, k_trave])
     jadro = unary_union([k.buffer(PRUJEZD, cap_style="square") for o in osy for k in o["na_zemi"]])
-    silnice = unary_union([_otevri(silnice.difference(dum.buffer(NEJMIN_CHODNIK, join_style="mitre")), 0.8), jadro]).intersection(ctverec)
-    silnice = unary_union([Polygon(c.exterior, [d for d in c.interiors if Polygon(d).area > 30]) for c in _plochy(silnice, 6)]).simplify(0.03)
+    odhad = unary_union([_otevri(silnice.difference(dum.buffer(NEJMIN_CHODNIK, join_style="mitre")).difference(neni.difference(skutecna)), 0.8), jadro])
+    skutecna = _plochy(skutecna.difference(dum.buffer(U_DOMU, join_style="mitre")))
+    ve_dvore = unary_union([g for g in skutecna if not g.intersects(odhad)])                 # značení na vjezdu nebo na nádraží, kde mapa silnici nemá: jen asfalt
+    skutecna = unary_union([g for g in skutecna if g.intersects(odhad)])
+    silnice = _uzavri(unary_union([odhad, skutecna]), 1.2)
+    za_carou = _uzavri(za_carou, 2.5)                                  # celý ostrůvek, ne jen proužky podél jeho krajů
+    for kout in _plochy(_uzavri(silnice, 5.0).difference(unary_union([silnice, neni, dum.buffer(NEJMIN_CHODNIK)])), 0.5):       # roh křižovatky, kde je na snímku asfalt
+        asfalt, videt = snimek.podil(kout)
+        zarez = kout.area < ZAREZ and (videt < 0.35 or asfalt > 0.5) and kout.buffer(-1.5).is_empty      # kousek, kde je krajní čára přerušená
+        if asfalt > 0.7 and videt > 0.35 or zarez:
+            silnice = unary_union([silnice, *(g.buffer(0.05) for g in _plochy(_otevri(kout.difference(za_carou), 0.4), 0.5) if g.distance(silnice) < 0.15)])      # za krajní čárou je ostrůvek
+    rucne = unary_union([Polygon(o["obvod"]) for o in pilot.ostruvky] or [Polygon()])
+    silnice = unary_union([_otevri(silnice, 0.8), jadro]).difference(rucne).intersection(ctverec)
+    ostrov = lambda d: d.area > 30 or d.area > NEJMIN_OSTRUVEK and (lambda asfalt, videt: asfalt < 0.3 and videt > 0.6)(*snimek.podil(d))      # malá díra se zalije, jen když na snímku není zřetelně tráva nebo dlažba
+    silnice = unary_union([Polygon(c.exterior, [d for d in c.interiors if ostrov(Polygon(d))]) for c in _plochy(silnice, 6)]).difference(rucne).simplify(0.03)
 
     # --- náměstí: plocha uzavřená osami ulic kolem bodu, kterým ho ZABAGED označuje
     namesti, smer_namesti = Polygon(), 0.0
@@ -309,7 +342,6 @@ def urci(pilot, teren, budovy, linie, plochy, mosty, ortofoto, bod_namesti=(), r
             snizene += [(b.x, b.y, 4.2) for b in getattr(r, "geoms", [r]) if b.geom_type == "Point"]
 
     # --- vyznačená stání podle dat města: u silnice jsou ve stejné výšce jako ona, řady uvnitř dvorů mají jen asfalt
-    rady = stani.rady(pilot, vodorovne.nacti(pilot), [o["cara"] for o in osy], domy)
     parkoviste = _otevri(m["parkoviste"], 0.5)
     stani_u_silnice, stani_ve_dvore = stani.povrchy(rady, unary_union([silnice, namesti]), parkoviste, domy)
 
@@ -330,7 +362,7 @@ def urci(pilot, teren, budovy, linie, plochy, mosty, ortofoto, bod_namesti=(), r
     vrstvy = [("voda", _jen_plochy(_otevri(hladina.difference(silnice), 0.6), 20)),
               ("vozovka_kostky", kostky), ("vozovka", silnice),
               ("namesti", namesti),
-              ("tramvaj", tramvaj),
+              ("dvur", ve_dvore), ("tramvaj", tramvaj),
               ("parkoviste", stani_u_silnice), ("dvur", stani_ve_dvore),
               ("parkoviste", parkoviste_asfalt.difference(foto_trava_)),
               ("sterk", parkoviste_sterk.difference(foto_trava_)),
@@ -363,11 +395,13 @@ def urci(pilot, teren, budovy, linie, plochy, mosty, ortofoto, bod_namesti=(), r
     barvy["parkoviste"] = [(g, _barva(hladka, g, pilot)) for g in _plochy(vysledek.get("parkoviste", Polygon()), 30) if g.intersection(svetla).area > 0.5 * g.area]
 
     na_mostech = []
-    for most in mosty:
+    for most, prokazana in zip(mosty, skutecna_na_mostech):
         deska = mistni(pilot, most.deska)
         g = unary_union([k.buffer(o["sirka"] / 2, cap_style="flat") for o in osy for k in o["na_moste"] if k.intersection(deska).length > 2] or [Polygon()])
+        g = unary_union([g, prokazana]) if not g.is_empty else g
         g = _jen_plochy(_uzavri(g, 0.4).intersection(deska.buffer(-0.6, join_style="mitre").union(unary_union([mistni(pilot, z.plocha) for z in most.zasypy] or [Polygon()]).buffer(1.5).intersection(deska))))
         if not g.is_empty:
             na_mostech.append((most, g))
     stani.posun_osy(osy, unary_union([vysledek[d] for d in ("vozovka", "vozovka_kostky", "parkoviste") if d in vysledek] + [g for _, g in na_mostech]), rady)
-    return Plochy(vysledek, na_mostech, osy, parkovani, snizene, barvy, smer_namesti, rady)
+    prokazana = unary_union([skutecna.intersection(silnice), *(g for g in skutecna_na_mostech)])
+    return Plochy(vysledek, na_mostech, osy, parkovani, snizene, barvy, smer_namesti, rady, prokazana, ve_dvore.intersection(vysledek["dvur"]))

@@ -456,8 +456,13 @@ class Provoz:
                 k = d
             cara = zbyva - 230.0 - self.UStop[u]
             if self.ASmi[a] and not self.ma_zelenou(self.USemafor[u]):
-                if cara > v * v / 560.0 + v * 0.15 - 60.0 or (v < 40.0 and cara > -100.0):     # zelená skončila a dá se v klidu zastavit; kdo je moc blízko, dojede na oranžovou
+                if cara > v * v / 560.0 + v * 0.15 - 25.0 or (v < 40.0 and cara > -100.0):     # zelená skončila a dá se zastavit ještě před čarou; kdo je moc blízko, dojede na oranžovou
                     self.vrat_povoleni(a)                   # koho těsně za čárou zastavil chodec, ten na červenou už nevyrazí
+            if self.ASmi[a] and cara > 0.0:
+                pr = self.UVyjel[u]                         # fronta sahá až k čáře: kdo by zastavil předkem těsně za ní, počká před ní
+                if pr >= 0 and self.AMinuly[pr] == u and self.AV[pr] < 60.0:
+                    if self.AS[pr] > 400.0 and self.AS[pr] < 560.0:
+                        nej = min(nej, self.zrychleni(v, v0, cara + 200.0, v))
             if not self.ASmi[a]:
                 if cara < v * v / 440.0 + v * 0.4 + 500.0:
                     l = self.AVpredu[a]

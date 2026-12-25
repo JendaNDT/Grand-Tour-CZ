@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import shapely
 from scipy import sparse
-from scipy.ndimage import gaussian_filter1d
+from scipy.ndimage import gaussian_filter, gaussian_filter1d
 from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
 from shapely.ops import substring
@@ -24,6 +24,9 @@ KRAJNICE = 3.0        # na téhle šířce přejde vozovka plynule do okolí
 POD_MOSTOVKOU = 0.03  # o kolik je zem pod mostovkou níž, aby neprosvítala
 NAD_HRANOU = 0.01     # na konci mostovky ji zem naopak překryje: svislá hrana by zastavila chodce i kolo
 NEJVYSSI_SCHOD = 0.6  # když je konec mostu výš nad břehem, vedou z něj schody a nic nezasypáváme
+U_OSY = 2.0           # tak daleko od osy zůstávají výšky z `vyhlad` beze změny
+U_MOSTU = 8.0         # u mostů se zem napojuje na mostovku, tam se dorovnávat nesmí
+DOROVNANI = 3.0       # z jak širokého okolí se počítá rovina vozovky (metry)
 DOSAH = 15            # jak daleko za koncem mostu hledáme břeh
 
 
@@ -352,6 +355,45 @@ def vyhlad(pilot, teren, linie, mosty):
     ano = jmenovatel > 1e-6
     novy = teren.copy()
     novy[ano] += nejvic[ano] * (citatel[ano] / jmenovatel[ano] - teren[ano])
+    return novy
+
+
+def dorovnej(pilot, teren, vozovka, osy, mosty):
+    """Vyrovná terén pod těmi kusy vozovky, které jsou dál od osy a `vyhlad` na ně nedosáhl: každý bod leží v rovině okolní vozovky.
+
+    `vozovka` a `osy` jsou v místních souřadnicích. Kolem osy se výšky nemění, u mostů taky ne.
+    """
+    m = np.arange(pilot.velikost_m + 1) - pilot.velikost_m / 2
+    x, y = np.meshgrid(m, m)
+    shapely.prepare(vozovka)
+    na_ni = shapely.contains_xy(vozovka, x, y)
+    r, s = np.nonzero(na_ni)
+    body = shapely.points(x[r, s], y[r, s])
+    u_osy = np.zeros(len(r), bool)
+    u_osy[shapely.STRtree(body).query(osy, predicate="dwithin", distance=U_OSY)[1]] = True
+    e, n = pilot.z_mistnich(x[r, s], y[r, s])
+    u_mostu = np.zeros(len(r), bool)
+    for most in mosty:
+        u_mostu |= shapely.dwithin(shapely.points(e, n), shapely.union_all([most.deska, *(z.plocha for z in most.zasypy)]), U_MOSTU)
+    vaha = np.zeros(teren.shape)
+    vaha[r, s] = np.where(u_osy, 1.0, 0.25)
+    hladke = lambda a: gaussian_filter(a, DOROVNANI, truncate=2.5)
+    # Vážená rovina kolem každého bodu: součty vah, souřadnic a výšek v okně, posunuté na jeho střed.
+    v, vx, vy = hladke(vaha), hladke(vaha * x), hladke(vaha * y)
+    vxx, vyy, vxy = hladke(vaha * x * x), hladke(vaha * y * y), hladke(vaha * x * y)
+    zaklad = float(teren[r, s].mean())
+    z = np.where(vaha > 0, teren - zaklad, 0)
+    vz, vxz, vyz = hladke(vaha * z), hladke(vaha * x * z), hladke(vaha * y * z)
+    i = tuple(k[~u_osy & ~u_mostu] for k in (r, s))
+    w = v[i]
+    sx, sy, sz = vx[i] / w, vy[i] / w, vz[i] / w
+    xx, yy, xy = vxx[i] / w - sx ** 2 + 0.05, vyy[i] / w - sy ** 2 + 0.05, vxy[i] / w - sx * sy
+    xz, yz = vxz[i] / w - sx * sz, vyz[i] / w - sy * sz
+    d = xx * yy - xy ** 2
+    rovina = sz + (xz * yy - yz * xy) / d * (x[i] - sx) + (yz * xx - xz * xy) / d * (y[i] - sy) + zaklad
+    zmena = rovina - teren[i]
+    novy = teren.copy()
+    novy[i] += zmena * (1 - _hladce((np.abs(zmena) - 0.5) / 0.5))              # zeď nebo sráz necháme být
     return novy
 
 

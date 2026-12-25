@@ -2,9 +2,9 @@
 
 Všechno je jen vidět, kolize tyhle tenké vrstvy nemají. Přechody, stopčáry, dělicí čáry, vodicí čáry, stíny, žluté čáry a část
 šipek leží tam, kde je vede město v otevřených datech (vodorovne.py), parkovací stání skládá z jeho čar parkovani.py. Co data
-neříkají, ale je to vidět na leteckém snímku ČÚZK (zbylé šipky, řady na parkovištích), je v pilot.json. Šířky vozovek jsou jen
-odhad: co z čar padne mimo ně, se ořízne, vodicí čáry a stopčáry se přitáhnou k našemu obrubníku. Odhad jsou místa bez čar,
-kde se přechází vedlejší ulice nebo parkuje u obrubníku. Rozměry čar jsou podle TP 133.
+neříkají, ale je to vidět na leteckém snímku ČÚZK (zbylé šipky, řady na parkovištích), je v pilot.json. Vozovky jsou podle
+čar už rozšířené (sirky.py). Co i tak padne mimo ně, se ořízne, vodicí čáry a stopčáry se přitáhnou k našemu obrubníku. Odhad jsou
+místa bez čar, kde se přechází vedlejší ulice nebo parkuje u obrubníku. Rozměry čar jsou podle TP 133.
 Souřadnice jsou místní metry: x = východ, y = jih.
 """
 import numpy as np
@@ -112,6 +112,7 @@ class Znaceni:
         self.krizovatky, _ = povrchy.uzly(plochy.osy)
         self.data = vodorovne.nacti(pilot)
         self.silnice = unary_union([self.jizdni, self.na_mostech])
+        self.ve_dvore, self.znacek_ve_dvore = plochy.ve_dvore, 0         # kousky asfaltu se skutečným značením, kam žádná silnice z mapy nevede
         self.skutecne, self.kraje = [], []       # tvary podle dat, odhad se jim vyhne; vodicí čáry zvlášť
         self._konce()
         self._prechody()
@@ -129,7 +130,7 @@ class Znaceni:
 
     def mimo_vozovku(self):
         """Plocha bílých a žlutých čar, které neleží na vozovce."""
-        smi = unary_union([self.silnice, self.smi_stani]).buffer(0.01)
+        smi = unary_union([self.silnice, self.smi_stani, self.ve_dvore]).buffer(0.01)
         bile = np.array([t[1] for t in self.tvary if t[0] == "cara" and t[2] in (BILA, ZLUTA)], dtype=object)
         shapely.prepare(smi)
         venku = bile[~shapely.contains(smi, bile)]
@@ -187,7 +188,8 @@ class Znaceni:
             u, stred = (b - a) / np.hypot(*(b - a)), (a + b) / 2
             ulice = self._ulice_v(stred, u, 5.5)
             if ulice is None:
-                self.prechodu_mimo += 1
+                pul = np.hypot(*(b - a)) / 2
+                self.prechodu_mimo += not self._bez_ulice(LineString([a, b]), self._zebra(stred, u, np.array([-u[1], u[0]]), -pul, pul) if kod == "V7a" else [])
                 continue
             o, q, v, _ = ulice
             g = next((g for g in skupiny if g["kod"] == kod and np.hypot(*(g["q"] - q)) < 3.0 and abs(g["u"] @ u) > 0.9), None)
@@ -212,15 +214,34 @@ class Znaceni:
                 if g["kod"] == "V7b":                                  # místo pro přecházení: jen přerušované čáry po stranách
                     pruhy += [c for z in (1, -1) for c in _carkovana(LineString([q + u * a + pres * z * (PRECHOD / 2 + 0.2), q + u * b + pres * z * (PRECHOD / 2 + 0.2)]), 0.1, b - a - 0.1, 0.5, 0.5, 0.25)]
                     continue
-                rozestup = 2 * PREKOP / abs(u[0] * v[1] - u[1] * v[0])
-                s = np.arange(a + PREKOP * 1.1, b - PREKOP * 1.1 + 1e-6, rozestup)
-                s += (b - PREKOP * 1.1 - s[-1]) / 2
-                pruhy += list(_obdelnik(q + u * s[:, None], np.tile(v, (len(s), 1)), PRECHOD / abs(pres @ v), PREKOP))
+                pruhy += self._zebra(q, u, v, a, b)
             okoli.append(_pas(LineString([q + u * (od - 0.5), q + u * (do + 0.5)]), PRECHOD + 1.0))
             g["useky"] = [(q + u * od, q + u * do)]
         self.plochy_prechodu = unary_union(okoli) if okoli else Polygon()
         self._z_dat(pruhy, okoli=0.0)
         self._cesty_pres(skupiny)
+
+    @staticmethod
+    def _zebra(q, u, v, a, b):
+        """Pruhy přechodu, který vede z bodu q směrem u od a do b, pruhy jsou rovnoběžné se směrem jízdy v."""
+        kolmo = abs(u[0] * v[1] - u[1] * v[0])
+        s = np.arange(a + PREKOP * 1.1, b - PREKOP * 1.1 + 1e-6, 2 * PREKOP / kolmo)
+        s += (b - PREKOP * 1.1 - s[-1]) / 2
+        return list(_obdelnik(q + u * s[:, None], np.tile(v, (len(s), 1)), PRECHOD / kolmo, PREKOP))
+
+    def _bez_ulice(self, cara, tvary):
+        """Stopčára nebo přechod, u kterých mapa nezná osu ulice (odbočovací pruh za ostrůvkem, vjezd): jen se nakreslí. Vrátí, jestli je kam."""
+        if cara.intersection(self.silnice).length < 0.8 * cara.length:
+            return self._do_dvora(tvary)
+        self._z_dat(tvary, okoli=0.0)
+        return True
+
+    def _do_dvora(self, tvary):
+        """Skutečná značka na asfaltu, kam žádná silnice z mapy nevede. Vrátí, jestli se nakreslila."""
+        pred = len(self.tvary)
+        self._ulozit("cara", tvary, self.ve_dvore.buffer(-0.02), zbytek=0.6)
+        self.znacek_ve_dvore += len(self.tvary) > pred
+        return len(self.tvary) > pred
 
     def _cesty_pres(self, skupiny):
         """Kudy se po přechodech jde od chodníku k chodníku. Dvě poloviny silnice se přecházejí naráz, když mapa mezi nimi ostrůvek nemá.
@@ -309,8 +330,10 @@ class Znaceni:
             a, b = np.array(c.coords[0]), np.array(c.coords[-1])
             u, stred = (b - a) / np.hypot(*(b - a)), (a + b) / 2
             ulice = self._ulice_v(stred, u, 8.0)
+            if ulice is None and c.intersection(self.silnice).length > 0.8 * c.length:
+                ulice = self._ulice_v(stred, u, 17.0)                  # odbočovací pruh nebo jízdní pás daleko od osy
             if ulice is None:
-                self.stopcar_mimo += 1
+                self.stopcar_mimo += not self._bez_ulice(c, [_pas(c, STOPCARA)])
                 continue
             o, q, v, d = ulice
             smer = v * (o["smer"] or self._ke_krizovatce(o, q, stred, v))
@@ -440,7 +463,7 @@ class Znaceni:
     def _stiny_a_sipky(self):
         """Šikmé pruhy V13a a šipky. U některých šipek mají data i obrys, ostatní jsou v pilot.json podle leteckého snímku.
 
-        `sipky`: [(místo, směr, obrys)], doprava podle nich kontroluje směr jízdy. `sipek_mimo`: místa šipek v pruzích, které naše užší vozovka nemá.
+        `sipky`: [(místo, směr, obrys)], doprava podle nich kontroluje směr jízdy. `sipek_mimo`: místa šipek, které na naši vozovku nevyšly.
         """
         tvary = []
         for g in self.data.get("V13a", []):
@@ -463,7 +486,7 @@ class Znaceni:
             v = np.array([np.cos(np.radians(smer)), np.sin(np.radians(smer))])
             self.sipky.append((np.array([x, y], float), v, _polozit(SIPKY[druh], (x, y), v)))
         kde = self.silnice.buffer(0.1)
-        self.sipek_mimo = [np.round(b).tolist() for b, _, s in self.sipky if not kde.contains(s)]
+        self.sipek_mimo = [np.round(b).tolist() for b, _, s in self.sipky if not kde.contains(s) and not self._do_dvora([s])]
         self.sipky = [s for s in self.sipky if kde.contains(s[2])]
         self._z_dat([s for _, _, s in self.sipky])
 

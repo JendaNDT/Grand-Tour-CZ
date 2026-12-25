@@ -8,7 +8,7 @@ from .souradnice import jtsk_na_utm, ramecek_jtsk
 from .stahovani import stahni_vrstvu
 
 SLUZBA = "https://ags.cuzk.gov.cz/arcgis/rest/services/ZABAGED_POLOHOPIS/MapServer"
-# druh: (číslo vrstvy, odhad šířky v metrech). ZABAGED má jen osu, šířku upřesníme později.
+# druh: (číslo vrstvy, odhad šířky v metrech). ZABAGED má jen osu, šířku podle čar upřesní sirky.py.
 LINIE = {"silnice": (79, 9.0), "silnice_neevidovana": (80, 6.0), "ulice": (84, 6.0), "cesta": (83, 3.0),
          "pesina": (82, 1.5), "tramvaj": (71, 2.6), "zeleznice": (75, 3.0), "vlecka": (76, 3.0),
          "lavka": (67, 2.5), "most": (73, 8.0)}

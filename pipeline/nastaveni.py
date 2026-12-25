@@ -22,8 +22,9 @@ class Pilot:
     povrchy: tuple = ()    # povrch určený ručně: {"nazev", "duvod", "povrch", "obvod": [[x, y], …]}
     nasypy: tuple = ()     # nájezdy, které v terénu chybí: body osy [x, y, výška nad počátkem] a šířka od osy
     prechody: tuple = ()   # přechody, které v datech města chybí: {"nazev", "duvod", "od": [x, y], "do": [x, y]} napříč vozovkou
+    ostruvky: tuple = ()   # dopravní ostrůvky, které se na snímku tváří jako vozovka: {"nazev", "duvod", "obvod": [[x, y], …]}
     sipky: dict = field(default_factory=dict)      # šipky, u kterých data města neříkají směr: {"duvod", "seznam": [[x, y, směr ve stupních, druh], …]}
-    smery: dict = field(default_factory=dict)      # jednosměrky, které data ani značky neprozradí: {"duvod", "seznam": [[x, y, směr ve stupních], …]}
+    smery: dict = field(default_factory=dict)      # jednosměrky, které data ani značky neprozradí: {"duvod", "seznam": [[x, y, směr ve stupních], …], "objezdy": [[x, y středu], …]}
     stani: tuple = ()      # řady stání na parkovištích, která data města nemají: {"nazev", "duvod", "cary", "rady": [{"od", "do", "pocet"}]}
 
     @property

@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import shapely
-from scipy.ndimage import gaussian_filter1d
+from scipy.ndimage import gaussian_filter1d, maximum_filter1d, minimum_filter1d
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
@@ -128,33 +128,45 @@ def plocha(rady_):
     return unary_union([s[2].buffer(0.15, join_style="mitre") for r in rady_ for s in r.stani] or [Polygon()])
 
 
-def posun_osy(osy, vozovka, rady_, pul=2.5, nejvic=2.5):
+def posun_osy(osy, vozovka, rady_, pul=2.5, nejvic=5.0, dojezd=10.0):
     """Kde vyznačená stání zabírají část vozovky, jezdí se jen po zbytku: osa ulice se posune doprostřed něj.
 
-    `pul`: kolik místa od osy na každou stranu auta potřebují. Konce os zůstanou na místě, ať na sebe ulice navazují.
+    `pul`: kolik místa od osy na každou stranu auta potřebují. Křižovatka u stání se posune taky a ostatní ulice v ní se na posledních
+    `dojezd` metrech přizpůsobí, ať na sebe pořád navazují.
     """
     vsechna = unary_union([s[2] for r in rady_ for s in r.stani] or [Polygon()])
     volno = vozovka.difference(vsechna.buffer(0.15))
     shapely.prepare(volno)
-    for o in osy:
-        cara = o["cara"]
-        if cara.length < 12 or cara.distance(vsechna) > pul:
-            continue
-        s = np.linspace(0, cara.length, int(cara.length) + 1)
+    puvodni, body, posuny = [o["cara"] for o in osy], [], []
+    for cara in puvodni:
+        s = np.linspace(0, cara.length, max(int(cara.length), 1) + 1)
         b, a, z = (shapely.get_coordinates(shapely.line_interpolate_point(cara, np.clip(s + d, 0, cara.length))) for d in (0, -0.5, 0.5))
         n = np.column_stack([-(z - a)[:, 1], (z - a)[:, 0]])
         n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
         posun = np.zeros(len(s))
         for i in np.nonzero(shapely.dwithin(vsechna, shapely.points(b), pul))[0]:
-            kusy = [(shapely.get_coordinates(k) - b[i]) @ n[i] for k in shapely.get_parts(volno.intersection(LineString([b[i] - n[i] * 7, b[i] + n[i] * 7])))]
+            kusy = [(shapely.get_coordinates(k) - b[i]) @ n[i] for k in shapely.get_parts(volno.intersection(LineString([b[i] - n[i] * 9, b[i] + n[i] * 9])))]
             kusy = [(k.min(), k.max()) for k in kusy if len(k) and np.ptp(k) > 2.4]
             if kusy:
                 od, do = min(kusy, key=lambda k: max(k[0], -k[1], 0))    # ta volná část, ve které osa leží nebo je jí nejblíž
                 misto = min(pul, (do - od) / 2)
                 posun[i] = np.clip(np.clip(0, od + misto, do - misto), -nejvic, nejvic)
-        posun = gaussian_filter1d(posun, 3) * np.clip(np.minimum(s, cara.length - s) / 8, 0, 1)
-        if np.abs(posun).max() > 0.15:
-            o["cara"] = LineString(b + n * posun[:, None]).simplify(0.05)
+        nejvys, nejniz = maximum_filter1d(posun, 9), minimum_filter1d(posun, 9)      # uhnout se musí dřív, než stání začne
+        posun = gaussian_filter1d(np.where(nejvys > -nejniz, nejvys, nejniz), 2, mode="nearest")
+        body.append((s, b))
+        posuny.append(n * np.where(np.abs(posun) > 0.02, posun, 0)[:, None])
+    konce = [(i, k, np.array(c.coords[k])) for i, c in enumerate(puvodni) for k in (0, -1)]
+    strom, na_konci = shapely.STRtree(puvodni), {}
+    for i, k, b in konce:                                                # každá ulice v křižovatce chce jinam: rozhodne ta, kterou stání tlačí nejvíc
+        chce = [posuny[j][int(np.argmin(np.hypot(*(body[j][1] - b).T)))] for j in strom.query(Point(b), predicate="dwithin", distance=0.9)]
+        na_konci[i, k] = max(chce, key=lambda v: np.hypot(*v), default=np.zeros(2))
+    for i, o in enumerate(osy):
+        (s, b), d = body[i], posuny[i].copy()
+        for k, dal in ((0, s), (-1, s[-1] - s)):
+            x = np.clip(1 - dal / min(dojezd, max(s[-1] / 2, 1e-6)), 0, 1)
+            d += (na_konci[i, k] - posuny[i][k]) * (x * x * (3 - 2 * x))[:, None]
+        if np.hypot(*d.T).max() > 0.15:
+            o["cara"] = LineString(b + d).simplify(0.05)
 
 
 def povrchy(rady_, silnice, parkoviste, domy):

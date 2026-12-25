@@ -50,7 +50,7 @@ Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes př�
 ## Doprava a chodci
 
 - Pořadí v editoru: `importuj.py` → `hrac.py` → `auto.py` → `doprava.py` (asi minuta, výsledek je v `do_unrealu/posledni_doprava.txt`). Po každé nové přípravě mapy pusť `doprava.py` znovu, trasy si ukládá do Blueprintu.
-- Pravidla provozu jsou jen v `provoz/logika.py`. `do_unrealu/preklad.py` je překládá do Blueprintu a umí jen část Pythonu (popsaná je v `provoz/jazyk.py`), počáteční hodnoty jsou v `provoz/vychozi.py`. Blueprint nerozlišuje velikost písmen, na to pozor u jmen.
+- Pravidla provozu jsou jen v `provoz/logika.py`. `do_unrealu/preklad.py` je překládá do Blueprintu a umí jen část Pythonu (popsaná je v `provoz/jazyk.py`), počáteční hodnoty jsou v `provoz/vychozi.py`. Blueprint nerozlišuje velikost písmen, na to pozor u jmen. Jedna proměnná nesmí mít v téže funkci jednou celé a podruhé desetinné číslo: zkouška provozu to neodhalí, až `doprava.py` v editoru.
 - Po každé změně pravidel nebo tras pusť `python testy/test_provozu.py --minut 3 --seminko 1` s několika různými semínky zároveň, jednou i s `--bourat` (hráč naráží do aut) a s `--bez-hrace`. U semaforů se provoz sejde s `--semafory`, semínko 0 až 5 vybírá křižovatku, pusť všech šest.
 - Trasy počítají `pipeline/doprava.py` (pruhy, křižovatky, přednosti) a `pipeline/chodci.py` (okruhy po chodnících), do `provoz.json` je zapisuje `pipeline/provoz.py`. Tenký sloup se v mapě překážek po 25 cm snadno ztratí, hlídá to kontrola „Trasy chodců přes stromy a sloupy“.
 - Semafory: které křižovatky je mají, říkají dopravní detektory z otevřených dat Plzně. Fáze a časy počítá `_semafory` v `pipeline/doprava.py` (časy jsou nahoře v souboru), sloupky staví `postav_semafory` v `pipeline/vybaveni.py`, chodce k nim posílá `_pres_semafory` v `pipeline/chodci.py`. Ve hře je přepíná `prepni_semafory` v `provoz/logika.py`.
@@ -80,12 +80,15 @@ Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes př�
 
 ## Zem, obrubníky a značení
 
-- Pořadí v `priprav_mapu.py` je důležité: `vozovky.srovnej` → `hladina.srovnej` → `povrchy.urci` (co kde leží) → `Znaceni` (u přechodů snižuje obrubníky, proto před zemí) → `Zem` (rozřezaná síť a výšky) → domy, stromy, vybavení ulic, doprava a chodci, kontrola.
+- Pořadí v `priprav_mapu.py` je důležité: `vozovky.srovnej` → `hladina.srovnej` → `povrchy.urci` (co kde leží) → `vozovky.dorovnej` (výška rozšířených vozovek) → `Znaceni` (u přechodů snižuje obrubníky, proto před zemí) → `Zem` (rozřezaná síť a výšky) → domy, stromy, vybavení ulic, doprava a chodci, kontrola.
 - Obrázky povrchů: `python zem/povrchy.py` (4 s). Barvy povrchů jsou v `POVRCHY` v `pipeline/povrchy.py`, výška obrubníku nahoře v `pipeline/zem.py`, materiály v Unrealu dělá `materialy_zeme` v `do_unrealu/vzhled.py`.
-- Vodorovné značení čte `pipeline/vodorovne.py` z otevřených dat Plzně (sada 258), kreslí ho `pipeline/znaceni.py`. Kde město čáru nevede, nic se nekreslí. Co v datech chybí a je na snímku ČÚZK, patří do `pilot.json`: zebry do `prechody`, šipky bez směru do `sipky`, řady stání na parkovištích do `stani`, jednosměrky do `smery`.
+- Vodorovné značení čte `pipeline/vodorovne.py` z otevřených dat Plzně (sada 258), kreslí ho `pipeline/znaceni.py`. Kde město čáru nevede, nic se nekreslí. Co v datech chybí a je na snímku ČÚZK, patří do `pilot.json`: zebry do `prechody`, šipky bez směru do `sipky`, řady stání na parkovištích do `stani`, jednosměrky a středy objezdů bez značky C1 do `smery`.
 - Vyznačená parkovací stání skládá `pipeline/parkovani.py`: město vede jen čáru u obrubníku a druh řady (podélná, kolmá, šikmá), příčky a obrysy stání se z ní dopočítají. Povrch pod nimi dělá `povrchy.urci`, auta na ně staví `vybaveni.py`. Kde se parkuje u obrubníku bez čar, je odhad a nic se tam nekreslí.
-- Naše vozovky jsou místy užší než skutečné: krajní čáry a stopčáry se přitahují k našemu obrubníku, zbytek se ořízne. Když čára nesedí, porovnej ji nejdřív s ortofotem ve `vystup`, data města bývají přesná na decimetry.
-- Vozovky musí zůstat přesně ve výšce z `vozovky.srovnej`, zvedá se jen okolí. Značení je tenká vrstva 4 až 15 mm nad zemí bez kolizí.
+- Šířky vozovek dokazují čáry, přechody, šipky, vyznačená stání a snímek ČÚZK (`pipeline/sirky.py`), zapojuje je `povrchy.urci`. Kde nic z toho není, zůstává odhad podle typu ulice z `LINIE` v `pipeline/silnice.py`. Ostrůvek nebo kus chodníku, který vyjde jako vozovka, patří do `ostruvky` v `pilot.json`. Díry ve vozovce do 30 m² se zalijí, jen když na snímku není zřetelně tráva nebo dlažba. Po každé změně šířek projdi na snímku místa, kde je nový asfalt světlý nebo zelený.
+- Rozšířenou vozovku srovná `vozovky.dorovnej` až po `povrchy.urci`: hýbe se jen terén dál od osy, u os a u mostů zůstává výška z `vozovky.srovnej`. Výšková mapa se proto ukládá až po něm.
+- Když čára nesedí, porovnej ji nejdřív s ortofotem ve `vystup`, data města bývají přesná na decimetry. Co i tak padne mimo vozovku, se ořízne, krajní čáry a stopčáry se přitáhnou k obrubníku.
+- Značení na vjezdech, dvorech a u nádraží, kde mapa silnici nemá, se jen nakreslí na povrch `dvur`: auta tam nejezdí.
+- Vozovky musí zůstat přesně ve výšce z `vozovky.srovnej` a `vozovky.dorovnej`, zvedá se jen okolí. Značení je tenká vrstva 4 až 15 mm nad zemí bez kolizí.
 
 ## Pravidla
 

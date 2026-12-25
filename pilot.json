@@ -58,6 +58,18 @@
       "do": [-366.7, 483.3]
     }
   ],
+  "ostruvky": [
+    {
+      "nazev": "křižovatka Na Rychtářce a Tyršovy, ostrůvek mezi odbočovacími větvemi",
+      "duvod": "Na leteckém snímku ČÚZK má stejnou barvu jako vozovka. Obvod je podle krajních čar z dat města a konců přechodů.",
+      "obvod": [[-42.4, -208.2], [-44.9, -200.3], [-47.0, -195.8], [-48.3, -191.6], [-47.6, -190.5], [-39.4, -187.8], [-34.4, -186.1], [-29.5, -184.4], [-33.8, -188.0], [-36.6, -191.0], [-38.9, -194.3], [-40.9, -199.3]]
+    },
+    {
+      "nazev": "zatáčka Americké u Prokopovy, chodník na vnější straně",
+      "duvod": "Vnější čára je přerušovaná a kraj vozovky je hned za ní, výpočet tu nechával místo na celý další pruh. Kraj je odečtený z leteckého snímku ČÚZK.",
+      "obvod": [[-276.6, 492.0], [-274.0, 491.2], [-274.0, 493.0], [-275.2, 496.0], [-277.8, 499.9], [-278.9, 500.6], [-279.2, 498.2], [-278.6, 495.4]]
+    }
+  ],
   "sipky": {
     "duvod": "Data města u nich mají jen bod bez směru a druhu. Poloha, směr (0 = východ, 90 = jih) a druh jsou odečtené z leteckého snímku ČÚZK.",
     "seznam": [
@@ -87,7 +99,9 @@
   },
   "smery": {
     "duvod": "Jednosměrné ulice, u kterých to neříkají silniční data ani značky. Směr (0 = východ, 90 = jih) prozradily šipky na vozovce a letecký snímek ČÚZK: oba pásy a odbočovací větev Na Rychtářce u křižovatky s Tyršovou a smyčka na parkovišti autobusů.",
-    "seznam": [[-50.9, -219.8, 110], [-44.0, -208.6, 290], [-34.0, -237.4, 288], [-39.4, -212.5, 270], [0.9, -235.6, 139]]
+    "seznam": [[-50.9, -219.8, 110], [-44.0, -208.6, 290], [-34.0, -237.4, 288], [-39.4, -212.5, 270], [0.9, -235.6, 139]],
+    "duvod_objezdu": "Středy kruhových objezdů, u kterých město nevede značku C1: na leteckém snímku ČÚZK je uprostřed kulatý ostrůvek (konec Nádražní).",
+    "objezdy": [[272.8, 225.0]]
   },
   "stani": [
     {

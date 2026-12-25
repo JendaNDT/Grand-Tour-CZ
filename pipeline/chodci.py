@@ -26,6 +26,7 @@ POHODLI = 1.5
 CHODI_SE = ("chodnik", "chodnik_centrum", "namesti", "cesta_asfalt", "cesta_dlazba", "mlat")
 KRAJNICE = ("trava", "dvur", "sterk")      # kde u vedlejší ulice chodník v datech chybí, jde se podél ní
 NEJVYSSI_SCHOD = 0.35        # okruh, na kterém by po zakulacení byl vyšší schod na metr chůze, se nepoužije
+NEJKRATSI_ZASTAVKA = 6     # kdo přejde silnici a vrací se stejným přechodem, projde se za ní aspoň tolik kroků
 MIMO_CHODNIK = 2.2           # o kolik delší se zdá cesta po ulici bez provozu
 
 
@@ -162,12 +163,15 @@ class Chodci:
         v /= np.hypot(*v.T)[:, None]
         sirky = self.doprava._sirky(b, v)
         stoji = shapely.STRtree([o.buffer(0.7) for o in self.stoji])
+        rizene = shapely.STRtree([LineString(self.doprava.useky[i]["body"][:, :2]) for k in self.doprava.krizovatky for i in k["spojky"]])
         kandidati = []
         for (stred, _, hlavni), podel, w in zip(mista, v, sirky):
             if w.sum() > (9.0 if hlavni else 11.0) or w.min() < 0.8 or w.max() > 9:
                 continue
             strany = self._brehy(stred, podel, w)
             if any(s is None for s in strany) or len(stoji.query(LineString(strany), predicate="intersects")):
+                continue
+            if len(rizene.query(LineString(strany), predicate="intersects")):      # křižovatkou se semafory se chodí jen na zelenou
                 continue
             d, k = strom.query(np.array(strany))
             if d.max() < 3 and velikost[self.skupina[k]].min() >= 18:
@@ -361,10 +365,19 @@ class Chodci:
             p = self.doprava.prechody[i]
             stranou = (c - p["stred"]) @ _vpravo(p["podel"])
             prechod[(prechod == i) & ((stranou > p["sirky"][0] + 0.2) | (stranou < -p["sirky"][1] - 0.2))] = -1
+        if self._hned_zpatky(prechod):
+            return None
         stranou = np.clip(self._misto(c) - 0.3, 0, 0.9)                # o kolik se dá uhnout z trasy a do ničeho nenarazit
         stranou[prechod >= 0] = 0.9
         stranou = gaussian_filter1d(minimum_filter1d(stranou, 5, mode="wrap"), 1.0, mode="wrap")
         return np.column_stack([c, self.zem.vyska(*c.T)]), prechod, stranou
+
+    @staticmethod
+    def _hned_zpatky(prechod):
+        """Vrací se okruh na přechod, sotva z něj sešel? Chodec by se na kraji vozovky otočil a na semaforu šel zpátky na červenou."""
+        n, na = len(prechod), np.nonzero(prechod >= 0)[0]
+        kroku = (np.roll(na, -1) - na - 1) % n
+        return bool(((kroku > 0) & (kroku < NEJKRATSI_ZASTAVKA) & (prechod[np.roll(na, -1)] == prechod[na])).any())
 
     def _mezi(self, b):
         """Nejmenší volné místo na půli cesty mezi sousedními body: zakulacená cesta nesmí sloup obejít každým krokem z jiné strany."""
@@ -379,6 +392,9 @@ class Chodci:
         while i < len(b) - 1:
             j = min(i + 9, len(b) - 1)
             while j > i + 1:
+                if np.hypot(*(b[j] - b[i])) < 0.5 * np.hypot(*np.diff(b[i:j + 1], axis=0).T).sum():      # okolo a zpátky: zkratkou by z procházky nic nezbylo
+                    j -= 1
+                    continue
                 t = np.linspace(0, 1, max(40, int(np.hypot(*(b[j] - b[i])) / 0.15)))[:, None]      # dost hustě, ať mezi body nezapadne sloup
                 primo = b[i] * (1 - t) + b[j] * t
                 meze = min(self._misto(b[i:j + 1]).min(), 1.1)

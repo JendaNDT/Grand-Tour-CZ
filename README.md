@@ -65,9 +65,9 @@ Modely stromů vyrobí `python stromy/modely.py`, příprava mapy ho pouští sa
 
 Kde je vozovka, park, voda, parkoviště nebo koleje, říká ZABAGED, trávu a štěrk mezi nimi pozná skript z leteckého snímku. Vozovky leží přesně ve výšce srovnaného terénu, chodníky jsou o 10 cm výš a u přechodů, vjezdů a mostů se snižují. Hladina řek je rovná. Obrázky povrchů jsou ve `vystup/zem/`, jsou vlastní, bez cizích fotek, a vyrobí je `python zem/povrchy.py` (příprava mapy ho pouští sama).
 
-Přechody, stopčáry, dělicí a krajní čáry, šikmé pruhy, žluté čáry, parkovací stání a část šipek jsou z otevřených dat města Plzně. Co v datech chybí, je doplněné ručně podle leteckého snímku ČÚZK (v `pilot.json`): pět přechodů, směr a druh zbylých šipek, řady stání na devíti parkovištích a pět jednosměrných úseků. Kde město čáru nevede, ve hře není.
+Přechody, stopčáry, dělicí a krajní čáry, šikmé pruhy, žluté čáry, parkovací stání a část šipek jsou z otevřených dat města Plzně. Co v datech chybí, je doplněné ručně podle leteckého snímku ČÚZK (v `pilot.json`): pět přechodů, směr a druh zbylých šipek, řady stání na devíti parkovištích, pět jednosměrných úseků, jeden kruhový objezd, jeden dělicí ostrůvek a kus chodníku. Kde město čáru nevede, ve hře není.
 
-Šířky vozovek, místa k parkování u obrubníku bez čar a druhy dlažby jsou odhad. Kde je naše vozovka užší než skutečná, krajní čáry a stopčáry se přitáhnou k obrubníku a zbytek se ořízne.
+Šířky vozovek jsou skutečné tam, kde je dokazují čáry, přechody, šipky a vyznačená stání z dat města nebo letecký snímek ČÚZK (`pipeline/sirky.py`). Ulice bez značení, hlavně v historickém centru, mají šířku odhadnutou podle typu ulice. Odhad jsou i místa k parkování u obrubníku bez čar a druhy dlažby.
 
 ## Lampy, značky, lavičky a zaparkovaná auta
 

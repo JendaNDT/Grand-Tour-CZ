@@ -1,7 +1,7 @@
 """Vybavení ulic: lampy, dopravní značky, semafory, lavičky, koše a zaparkovaná auta.
 
-Skutečné jsou polohy lamp a značek i nápisy na značkách (otevřená data Plzně). Vedle vozovky, jejíž šířku jen odhadujeme,
-je ale někdy potřeba je kousek posunout. Kam se značka dívá, data neříkají: dopočítá se z polohy dodatkové tabulky a ze směru
+Skutečné jsou polohy lamp a značek i nápisy na značkách (otevřená data Plzně). Šířka vozovky je místy jen odhad,
+proto je někdy potřeba je kousek posunout. Kam se značka dívá, data neříkají: dopočítá se z polohy dodatkové tabulky a ze směru
 jízdy. Odhad jsou druhy lamp, všechny lavičky a koše a to, kde zrovna parkuje auto. Stejné zadání dá vždy stejný výsledek.
 Souřadnice jsou místní metry: x = východ, y = jih, z = výška nad počátkem.
 """
@@ -534,6 +534,8 @@ class Vybaveni:
                 for p in pruhy:
                     v = p["body"][-1, :2] - p["body"][-2, :2]
                     dal = max(((s["misto"] - p["body"][-1, :2]) @ v / np.hypot(*v) for s in self.semafory if s["skupina"] == p["semafor"] and np.hypot(*(s["misto"] - p["body"][-1, :2])) < 18), default=1.0)
+                    if p["u_cary"] and dal > -3:                                    # u šikmé stopčáry stojí levé auto o kousek dál než sloupek vpravo
+                        dal = 1.0
                     p["stop"] = float(np.clip(1.0 - dal, 0, 14))
             for n in k["prechody"]:
                 self._semafory_pro_chodce(doprava.prechody[n])
@@ -561,7 +563,7 @@ class Vybaveni:
             for dal in (0.8, 0.2, 1.6, 2.4, -0.6, 3.2, -1.4):
                 b = konec + v * dal
                 sirka = doprava._sirky(b, v)[0][0 if strana > 0 else 1]
-                if sirka < 6 and self._sloupek_semaforu("semafor_vyloznik" if sirsi and strana > 0 else "semafor_auta", b + _vpravo(v) * strana * (sirka + 0.55), -v, pruh["semafor"], 1.2):
+                if sirka < 9 and self._sloupek_semaforu("semafor_vyloznik" if sirsi and strana > 0 else "semafor_auta", b + _vpravo(v) * strana * (sirka + 0.55), -v, pruh["semafor"], 1.2):
                     return
         t = np.arange(-9.0, 12.1, 0.4)
         podel, pricne = (q.ravel() for q in np.meshgrid(t[t < 7], t))        # nejbližší roh: raději vpravo a raději kousek za čárou než před ní
