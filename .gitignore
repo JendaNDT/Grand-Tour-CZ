@@ -7,3 +7,7 @@ venv/
 do_unrealu/posledni_import.txt
 do_unrealu/posledni_auto.txt
 do_unrealu/posledni_hrac.txt
+do_unrealu/posledni_doprava.txt
+do_unrealu/posledni_noc.txt
+do_unrealu/posledni_interiery.txt
+do_unrealu/posledni_niceni.txt

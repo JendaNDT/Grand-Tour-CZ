@@ -80,7 +80,7 @@ def _u_obrubniku(zem, dvojic=3):
                     break
 
 
-def _kontrolni_body(pilot, budovy, vse, mosty, zem):
+def _kontrolni_body(pilot, budovy, vse, mosty, zem, pamatky):
     """Ploché střechy vysokých budov a volná místa na zemi, rozeseté nesouměrně po mapě."""
     body = []
     for o in sorted(budovy, key=lambda o: -o.atributy["vyska_m"]):
@@ -104,6 +104,10 @@ def _kontrolni_body(pilot, budovy, vse, mosty, zem):
             h = _rovne_misto(vse, x, z, 0.5)
             if h is not None:
                 body.append(dict(nazev=f"nájezd {len(body) + 1} ({most.nazev})", x=x, y=z, z=h))
+    for p in pamatky:                    # místa na střechách rozesetá nesouměrně: poznají i špatné otočení
+        for i, (x, y) in enumerate(p.popis["body_na_strese"]):
+            x, z = (float(v[0]) for v in p.na_mapu([x], [y]))
+            body.append(dict(nazev=f"{p.popis['jmeno']} {i + 1}", x=x, y=z, z=nejvyssi_plocha(vse, x, z)))
     return [b | {k: round(b[k] * 100, 1) for k in "xyz"} for b in body]
 
 
@@ -112,7 +116,7 @@ def _bile(modely):
     return dict.fromkeys(sorted({c[0] for casti in modely.values() for c in casti}), (255, 255, 255))
 
 
-def uloz(pilot, zem, znaceni, budovy, stavby, mosty, znacky):
+def uloz(pilot, zem, znaceni, budovy, stavby, mosty, znacky, pamatky=()):
     povrch, navrch = zem.bloky(BLOKU), znaceni.bloky(zem, BLOKU)
     soubory = {"teren": glb.zapis(pilot.vystup / "teren.glb", povrch, _bile(povrch)),
                "budovy": glb.zapis(pilot.vystup / "budovy.glb", _stavby(pilot, stavby), fasady.BARVY),
@@ -120,6 +124,8 @@ def uloz(pilot, zem, znaceni, budovy, stavby, mosty, znacky):
                "znacky": glb.zapis(pilot.vystup / "znacky.glb", znacky, _bile(znacky))}
     modely = {n: glb.precti(s) for n, s in soubory.items()}
     vse = {k: v for n, m in modely.items() if n != "znaceni" for k, v in m.items()}      # do značení se narazit nedá
+    for p in pamatky:
+        vse |= p.kolize_na_mape()
 
     # Hráč začíná na volném místě náměstí a dívá se na katedrálu (nejvyšší budovu).
     katedrala = pilot.mistni(*max(budovy, key=lambda o: o.atributy["vyska_m"]).stred)
@@ -134,7 +140,8 @@ def uloz(pilot, zem, znaceni, budovy, stavby, mosty, znacky):
         soubory=[dict(soubor=s.name, slozka=n, bloky={
             k: dict(min=_do_unrealu(b).min(0).round(2).tolist(), max=_do_unrealu(b).max(0).round(2).tolist())
             for k, (b, _) in modely[n].items()}) for n, s in soubory.items()],
-        kontrolni_body=_kontrolni_body(pilot, budovy, vse, mosty, zem),
+        pamatky=[p.pro_unreal() for p in pamatky],
+        kontrolni_body=_kontrolni_body(pilot, budovy, vse, mosty, zem, pamatky),
         start=dict(x=x * 100, y=z * 100, z=round(vyska * 100, 1), smer=round(smer, 1)))
     (pilot.vystup / "unreal_import.json").write_text(json.dumps(popis, ensure_ascii=False, indent=1), encoding="utf-8")
     return popis

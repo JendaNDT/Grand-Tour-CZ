@@ -307,6 +307,11 @@ def materialy_zeme():
     return hotove
 
 
+def skvrny_zeme():
+    """Obrázek velkých skvrn, který už naimportovaly materiály země."""
+    return L.load_asset(MATERIALY + "/T_zem_skvrny_Vlastnosti")
+
+
 def uklid_letecky_snimek(slozka):
     """Dřívější verze mapy měla na zemi letecký snímek. Když ho už nic nepoužívá, z projektu zmizí."""
     for cesta in sorted(c for c in L.list_assets(slozka, recursive=True) if c.split("/")[-1].split(".")[0] == "ortofoto"):      # nejdřív materiál, pak obrázek

@@ -26,6 +26,9 @@
       "hala": 14,
       "cihla": 13
     },
+    "pamatky": [
+      "katedrála sv. Bartoloměje"
+    ],
     "povrchy_m2": {
       "trava": 333573,
       "dvur": 221057,
@@ -154,11 +157,11 @@
     },
     {
       "nazev": "Díry ve zdech",
-      "hodnota": 0.023,
+      "hodnota": 0.002,
       "jednotka": "%",
       "mez": 0.5,
       "v_poradku": true,
-      "vysvetleni": "Podíl míst na zdech, kde po novém rozvržení fasády nic není. Zkoušeno 46890 míst."
+      "vysvetleni": "Podíl míst na zdech, kde po novém rozvržení fasády nic není. Zkoušeno 56414 míst."
     },
     {
       "nazev": "Stromy ve vozovce",
@@ -415,6 +418,102 @@
       "mez": 1.6,
       "v_poradku": true,
       "vysvetleni": "Největší vzdálenost dvou bodů trasy, které mají být po metru."
+    },
+    {
+      "nazev": "Střechy proti modelu města: katedrála sv. Bartoloměje",
+      "hodnota": 0.179,
+      "jednotka": "m",
+      "mez": 0.5,
+      "v_poradku": true,
+      "vysvetleni": "Typická odchylka od hrubého modelu, který památka nahradila, porovnáno 670 míst."
+    },
+    {
+      "nazev": "Výškový rozdíl střech: katedrála sv. Bartoloměje",
+      "hodnota": 0.434,
+      "jednotka": "m",
+      "mez": 0.5,
+      "v_poradku": true,
+      "vysvetleni": "Typický rozdíl výšky střech proti povrchu ČÚZK."
+    },
+    {
+      "nazev": "Tvar na narážení: katedrála sv. Bartoloměje",
+      "hodnota": 0.009,
+      "jednotka": "m",
+      "mez": 0.3,
+      "v_poradku": true,
+      "vysvetleni": "Typická odchylka neviditelného tvaru, do kterého se naráží, od viditelných střech."
+    },
+    {
+      "nazev": "Zdi, do kterých nejde narazit: katedrála sv. Bartoloměje",
+      "hodnota": 25.104,
+      "jednotka": "cm",
+      "mez": 30,
+      "v_poradku": true,
+      "vysvetleni": "O kolik nejvíc trčí viditelná stavba ve výšce postavy z tvaru, do kterého se naráží."
+    },
+    {
+      "nazev": "Prahy dveří: katedrála sv. Bartoloměje",
+      "hodnota": 14.388,
+      "jednotka": "cm",
+      "mez": 15,
+      "v_poradku": true,
+      "vysvetleni": "Největší rozdíl mezi prahem a dlažbou před ním, dveří 6."
+    },
+    {
+      "nazev": "Zdi nad zemí: katedrála sv. Bartoloměje",
+      "hodnota": 0.0,
+      "jednotka": "cm",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "O kolik kouká spodek zdí nad zem. Musí být všude pod ní."
+    },
+    {
+      "nazev": "Vnitřek, do kterého nejde narazit: katedrála sv. Bartoloměje",
+      "hodnota": 11.697,
+      "jednotka": "cm",
+      "mez": 30,
+      "v_poradku": true,
+      "vysvetleni": "O kolik nejvíc trčí zdi, sloupy a vybavení uvnitř z tvaru, do kterého se naráží."
+    },
+    {
+      "nazev": "Místa uvnitř, kam se nedá dojít: katedrála sv. Bartoloměje",
+      "hodnota": 0.0,
+      "jednotka": "",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Zkouší se cesta široká 70 cm mezi 12 místy, od všech vchodů až do presbytáře a kaple."
+    },
+    {
+      "nazev": "Průchody zakryté zdí: katedrála sv. Bartoloměje",
+      "hodnota": 0.0,
+      "jednotka": "",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "V kolika z 7 průchodů stojí mezi místnostmi zeď, kterou je vidět, i když se jí dá projít."
+    },
+    {
+      "nazev": "Okna, kterými nic neproletí: katedrála sv. Bartoloměje",
+      "hodnota": 0.0,
+      "jednotka": "",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "V kolika z 30 oken stojí uprostřed tabulky skla hrubý tvar, do kterého se naráží. Kámen by se odrazil a sklo nerozbil."
+    },
+    {
+      "nazev": "Vybavení, které stojí v sobě: katedrála sv. Bartoloměje",
+      "hodnota": 0.0,
+      "jednotka": "cm",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "O kolik nejvíc zasahuje kus vybavení do jiného kusu, zdi nebo sloupu. Fyzika by je po prvním nárazu bez konce odtlačovala."
+    },
+    {
+      "nazev": "Zem koukající z podlahy: katedrála sv. Bartoloměje",
+      "hodnota": 0.0,
+      "jednotka": "cm",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "O kolik je terén uvnitř stavby nad podlahou."
     }
   ],
   "objekty_nad_zemi": [
@@ -495,6 +594,7 @@
   },
   "zdroje": [
     "Terén, ortofoto, silnice a zeleň © ČÚZK, CC BY 4.0",
-    "3D model budov 2024, světelná místa, svislé a vodorovné dopravní značení a dopravní detektory: Město Plzeň, otevřená data"
+    "3D model budov 2024, světelná místa, svislé a vodorovné dopravní značení a dopravní detektory: Město Plzeň, otevřená data",
+    "Památky jsou vymodelované podle fotek z Wikimedia Commons, autoři a licence jsou v pamatky/zdroje.json"
   ]
 }

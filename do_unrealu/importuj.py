@@ -28,8 +28,10 @@ ZPRAVA = os.path.join(_TADY, "posledni_import.txt")
 if _TADY not in sys.path:
     sys.path.insert(0, _TADY)
 import vzhled  # noqa: E402
+import pamatky  # noqa: E402
 
 importlib.reload(vzhled)            # editor si jinak pamatuje verzi z minulého spuštění
+importlib.reload(pamatky)
 
 zprava = []
 
@@ -168,7 +170,8 @@ def pridej_svetlo_a_start(start):
     obloha.set_mobility(unreal.ComponentMobility.MOVABLE)
     obloha.set_editor_property("real_time_capture", True)
     obloha.set_editor_property("intensity", 1.6)            # jinak jsou stíny pod stromy skoro černé
-    pridej(unreal.ExponentialHeightFog, "Opar", "Svetlo")
+    opar = pridej(unreal.ExponentialHeightFog, "Opar", "Svetlo").get_component_by_class(unreal.ExponentialHeightFogComponent)
+    opar.set_editor_property("start_distance", 6000.0)      # venku to není poznat, uvnitř staveb by ale opar ze slunečné ulice všechno zašedil
     # Oko se přizpůsobuje světlu jen trochu. Bez omezení by pod stromy přepálilo všechno, co je na slunci.
     obraz = pridej(unreal.PostProcessVolume, "Expozice", "Svetlo")
     obraz.set_editor_property("unbound", True)
@@ -233,7 +236,7 @@ def hlavni():
 
     otevri_mapu()
     v_poradku = True
-    with unreal.ScopedSlowTask(13, "Grand Tour CZ: import mapy") as postup:
+    with unreal.ScopedSlowTask(14, "Grand Tour CZ: import mapy") as postup:
         postup.make_dialog(False)
         postup.enter_progress_frame(1, "Materiály domů")
         laky = {"budovy": vzhled.materialy_domu()}
@@ -244,6 +247,9 @@ def hlavni():
         postup.enter_progress_frame(1, "Lampy, lavičky a auta")
         laky["znacky"] = vzhled.materialy_ulic()
         typy_ulic = vzhled.modely_ulic(importuj_soubor, laky["znacky"])
+        postup.enter_progress_frame(1, "Památky")
+        kameny = pamatky.materialy(vzhled.skvrny_zeme()) if popis["pamatky"] else {}
+        stavby = [(p, pamatky.modely(importuj_soubor, p, kameny, TOLERANCE_CM)) for p in popis["pamatky"]]
         hotove, zrusene = [], []
         for soubor in popis["soubory"]:
             postup.enter_progress_frame(1, "Importuji " + soubor["soubor"])
@@ -267,6 +273,9 @@ def hlavni():
             herec = pridej(model, model.get_name(), slozka.capitalize(), misto)
             if slozka == "znaceni":
                 jen_na_oko(herec)
+        for p, casti in stavby:
+            pamatky.postav(pridej, p, casti)
+            zapis("Památka {}: {} částí, rozměry sedí.".format(p["nazev"], len(casti)))
         vzhled.uklid_letecky_snimek(OBSAH + "/teren")
         postup.enter_progress_frame(1, "Přidávám světlo")
         pridej_svetlo_a_start(popis["start"])

@@ -6,13 +6,14 @@ Hra ve stylu GTA ve skutečné České republice, postavená z otevřených geod
 Stack: Unreal Engine 5.9 + Unreal MCP + Claude Code, příprava dat v Pythonu, vlastní modely skriptem v Blenderu 5.3.
 
 ## ⏭️ Příští krok
-**Projet se a projít mezi auty a lidmi a říct, co nesedí** (moc nebo málo aut a lidí, moc opatrní nebo moc drzí řidiči, kudy lidé chodí, jestli semafory stojí a střídají se tak, jak to znáš, a jestli čáry a přechody sedí s tím, co znáš z ulice). **A projet se večer:** klávesou N se posouvá čas, po setmění řekni, jestli není moc tma nebo moc světlo, jestli lampy mají barvu, jakou znáš, a jestli den dlouhý 48 minut vyhovuje. Pořád čeká i názor na ulice s lampami a značkami, nastupování, zvuk motoru, jízdu a novou zem. Jízdu Radbuzy doladit podle Jendova pocitu, čísla pro motor, brzdy, přilnavost a kameru jsou nahoře v `do_unrealu/auto.py`.
+**Vyzkoušet ničení v katedrále a říct, co nesedí:** levým tlačítkem myši (na ovladači pravou spouští) postava hodí dlažební kostkou, autem se dá prorazit vchod a projet lavicemi. Zajímá nás, jestli se věci nerozbíjejí moc snadno nebo moc těžko, jestli je úlomků akorát a jak to zní. Pořád čeká i názor na katedrálu samotnou (barva kamene, okna, věž, noční nasvícení, světlo a šero uvnitř, vitráže, oltáře, sochy). Další stavby v pořadí: radnice s Císařským domem, františkánský kostel s klášterem, hlavní nádraží, brána Prazdroje, Západočeské muzeum a Pivovarské muzeum.
+Pořád platí i starší prosba: **projet se a projít mezi auty a lidmi a říct, co nesedí** (moc nebo málo aut a lidí, moc opatrní nebo moc drzí řidiči, kudy lidé chodí, jestli semafory stojí a střídají se tak, jak to znáš, a jestli čáry a přechody sedí s tím, co znáš z ulice). **A projet se večer:** klávesou N se posouvá čas, po setmění řekni, jestli není moc tma nebo moc světlo, jestli lampy mají barvu, jakou znáš, a jestli den dlouhý 48 minut vyhovuje. Pořád čeká i názor na ulice s lampami a značkami, nastupování, zvuk motoru, jízdu a novou zem. Jízdu Radbuzy doladit podle Jendova pocitu, čísla pro motor, brzdy, přilnavost a kameru jsou nahoře v `do_unrealu/auto.py`.
 Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,33 TB volno) v projektu `GrandTourCZ` (Blueprint, bez obsahu šablon), mapa `/Game/GrandTour/Mapy/plzen_centrum`. Výsledek posledního importu je v `do_unrealu/posledni_import.txt`.
 
 ## ✅ Hotovo
 - Příprava mapy jedním příkazem (`python priprav_mapu.py`): stažení, převod, kontrola, náhled
 - Pilotní čtverec 1008 × 1008 m: terén, 829 budov, 234 mostů, zdí a dalších staveb, 18,6 km silnic a ulic s názvy
-- 43 automatických kontrol, všechny v pořádku (budovy sedí na 11 cm vodorovně a 9 cm výškově)
+- 49 automatických kontrol, všechny v pořádku (budovy sedí na 11 cm vodorovně a 9 cm výškově)
 - Terén srovnaný pro jízdu (24. 12. 2026, `pipeline/vozovky.py`): největší schod na vozovce klesl z 5,97 m na 14 cm, díry mezi břehem a mosty jsou zasypané, vozovky vyhlazené, silnice v datech vedou po mostech ve výšce mostovky
 - Nová mapa naimportovaná a vyzkoušená ve hře: postava přešla 120× konce mostů (tři stopy, oba směry) a přeběhla šest velkých mostů bez zaseknutí, ze 4610 bodů silnic a mostů změřených paprskem se jen jeden liší o víc než 5 cm (chodník u opěrné zdi, 12 cm)
 - 3D náhled v prohlížeči i na mobilu
@@ -71,6 +72,20 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Zkoušky dne a noci ve hře (kopie projektu, 25. 12. 2026): všech 926 lamp míří tam, kam má, večer se rozsvítí a ráno zhasnou všechny, světla má všech 45 jedoucích aut, přechod přes půlnoc funguje, herní den trvá 48,0 minuty. Nastoupení, jízda, brzdění, klávesa L a vystoupení v noci fungují. Rozsvěcení hrou necuklo, nejdelší snímek měl 18 ms
 - Plynulost s nocí: 74 až 84 snímků za sekundu, ve dne i v noci stejně (neviditelný editor, 1600 × 900, bez omezení). Noc i se světly aut přidává asi 1 ms na snímek, lampy samy skoro nic
 - Den a noc jsou i ve skutečném projektu `GrandTourCZ` (25. 12. 2026, místní Git `fa5f0e3`): převzaté přes Git z čisté kopie, kde prošlo celé pořadí skriptů (61 modelů, odchylka 0,0 cm, 926 lamp) i závěrečná zkouška ve hře. V Jendově editoru se noc zatím nehrála
+- Katedrála sv. Bartoloměje zvenku (25. 12. 2026, `pamatky/katedrala.py`, `pipeline/pamatky.py`, `do_unrealu/pamatky.py`): vlastní model místo hrubého tvaru z dat města, 383 tisíc trojúhelníků ve 13 viditelných částech, osm vlastních obrázků povrchů. Má okna s kružbami, opěráky, římsy, portál se sochami, obě předsíně, Šternberskou kapli, sakristii, věž s ochozem a hodiny, které ukazují čas ve hře. Po setmění je nasvícená
+- Odkud co je: půdorys, střechy a výška věže z modelu města a z měření ČÚZK. Okna, římsy a portály jsou rozměřené z půdorysů bakalářské práce a z fotek na Wikimedia Commons (odhad přesnosti 2 až 3 dm), drobné tesané kusy jsou jen podle vzhledu. Prošlo 84 fotek, autoři a licence jsou v `pamatky/zdroje.json`
+- Jak sedí: střechy se od modelu města liší typicky o 0,18 m, výškou od povrchu ČÚZK o 0,43 m, prahy dveří leží nejvýš 12,4 cm od dlažby
+- Zkoušky katedrály ve hře (kopie projektu, 25. 12. 2026): import mapy a 14 částí katedrály bez chyby, postava se o zeď zastavila ve všech 15 zkoušených směrech, na schody ke dvířkům na věž a k sakristii vystoupí a auto se o předsíň zastaví i v 50 km/h. První zkouška odhalila, že jižní předsíní se dalo projít dovnitř, od té doby to hlídá kontrola. Snímek trvá v pohledu na katedrálu 9,1 až 10,1 ms, s původním hrubým tvarem to bylo 8,5 až 8,8 ms
+- Katedrála je i ve skutečném projektu `GrandTourCZ` (25. 12. 2026, místní Git `b77da8d`), převzatá přes Git ze zkušební kopie. Čistý klon z téhle zálohy se ve hře spustil a katedrála v něm vypadá stejně ve dne i v noci. V Jendově editoru se s ní zatím nehrálo
+- Vnitřek katedrály (25. 12. 2026, `pamatky/katedrala_vnitrek.py`, `pamatky/katedrala_vybaveni.py`, `do_unrealu/interiery.py`): loď, presbytář, Šternberská kaple, podvěží a obě předsíně, 648 tisíc trojúhelníků. Má klenby, vitráže, hlavní a boční oltáře, kazatelnu, varhany na kruchtě, lavice, sochy, křížovou cestu a lustry. Deset dveřních křídel se otevírá samo, 23 světel svítí jen v okolí hráče a oko se uvnitř přizpůsobí šeru
+- Odkud vnitřek je: rozvržení z půdorysů, sloupy, klenby, okna a vybavení podle 18 fotek zevnitř (všechny mezi těmi 84). Sochy, řezby a vzory vitráží jsou zjednodušené, vnitřek předsíní a podvěží je zčásti odhad
+- Zkoušky vnitřku ve hře (kopie projektu, 25. 12. 2026): postava prošla hlavním vchodem, lodí, presbytářem, kaplí a oběma předsíněmi bez zaseknutí, do lavic a zdí se naráží, dveře se za hráčem zavřou. Snímek uvnitř trvá 9 až 10 ms ve dne i v noci. Zkouška odhalila, že venkovní zeď zevnitř zakrývala výhled z presbytáře do lodi a že z podlahy předsíní koukala dlažba. Obojí je opravené a hlídají to nové kontroly
+- Vnitřek je i ve skutečném projektu `GrandTourCZ` (25. 12. 2026, místní Git `ea991bb`), převzatý přes Git. Čistý klon z téhle zálohy se ve hře spustil a prošel stejnou trasou. V Jendově editoru se v něm zatím nehrálo
+- Ničení v katedrále (25. 12. 2026, `do_unrealu/niceni.py`, `niceni/`): rozbít jde 30 oken, 120 kusů vybavení (lavice, sochy, lustry, oltáře, varhany, kazatelna) a 10 dveřních křídel, se 14 kusy zhasne i jejich světlo. Postava hází dlažební kostkou (levé tlačítko myši, pravá spoušť), auto prorazí dveře a projede lavicemi, ze zdi po tvrdém nárazu odletí kameny, zvedne se prach a zůstane otisk. Každý materiál má vlastní zvuk. Stavba nespadne
+- Zkoušky ničení ve hře (kopie projektu, 25. 12. 2026): auto ve 45 km/h rozbilo při průjezdu lodí kolem 20 kusů, hlavními dveřmi projelo v patnácti pokusech z patnácti (12 až 50 km/h), náraz do zdi v 60 km/h urazil 13 kamenů. Snímek trvá v klidu 9 až 11 ms, při bourání 18 až 24 ms, a jakmile auto odjede, do 20 vteřin se vrátí. Úlomky začnou mizet po 45 vteřinách. Zvuky jsou jen zkontrolované, že jsou zapojené, poslechnout si je musí Jenda
+- Co zkoušky ničení odhalily a je opravené: lehké řezby pod těžkými deskami se nikdy neuklidnily a hra zůstala pomalá, rychlé úlomky propadaly podlahou o zavěšené dveře se auto občas zastavilo a po prvním spuštění skriptu se rozbitné dveře odpojily od závěsů (skript to teď sám kontroluje)
+- Ničení je i ve skutečném projektu `GrandTourCZ` (25. 12. 2026, místní Git `0e0c250`), převzaté přes Git z čisté kopie, kde prošel celý postup od importu mapy po ničení i závěrečné zkoušky ve hře. V Jendově editoru se s ním zatím nehrálo. Celá katedrála je od 25. 12. 2026 i na GitHubu: projekt v soukromém repozitáři, skripty a hotová data ve veřejném
+- Zkoušky bez Unrealu s vnitřkem: všech 53 kontrol mapy (od přidání ničení 55) v pořádku, zkouška importu 13 z 13. Ostatní data mapy zůstala beze změny
 - Vlastní světlo listí, semaforů a aut se řídí hodnotou `Den`, ne `Noc`: krátce po západu slunce ubývá denní světlo rychleji, než přibývá noc, a stromy by jinak zeleně zářily. Proužek couvacích světel Radbuzy se s předními světly nerozsvěcí
 - Zkoušky bez Unrealu po těchhle změnách: všech 43 kontrol mapy v pořádku, zkouška importu v pořádku, devět běhů provozu po 3 minutách (náhodně, s narážením, bez hráče a všech šest křižovatek se semafory) bez chyby. V připravené mapě se změnila jen čísla oken v `budovy.glb`
 - Skutečná zem místo leteckého snímku (24. 12. 2026): asfaltové vozovky se značením, chodníky s dlažbou a 29,7 km obrubníků, dlážděné náměstí Republiky, tráva v parcích, parkoviště, koleje a řeka. Co kde leží, počítá `pipeline/povrchy.py`, zem rozřeže `pipeline/zem.py`, čáry a koleje kreslí `pipeline/znaceni.py`, obrázky povrchů dělá `zem/povrchy.py`
@@ -79,7 +94,7 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Zkoušky nové země v kopii projektu (24. 12. 2026): import do čisté kopie za 55 s, 47 modelů, výšky ve 36 bodech sedí. Auto projelo mosty 12× z 12 bez nárazu a přejelo 48 z 48 obrubníků. Postava přešla všech 120 konců mostů a 278 z 280 obrubníků (zbylé dva jsou jedno místo tam a zpět, kde stojí zeď). Hra běží na 120 snímcích za sekundu
 - Nová zem je i ve skutečném projektu `GrandTourCZ` (24. 12. 2026): import přes MCP trval 57 s, 47 modelů, odchylka rozměrů i výšek 0,0 cm, uložená v místním Gitu (`ccafe78`). Kopie obnovená z téhle zálohy prošla ve hře: mosty 12× z 12 bez nárazu, chůze přes konce mostů a obrubníky 398 ze 400, nastoupení, jízda, brzda i vystoupení, 120 snímků za sekundu
 - Trasy městem: z 87 jich 80 dojede (šest z nich až samostatně, ve skupině se auta na společném startu zaklínila do sebe). Šest nedojede stejně jako před novou zemí. Navíc teď nedojela trasa 64: vede tak těsně kolem rohu domu, že o průjezdu rozhoduje pár centimetrů, a při zkoušce s různým odstupem se tam auto zaseklo na staré i nové mapě
-- Záloha projektu v Unrealu: místní Git ve složce `GrandTourCZ` (větev `hlavni`), obnova vyzkoušená (kopie obnovená ze zálohy s fasádami a stromy se spustila a auto v ní jezdí). Od 25. 12. 2026 je celý projekt i s historií také mimo počítač, v soukromém repozitáři `JendaNDT/GrandTourCZ` na GitHubu (první odeslání `05ab202`, 298 MB). Čerstvě stažená kopie souhlasila: stejný commit, 9 z 9 verzí, 375 souborů, `git fsck` bez chyby. Naposledy odesláno 25. 12. 2026 se skutečnými šířkami vozovek (`a71bed4`). Novější commity jsou jen na počítači, dokud Jenda neřekne, ať se pošlou
+- Záloha projektu v Unrealu: místní Git ve složce `GrandTourCZ` (větev `hlavni`), obnova vyzkoušená (kopie obnovená ze zálohy s fasádami a stromy se spustila a auto v ní jezdí). Od 25. 12. 2026 je celý projekt i s historií také mimo počítač, v soukromém repozitáři `JendaNDT/GrandTourCZ` na GitHubu (první odeslání `05ab202`, 298 MB). Čerstvě stažená kopie souhlasila: stejný commit, 9 z 9 verzí, 375 souborů, `git fsck` bez chyby. Naposledy odesláno 25. 12. 2026 s nocí (`fa5f0e3`). Novější commity jsou jen na počítači, dokud Jenda neřekne, ať se pošlou
 - Import do Unrealu 5.9 (24. 12. 2026): prošel napoprvé za 38 s bez úprav skriptu, 32 modelů, odchylka rozměrů i výšek 0,0 cm
 - Vyzkoušeno ve spuštěné hře: chůze, skok a náraz do zdi katedrály; letecký snímek sedí s domy (kontrola pohledem shora)
 - Propojení Claude Code s editorem přes Unreal MCP: import šel spustit nástrojem `execute_python` v otevřeném editoru, bez úpravy `.uproject` (Python zapíná plugin All Toolsets). Skript musí začínat `await asyncio.sleep(0)`, jinak se zabalí do jedné vratné operace
@@ -88,13 +103,16 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Nic
 
 ## 📝 TODO
+### Památky
+- Radnice s Císařským domem, františkánský kostel s klášterem, hlavní nádraží, brána Prazdroje, Západočeské muzeum, Pivovarské muzeum
+
 ### MVP (nutné pro v1)
 - Doladit jízdu auta (zatím hodně drží a málo se naklání)
 - Další zvuky: kroky, pískání pneumatik, vítr, náraz hráčova auta do zdi, město
 - Víc druhů výkladů: všechny obchody mají podobné zboží, liší se hlavně nápisem a barvou
 
 ### Backlog (později)
-- Nasvícené památky a zemní světla (v datech města je jich 72, zatím jsou vynechaná)
+- Nasvícení dalších památek a zemní světla (v datech města je jich 72, zatím jsou vynechaná)
 - Počasí a roční období
 - Zastávkové přístřešky, zábradlí a sloupky na chodnících
 - Semafory s tlačítkem pro chodce, šipky pro odbočení, noční blikající žlutá a zvuk pro nevidomé
@@ -109,6 +127,11 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Panelové sídliště (v pilotním čtverci skoro není)
 
 ## 🐛 Známé bugy
+- Rozbité věci v katedrále se samy neopraví, celé jsou zase až po novém spuštění hry. Postava při hodu nehýbe rukou, chodci na ničení nereagují a stavba sama spadnout nemůže
+- Ve zdi po nárazu zůstane jen světlý otisk a odletí z ní kameny, skutečná díra v ní nevznikne
+- Když auto zůstane stát na hromadě trosek, snímek trvá asi 16 ms místo 9, dokud neodjede
+- V katedrále se nedá na věž, na kruchtu ani do sakristie, zvenku není okny vidět dovnitř a chodci do ní nechodí. Sochy a reliéfy jsou zjednodušené
+- Reflektory u katedrály nevrhají stíny a na sousední domy ani na auta nesvítí. Kde ve skutečnosti stojí a jak silně svítí, je odhad
 - Semafory mají pevné časy, na počet aut nereagují a sousední křižovatky na sebe nenavazují. Tlačítko na sloupku pro chodce je jen na ozdobu
 - Na křižovatce K111 nejsou semafory pro chodce: žádný přechod tam není v datech města ani na leteckém snímku, přes silnici tam vede lávka
 - Hráče semafory nijak neomezují, za jízdu na červenou se nic nestane
@@ -147,6 +170,13 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Unreal při importu hlásí u budov „nearly zero tangents“ (plochy s nulovou velikostí v datech města), na pohled to nevadí
 
 ## 🏗️ Klíčová rozhodnutí
+- **Rozbít jde vybavení, okna a dveře, stavba ne:** zdi jsou jeden pevný tvar, jinak by hra počítala tisíce kamenů pořád. Kde do zdi něco tvrdě narazí, odletí pár kamenů a zůstane otisk
+- **Úlomky vyrábí Unreal předem, ne až při nárazu:** ve hře se jen uvolní, takže náraz hru nezasekne. Na disku to zabere asi 280 MB
+- **Rozbité věci po minutě klidu postupně mizí:** jinak by se v katedrále hromadily a hra by se zpomalovala. Velká hromada ubývá pomalu, protože zmizelý kus pohne okolními a těm se čas počítá znovu. Co drží ve zdi nebo v podlaze, zůstane
+- **Památky se modelují skriptem podle fotek, ne ze samotných fotek:** licence Commons by jinak přešla i na obrázky ve hře a na fotkách je světlo a lidi. Fotky slouží jen k měření a porovnání
+- **Do památky se naráží přes zvláštní hrubý tvar:** podrobný model má statisíce trojúhelníků a postava by se zasekávala o každou římsu
+- **Vnitřek staveb je pořád načtený v téže mapě:** vchází se bez čekání a výkon to skoro nestojí. Zhasínají se jen světla, když je hráč dál než 60 m
+- **Noční nasvícení katedrály si počítá materiál:** skutečné reflektory by stály výkon, takhle nestojí skoro nic
 - **Vlastní provoz místo MassTraffic a MassCrowd:** projekt je jen v Blueprintech a ukázkový obsah Epicu do něj nepatří. Celá logika je v jednom souboru v Pythonu (`provoz/logika.py`), který se dá vyzkoušet za minutu bez Unrealu a skript ho sám přeloží do Blueprintu
 - **Provoz jezdí po pevných trasách, fyzika se zapne až po nárazu:** 45 aut tak hru nezpomalí a nemůžou se samy vybourat
 - **Jedoucí auta mají stejné modely jako zaparkovaná:** kola, světla a blinkry rozhýbe materiál podle čísel, která posílá Blueprint
@@ -197,14 +227,16 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - `priprav_mapu.py` – hlavní skript
 - `pilot.json` – umístění čtverce a ručně doplněné nájezdy, povrchy, přechody, šipky, stání, směry a ostrůvky
 - `pipeline/` – stahování, terén, hladina, povrchy, šířky vozovek, značení, budovy, fasády, stromy, silnice, srovnání vozovek, jízdní pruhy, trasy chodců, kontroly, náhled
+- `niceni/` – skripty na dlažební kostku, odlomky kamene a prach a na zvuky rozbíjení
+- `pamatky/` – skripty na významné stavby (zatím katedrála, zvlášť vnějšek, vnitřek a vybavení), jejich povrchy a seznam předloh s autory
 - `zem/` – skript na obrázky povrchů
 - `fasady/` – skripty na obrázky fasád a střech (první běží v Blenderu)
 - `stromy/` – skript na modely stromů
 - `ulice/` – skripty na lampy, lavičky, koše, značky, semafory a zaparkovaná auta (auta v Blenderu)
-- `vystup/` – hotová data pro Unreal (206 MB, z toho 44 MB budovy, 42 MB obrázky povrchů a 33 MB obrázky fasád)
+- `vystup/` – hotová data pro Unreal (398 MB, z toho 189 MB památky, 44 MB budovy, 42 MB obrázky povrchů a 33 MB obrázky fasád)
 - `auta/` – skripty na model auta (Blender), na zvuky auta a na ciferník rychloměru
 - `postava/` – skripty na postavu, její kostru, pohyby a látky a na osm chodců (Blender)
-- `do_unrealu/` – import mapy, materiály a stromy, stavba hráče, auta, provozu a dne s nocí, překladač pravidel do Blueprintu, společné nástroje a návod
+- `do_unrealu/` – import mapy, materiály a stromy, stavba hráče, auta, provozu, dne s nocí, dveří a světel uvnitř staveb a ničení, překladač pravidel do Blueprintu, společné nástroje a návod
 - `provoz/` – pravidla provozu a chodců, ze stejného souboru běží zkouška i hra
 - `testy/` – zkouška importu a provozu bez Unrealu
 - `nahled/` – 3D náhled do prohlížeče

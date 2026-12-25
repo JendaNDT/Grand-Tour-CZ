@@ -1,0 +1,17 @@
+{
+ "metru": {
+  "kvadry": 5.4,
+  "zdivo": 4.8,
+  "kamen": 3.0,
+  "omitka": 5.0,
+  "bridlice": 2.4,
+  "plech": 3.6,
+  "drevo": 1.6,
+  "sklo": 1.5,
+  "zed": 6.0,
+  "podlaha": 6.4,
+  "dlazdice": 4.0,
+  "vitraz": 1.0,
+  "vitraz_svetla": 1.0
+ }
+}

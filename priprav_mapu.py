@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 from pipeline import budovy as B
-from pipeline import chodci, do_unrealu, doprava, fasady, hladina, kontrola, nahled, nastaveni, povrchy, provoz, silnice, souradnice, stromy, teren as T, vozovky, vybaveni
+from pipeline import chodci, do_unrealu, doprava, fasady, hladina, kontrola, nahled, nastaveni, pamatky, povrchy, provoz, silnice, souradnice, stromy, teren as T, vozovky, vybaveni
 from pipeline.zem import Zem
 from pipeline.znaceni import Znaceni
 from stromy import modely as modely_stromu
@@ -53,6 +53,7 @@ def hlavni():
     zem = Zem(pilot, teren, povrch, mosty, ortofoto)
     print("5/10 Fasády a střechy")
     stavby, vzhled = fasady.postav(pilot, teren + zem.zvednuti_mapy(), budovy, linie, ortofoto)       # dveře patří na chodník, ne pod něj
+    stavby, pamatky_mesta = pamatky.postav(pilot, stavby)                # ručně modelované stavby místo domů z dat města
     print("6/10 Stromy")
     modely_stromu.hlavni()
     porost, hledani = stromy.najdi(pilot, teren, budovy, ostatni, linie, plochy, ortofoto, zem)
@@ -62,7 +63,7 @@ def hlavni():
     modely_semaforu.hlavni()
     ulice = vybaveni.Vybaveni(pilot, povrch, linie, mosty, budovy, ostatni, zem, znaceni, porost)
     ulice.uloz()
-    do_unrealu.uloz(pilot, zem, znaceni, budovy, stavby + fasady.postav_ostatni(pilot, ostatni), mosty, ulice.modely_znacek(do_unrealu.BLOKU))
+    do_unrealu.uloz(pilot, zem, znaceni, budovy, stavby + fasady.postav_ostatni(pilot, ostatni), mosty, ulice.modely_znacek(do_unrealu.BLOKU), pamatky_mesta)
 
     def body(souradnice, vysky=None):
         e, n = np.asarray(souradnice, float).T
@@ -83,7 +84,7 @@ def hlavni():
     provoz.uloz(pilot.vystup, jizda, pesi)
 
     print("9/10 Kontrola")
-    kontroly, dalsi = kontrola.zkontroluj(pilot, teren, png, budovy, linie, plochy, mosty, stavby, porost, hledani, zem, znaceni, ulice, jizda, pesi)
+    kontroly, dalsi = kontrola.zkontroluj(pilot, teren, png, budovy, linie, plochy, mosty, stavby, porost, hledani, zem, znaceni, ulice, jizda, pesi, pamatky_mesta)
     ulice_km = sum(l["geometrie"].length for l in linie if l["druh"] in ("silnice", "silnice_neevidovana", "ulice")) / 1000
     nejvyssi = max(budovy, key=lambda o: o.atributy["vyska_m"])
     souhrn = dict(
@@ -91,7 +92,7 @@ def hlavni():
         teren_od_m=round(float(teren.min()), 1), teren_do_m=round(float(teren.max()), 1),
         nejvyssi_budova_m=round(nejvyssi.atributy["vyska_m"], 1), zastaveno_procent=round(dalsi["pokryti_budovami"] * 100, 1),
         objektu_nad_zemi=len(dalsi["nad_zemi"]), stromu=sum(s["druh"] != "ker" for s in porost), keru=sum(s["druh"] == "ker" for s in porost),
-        domy=vzhled["styly"],
+        domy=vzhled["styly"], pamatky=[p.popis["jmeno"] for p in pamatky_mesta],
         povrchy_m2={d: round(g.area) for d, g in sorted(povrch.podle_druhu.items(), key=lambda x: -x[1].area)},
         obrubniku_m=round(zem.delka_obrubniku), prechodu=len(znaceni.prechody), stopcar=len(znaceni.stopcary), sipek=len(znaceni.sipky), sipek_mimo_vozovku=len(znaceni.sipek_mimo), stani=len(znaceni.stani), vybaveni=ulice.pocty(), provoz=jizda.pocty() | pesi.pocty())
     pul = pilot.velikost_m * 50
@@ -102,7 +103,8 @@ def hlavni():
         landscape=dict(poznamka="Jen pro ruční založení terénu typu Landscape. Běžný import používá unreal_import.json.",
                     vyskova_mapa=png.name, landscape_scale=[100, 100, meritko_z],
                     landscape_location_cm=[-pul, -pul, ((pilot.vyska_min_m + pilot.vyska_max_m) / 2 - pilot.vyska_pocatku_m) * 100]),
-        zdroje=["Terén, ortofoto, silnice a zeleň © ČÚZK, CC BY 4.0", "3D model budov 2024, světelná místa, svislé a vodorovné dopravní značení a dopravní detektory: Město Plzeň, otevřená data"])
+        zdroje=["Terén, ortofoto, silnice a zeleň © ČÚZK, CC BY 4.0", "3D model budov 2024, světelná místa, svislé a vodorovné dopravní značení a dopravní detektory: Město Plzeň, otevřená data",
+                "Památky jsou vymodelované podle fotek z Wikimedia Commons, autoři a licence jsou v pamatky/zdroje.json"])
     (pilot.vystup / "popis_dlazdice.json").write_text(json.dumps(popis, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print("10/10 Náhled do prohlížeče")

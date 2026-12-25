@@ -33,20 +33,22 @@ Všechno klikáš jen jednou. Umět programovat nepotřebuješ.
 3. Pokud se Unreal zeptá na uložení rozdělané práce, ulož ji.
 4. Počkej, až se objeví okno s výsledkem. Editor mezitím může vypadat zamrzle.
 
-## 6. Přidej postavu, auto, provoz a noc
+## 6. Přidej postavu, auto, provoz, noc, dveře a ničení
 
-Když okno hlásí **Mapa je hotová**, spusť stejným způsobem (**Tools > Execute Python Script…**) ještě čtyři soubory ze složky `do_unrealu`, v tomhle pořadí:
+Když okno hlásí **Mapa je hotová**, spusť stejným způsobem (**Tools > Execute Python Script…**) ještě šest souborů ze složky `do_unrealu`, v tomhle pořadí:
 
 1. `hrac.py` přidá postavu, ovládání a ukazatel rychlosti.
 2. `auto.py` přidá auto.
 3. `doprava.py` přidá jedoucí auta, chodce a semafory. Trvá asi minutu a půl.
 4. `noc.py` přidá střídání dne a noci a rozsvítí lampy.
+5. `interiery.py` přidá katedrále dveře, které se otevírají, a světla uvnitř.
+6. `niceni.py` připraví okna, lavice, sochy a dveře katedrály tak, aby se daly rozbít. Poprvé to trvá asi čtyři minuty a editor při tom vypadá zamrzle.
 
-Žádné okno na konci neukážou. Výsledek je v souborech `posledni_hrac.txt`, `posledni_auto.txt`, `posledni_doprava.txt` a `posledni_noc.txt` tamtéž, první řádek má být **Hráč je hotový.**, **Auto je hotové.**, **Doprava, chodci a semafory jsou hotové.** a **Den a noc jsou hotové.**
+Žádné okno na konci neukážou. Výsledek je v souborech `posledni_hrac.txt`, `posledni_auto.txt`, `posledni_doprava.txt`, `posledni_noc.txt`, `posledni_interiery.txt` a `posledni_niceni.txt` tamtéž, první řádek má být **Hráč je hotový.**, **Auto je hotové.**, **Doprava, chodci a semafory jsou hotové.**, **Den a noc jsou hotové.**, **Interiéry jsou hotové.** a **Ničení je hotové.**
 
 ## 7. Projdi a projeď se po Plzni
 
-Klikni nahoře na zelený trojúhelník (**Play**). Stojíš na náměstí Republiky, koukáš na katedrálu a pět metrů před tebou stojí červená Radbuza. Hru ukončíš klávesou **Esc**.
+Klikni nahoře na zelený trojúhelník (**Play**). Stojíš na náměstí Republiky, koukáš na katedrálu sv. Bartoloměje a pět metrů před tebou stojí červená Radbuza. Hodiny na věži ukazují čas ve hře a po setmění je katedrála nasvícená. Dá se do ní vejít hlavním vchodem pod věží i oběma předsíněmi ze stran, dveře se otevřou samy, když k nim dojdeš. Všechno uvnitř, okna i dveře se dají rozbít kostkou nebo autem a ze zdí po nárazu odletí kámen. S novým spuštěním hry je všechno zase celé. Hru ukončíš klávesou **Esc**.
 
 Po ulicích jezdí auta a chodí lidé. Když se autu postavíš do cesty, zastaví a po chvíli zatroubí. Na šesti křižovatkách jsou semafory a auta i lidé na nich čekají na zelenou, tebe za jízdu na červenou nikdo nepotrestá. Do aut i do lidí se dá narazit.
 
@@ -57,6 +59,7 @@ Hra začíná ve tři čtvrtě na čtyři odpoledne a celý den trvá 48 minut. 
 | **W A S D** | běh, myší se otáčí kamera |
 | **levý Ctrl** | drž a postava půjde krokem |
 | **mezerník** | skok |
+| **levé tlačítko myši** | hodí dlažební kostku tam, kam míří tečka uprostřed obrazu |
 | **E** | nastoupit do auta, když stojíš u něj. Ke dveřím si postava dojde sama, druhé **E** to cestou zruší |
 | **N** | drž a čas poběží rychleji, funguje i v autě |
 
@@ -85,6 +88,6 @@ Skript sám měří, jestli modely mají správnou polohu a velikost. Když něc
 
 ## Co v mapě zatím není
 
-Chybí tramvaje a řidiči v jedoucích autech. Do zaparkovaných aut se nedá nastoupit. Na mostech nejsou zvednuté chodníky.
+Dovnitř se dá jen do katedrály, a ani v ní ne na věž, na kruchtu a do sakristie. Chybí tramvaje a řidiči v jedoucích autech. Do zaparkovaných aut se nedá nastoupit. Na mostech nejsou zvednuté chodníky.
 
-Tvary domů, poloha stromů, lamp a dopravních značek, přechody a čáry na silnicích a to, které křižovatky mají semafory, odpovídají skutečnosti. Barvy domů, okna, obchody, druhy stromů a lamp, barva jejich světla, lavičky, zaparkovaná auta, čáry parkovacích míst a časy semaforů jsou vymyšlené. Šířky silnic odpovídají skutečnosti tam, kde jsou na nich čáry, jinde jsou odhadnuté.
+Tvary domů, katedrála, poloha stromů, lamp a dopravních značek, přechody a čáry na silnicích a to, které křižovatky mají semafory, odpovídají skutečnosti. Barvy domů, okna, obchody, druhy stromů a lamp, barva jejich světla, lavičky, zaparkovaná auta, čáry parkovacích míst a časy semaforů jsou vymyšlené. Šířky silnic odpovídají skutečnosti tam, kde jsou na nich čáry, jinde jsou odhadnuté.

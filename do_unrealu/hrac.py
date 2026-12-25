@@ -30,7 +30,8 @@ VYSKA, POLOMER = 184.0, 35.0      # válec, kterým postava naráží (cm)
 CHUZE, BEH = 150.0, 500.0         # cm/s, pro stejné rychlosti jsou spočítané kroky v postava/clovek.py
 POHYB = dict(max_walk_speed=BEH, max_acceleration=1500.0, braking_deceleration_walking=1800.0, ground_friction=8.0, min_analog_walk_speed=20.0,
              jump_z_velocity=430.0, air_control=0.3, max_step_height=45.0, orient_rotation_to_movement=True,
-             rotation_rate=unreal.Rotator(roll=0, pitch=0, yaw=540.0))
+             rotation_rate=unreal.Rotator(roll=0, pitch=0, yaw=540.0),
+             push_force_factor=40000.0, initial_push_force_factor=60.0)       # odkopne úlomky, ale neodsune celou lavici
 RIZENI = {"A_RizeniVlevo": -1.0, "A_RizeniPulVlevo": -0.5, "A_RizeniRovne": 0.0, "A_RizeniPulVpravo": 0.5, "A_RizeniVpravo": 1.0}    # natočení volantu
 KAMERA = dict(target_arm_length=370.0, socket_offset=unreal.Vector(0, 30, 45), use_pawn_control_rotation=True, enable_camera_lag=True,
               camera_lag_speed=14.0, probe_size=12.0)
@@ -246,6 +247,9 @@ def palubka():
                       ScreenY=g.minus(stred_y, g.krat(zoom, 140.0)), Scale=g.krat(zoom, 280 / 1024)),
            rucicka, napis(cislo(g.fce("Round", A=kmh)), -8.0, 2.6), napis("km/h", 34.0, 0.8, "(R=0.75,G=0.75,B=0.75,A=1.0)"),
            napis(zarazeno, 84.0, 1.4, "(R=1.0,G=0.45,B=0.12,A=1.0)"))
+    # Pěšky je uprostřed obrazu tečka, kam poletí hozená kostka (niceni.py).
+    stred = lambda osa: g.minus(g.krat(g.fce("Conv_IntToDouble", InInt=(e, osa)), 0.5), g.krat(zoom, 2.0))          # noqa: E731
+    g.rada((auto, "CastFailed"), u("HUD.DrawRect", RectColor="(R=1.0,G=1.0,B=1.0,A=0.55)", ScreenX=stred("SizeX"), ScreenY=stred("SizeY"), ScreenW=g.krat(zoom, 4.0), ScreenH=g.krat(zoom, 4.0)))
     g.hotovo(zapis)
     return s.uloz(bp)
 

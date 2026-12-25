@@ -49,7 +49,7 @@ Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes př�
 
 ## Doprava a chodci
 
-- Pořadí v editoru: `importuj.py` → `hrac.py` → `auto.py` → `doprava.py` (asi minuta, výsledek je v `do_unrealu/posledni_doprava.txt`) → `noc.py`. Po každé nové přípravě mapy pusť `doprava.py` i `noc.py` znovu, trasy a místa lamp si ukládají do Blueprintů.
+- Pořadí v editoru: `importuj.py` → `hrac.py` → `auto.py` → `doprava.py` (asi minuta, výsledek je v `do_unrealu/posledni_doprava.txt`) → `noc.py` → `interiery.py` (vteřina, výsledek je v `do_unrealu/posledni_interiery.txt`) → `niceni.py` (deset vteřin, poprvé asi čtyři minuty, výsledek je v `do_unrealu/posledni_niceni.txt`). Po každé nové přípravě mapy pusť `doprava.py`, `noc.py`, `interiery.py` i `niceni.py` znovu, trasy a místa lamp si ukládají do Blueprintů a import dveře, světla a rozbitné kusy uvnitř staveb uklidí.
 - Pravidla provozu jsou jen v `provoz/logika.py`. `do_unrealu/preklad.py` je překládá do Blueprintu a umí jen část Pythonu (popsaná je v `provoz/jazyk.py`), počáteční hodnoty jsou v `provoz/vychozi.py`. Blueprint nerozlišuje velikost písmen, na to pozor u jmen. Jedna proměnná nesmí mít v téže funkci jednou celé a podruhé desetinné číslo: zkouška provozu to neodhalí, až `doprava.py` v editoru.
 - Po každé změně pravidel nebo tras pusť `python testy/test_provozu.py --minut 3 --seminko 1` s několika různými semínky zároveň, jednou i s `--bourat` (hráč naráží do aut) a s `--bez-hrace`. U semaforů se provoz sejde s `--semafory`, semínko 0 až 5 vybírá křižovatku, pusť všech šest.
 - Trasy počítají `pipeline/doprava.py` (pruhy, křižovatky, přednosti) a `pipeline/chodci.py` (okruhy po chodnících), do `provoz.json` je zapisuje `pipeline/provoz.py`. Tenký sloup se v mapě překážek po 25 cm snadno ztratí, hlídá to kontrola „Trasy chodců přes stromy a sloupy“.
@@ -74,6 +74,33 @@ Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes př�
 - SpotLight je v Unrealu sám od sebe otočený o −90°, a proto má `BP_Lampa` natočení dílu vynulované. Bez toho svítí všechny lampy vodorovně do zdí.
 - Plynulost měř, jen když neběží jiný editor: dva se o grafickou kartu dělí a čísla vyjdou třikrát horší.
 
+## Památky
+
+- Významné stavby se modelují ručně skriptem ve složce `pamatky/` a na mapě nahradí hrubý tvar z modelu města. Zatím je hotová katedrála: vnějšek je v `pamatky/katedrala.py`, zdi, klenby a podlahy uvnitř v `katedrala_vnitrek.py`, oltáře, lavice, sochy a světla v `katedrala_vybaveni.py`. Společné kamenické nástroje jsou v `kamenik.py`, obrázky povrchů v `povrchy.py`. Příprava mapy obojí pouští sama, zvlášť jde `python pamatky/katedrala.py` (asi 10 s, i s vnitřkem) a `python pamatky/povrchy.py` (asi půl minuty).
+- Nová památka: vlastní skript se stejnými výstupy (`KDE`, `VYSTUP`, `hlavni`) a řádek ve `STAVBY` v `pipeline/pamatky.py`. Který dům z modelu města nahrazuje, říká `objekt` v `KDE`.
+- Fotky jsou jen předloha: do obrázků ani do modelů nepatří, zůstávají v `data/pamatky`. Autora, licenci a odkaz každé použité fotky zapiš do `pamatky/zdroje.json`.
+- Výšky v `katedrala.py` jsou většinou kresebné, s nulou u dlažby. Na skutečné je převádějí tabulky `VYSKY_HALY` a `VYSKY_VYCHODU` a funkce `H` a `VY`, protože základ z dat města leží 2 až 3 m pod dlažbou.
+- Vnitřek má výšky skutečné, s nulou na podlaze lodi. Ta leží `PODLAHA` nad nulou stavby, podlahy předsíní jsou `SIN_J` a `SIN_S` a nesmí být níž než terén pod nimi (kontrola „Zem koukající z podlahy“).
+- Venkovní zeď je vidět jen z líce. Kde se skrz ni zevnitř prochází, musí v ní být díra, jinak průchod z druhé strany zakryje. Hlídá to kontrola „Průchody zakryté zdí“, nový průchod dopiš do `PRUHLEDY` a `PROJIT` v `katedrala_vnitrek.py`.
+- Dveře, světla a přizpůsobení oka uvnitř staveb dělá `do_unrealu/interiery.py`: `BP_Dvere` se otevře, když je hráč do 4 m, `BP_Svetlo` svítí jen do 60 m od hráče, `BP_Oko` mění expozici v místnosti. Barvu a jas vitráží má `VITRAZE` v `do_unrealu/pamatky.py`.
+- Naráží se do zvláštního neviditelného tvaru (`kolize()`). Když přibude předsíň, schod nebo podstavec, doplň ho i tam: hlídá to kontrola „Zdi, do kterých nejde narazit“. Schod tam patří ve skutečné výšce, ne jako zeď.
+- Obrázky povrchů jsou šedé, barvu dávají body modelu (`BARVY`). Barvy porovnávej s fotkou až ve hře pohledem hráče.
+- Materiály, noční nasvícení (`NASVICENI`, `REFLEKTORY`) a hodiny, které jdou podle času ve hře, má `do_unrealu/pamatky.py`. Reflektory si počítá materiál, skutečná světla to nejsou.
+
+## Ničení
+
+- `do_unrealu/niceni.py` nahradí okna, vybavení a dveře památek rozbitnými kusy (Chaos Geometry Collection) a do stavby dá `BP_Zed`, ze které po tvrdém nárazu odletí kámen. Stavba sama nespadne. Kostky, úlomky a prach vyrábí `python niceni/modely.py`, zvuky `python niceni/zvuky.py` (oboje pár vteřin, příprava mapy je nepouští).
+- Jak se co rozpadá a co vydrží, je v tabulce `KUSY` v `niceni.py`. Nový druh vybavení do ní dopiš, jinak zůstane nerozbitný. Dělí se jen to, co se změnilo (otisk modelu a postupu), po změně postupu se dělí znovu všechna okna (`okno`) nebo všechno vybavení (`rozdel`, `drobne_k_deskam`), po změně `sloz` obojí. Volání přes MCP mezitím skončí chybou, skript ale doběhne: počkej na `posledni_niceni.txt`.
+- Úlomků má být málo a žádné příliš lehké. Hromada usne jen celá najednou a půlkilové řezby pod osmdesátikilovými deskami se chvějí pořád. Řezby lehčí než `DROBNE` proto zůstanou na své desce a úzké odřezky se spojí se sousedem, lavice se rozpadne nejvýš na 27 kusů. Usínání řídí `KLID`, meze si Unreal pamatuje od začátku hry, změna za běhu nic neukáže. Auto, které na hromadě stojí, ji drží vzhůru, to je v pořádku.
+- Nezapínej `p.Chaos.Solver.Sleep.PartialIslandSleep`, za běhu shodí editor.
+- Vybavení se nesmí překrývat ani stát ve zdi: po rozbití se kusy vytlačují a fyzika se neuklidní. Hlídá to kontrola „Vybavení, které stojí v sobě“. Rozměry v `OBRYSY` musí sedět s modelem.
+- Co drží ve zdi nebo v podlaze (dveře, oltáře, mříže), je pro fyziku až do rozbití nehybné. Auto to proto rozbije už půl metru před nárazníkem (`AC_Naraznik`, meze v `NARAZ`), jinak by o dveře ztratilo skoro všechnu rychlost.
+- `niceni.py` přidává součást i postavě (`AC_Hazeni`) a autu (`AC_Naraznik`). Po každém `hrac.py` a `auto.py` ho proto pusť znovu.
+- Změnu ve `niceni.py` zkoušej i po čerstvém `interiery.py`, ne jen opakovaným spuštěním: napodruhé už jsou původní dveře skryté a chyba v zavěšení se neukáže.
+- Pod podlahami leží neviditelné bloky (`podlozi` v `katedrala_vnitrek.py`, `BP_Podlozi`), jinak rychlé úlomky podlahou propadnou a padají do nekonečna.
+- Nastavení součásti herce v mapě měň s `PropertyAccessChangeNotifyMode.NEVER` a součást si pokaždé znovu načti, jinak se neudrží. Hlídá to `_zkontroluj_kusy`.
+- Zkouška ve hře: kostku hodí konzolový příkaz `Input.+key LeftMouseButton 1`, zda se kus rozbil, řekne `is_root_broken()`. V okamžiku nárazu nefoť, `HighResShot` hru na čtvrt vteřiny zastaví a náraz dopadne jinak.
+
 ## Fasády a stromy
 
 - Obrázky fasád: `blender --background --factory-startup --python fasady/atlas.py` a hned po něm `python fasady/povrchy.py` (dohromady asi 30 s). Rozvržení polí v obrázku je ve `fasady/atlas.json`, co kde na domě bude, rozhoduje `pipeline/fasady.py`.
@@ -90,7 +117,7 @@ Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes př�
 
 ## Zem, obrubníky a značení
 
-- Pořadí v `priprav_mapu.py` je důležité: `vozovky.srovnej` → `hladina.srovnej` → `povrchy.urci` (co kde leží) → `vozovky.dorovnej` (výška rozšířených vozovek) → `Znaceni` (u přechodů snižuje obrubníky, proto před zemí) → `Zem` (rozřezaná síť a výšky) → domy, stromy, vybavení ulic, doprava a chodci, kontrola.
+- Pořadí v `priprav_mapu.py` je důležité: `vozovky.srovnej` → `hladina.srovnej` → `povrchy.urci` (co kde leží) → `vozovky.dorovnej` (výška rozšířených vozovek) → `Znaceni` (u přechodů snižuje obrubníky, proto před zemí) → `Zem` (rozřezaná síť a výšky) → domy, památky, stromy, vybavení ulic, doprava a chodci, kontrola.
 - Obrázky povrchů: `python zem/povrchy.py` (4 s). Barvy povrchů jsou v `POVRCHY` v `pipeline/povrchy.py`, výška obrubníku nahoře v `pipeline/zem.py`, materiály v Unrealu dělá `materialy_zeme` v `do_unrealu/vzhled.py`.
 - Vodorovné značení čte `pipeline/vodorovne.py` z otevřených dat Plzně (sada 258), kreslí ho `pipeline/znaceni.py`. Kde město čáru nevede, nic se nekreslí. Co v datech chybí a je na snímku ČÚZK, patří do `pilot.json`: zebry do `prechody`, šipky bez směru do `sipky`, řady stání na parkovištích do `stani`, jednosměrky a středy objezdů bez značky C1 do `smery`.
 - Vyznačená parkovací stání skládá `pipeline/parkovani.py`: město vede jen čáru u obrubníku a druh řady (podélná, kolmá, šikmá), příčky a obrysy stání se z ní dopočítají. Povrch pod nimi dělá `povrchy.urci`, auta na ně staví `vybaveni.py`. Kde se parkuje u obrubníku bez čar, je odhad a nic se tam nekreslí.

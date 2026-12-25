@@ -19,8 +19,12 @@ from pipeline import glb  # noqa: E402
 DATA = KOREN / "vystup" / "plzen_centrum"
 STROMU = len(json.loads((DATA / "stromy.json").read_text(encoding="utf-8"))["stromy"])
 VYBAVENI = {m: len(k) for m, k in json.loads((DATA / "vybaveni.json").read_text(encoding="utf-8"))["kusy"].items()}
-SOUBORY = {s["slozka"]: len(s["bloky"]) for s in json.loads((DATA / "unreal_import.json").read_text(encoding="utf-8"))["soubory"]}
+POPIS = json.loads((DATA / "unreal_import.json").read_text(encoding="utf-8"))
+SOUBORY = {s["slozka"]: len(s["bloky"]) for s in POPIS["soubory"]}
 MODELU = sum(SOUBORY.values())
+# části staveb i s křídly dveří, ručičky na každém ciferníku a kusy vybavení
+PAMATEK = sum(sum("_rucicka_" not in m and "_ks_" not in m for m in p["modely"]) + 2 * len(p["hodiny"]) + len(p["kusy"]) for p in POPIS["pamatky"])
+PAMATKY = tuple(p["nazev"] for p in POPIS["pamatky"])
 STARY_SNIMEK = "/Game/GrandTour/plzen_centrum/teren/teren"
 STARY_BLOK = "/Game/GrandTour/plzen_centrum/znaceni/znaceni/StaticMeshes/znaceni_99.znaceni_99"
 
@@ -82,7 +86,7 @@ def napodobenina(rezim):
 
     class Actor(Object):
         VLASTNOSTI = ("tags",)
-        def __init__(self, misto=None): super().__init__(); self.misto, self.model, self.dil = misto, None, None
+        def __init__(self, misto=None): super().__init__(); self.misto, self.model, self.dil, self.yaw = misto, None, None, 0.0
         def set_actor_label(self, t): self.label = t
         def set_folder_path(self, t): self.slozka = t
         def actor_has_tag(self, t): return t in (self._v.get("tags") or [])
@@ -92,12 +96,12 @@ def napodobenina(rezim):
             return self.dil
 
     class StaticMeshComponent(Object):
-        VLASTNOSTI = ("cast_shadow",)
+        VLASTNOSTI = ("cast_shadow", "visible", "bounds_scale", "affect_dynamic_indirect_lighting", "affect_distance_field_lighting")
         kolize = "BlockAll"
         def set_collision_profile_name(self, n): self.kolize = n
 
     class Komponenta(Object):
-        VLASTNOSTI = ("atmosphere_sun_light", "real_time_capture", "intensity")
+        VLASTNOSTI = ("atmosphere_sun_light", "real_time_capture", "intensity", "start_distance")
         def set_mobility(self, m): pass
 
     for jmeno in ("DirectionalLight", "SkyAtmosphere", "SkyLight", "ExponentialHeightFog", "PlayerStart"):
@@ -108,6 +112,7 @@ def napodobenina(rezim):
     u.PostProcessVolume = PostProcessVolume
     u.DirectionalLightComponent = type("DirectionalLightComponent", (Komponenta,), {})
     u.SkyLightComponent = type("SkyLightComponent", (Komponenta,), {})
+    u.ExponentialHeightFogComponent = type("ExponentialHeightFogComponent", (Komponenta,), {})
 
     class InstancedStaticMeshComponent:
         def __init__(self, n): self.n = n
@@ -142,8 +147,10 @@ def napodobenina(rezim):
         with open(soubor, "rb") as f:
             hlavicka = f.read(20); popis = json.loads(f.read(int.from_bytes(hlavicka[12:16], "little")))
         slot = {m["name"]: [popis["materials"][p["material"]]["name"] for p in m["primitives"]] for m in popis["meshes"]}
-        if soubor.endswith(("stromy.glb", "ulice.glb", "auta.glb")):       # tyhle se nezkoušejí na špatné rozměry, jen na úplnost
+        pamatka = Path(soubor).stem.split("_")[0] in PAMATKY
+        if pamatka or soubor.endswith(("stromy.glb", "ulice.glb", "auta.glb")):       # u stromů a lamp se špatné rozměry nezkoušejí, jen úplnost
             for n, (b, t) in glb.precti(soubor).items():
+                if pamatka and rezim == "pamatka_metry": b = b / 100.0
                 stav["assety"][f"{slozka}/StaticMeshes/{n}"] = StaticMesh(n, b.astype(float)[:, [0, 2, 1]] * 100.0, t, slot[n])
             return
         modely = {}
@@ -213,7 +220,7 @@ def napodobenina(rezim):
     class EditorActorSubsystem:
         def _vloz(self, h): stav["herci"].append(h); return h
         def spawn_actor_from_object(self, o, misto, otoceni, transient=False):
-            h = Actor(misto); h.model = o; return self._vloz(h)
+            h = Actor(misto); h.model, h.yaw = o, otoceni.yaw * (-1 if rezim == "pamatka_opacne" else 1); return self._vloz(h)
         def spawn_actor_from_class(self, t, misto, otoceni, transient=False): return self._vloz(t(misto))
         def get_all_level_actors(self): return list(stav["herci"])
         def destroy_actors(self, hs): stav["herci"] = [h for h in stav["herci"] if h not in hs]; return True
@@ -242,7 +249,8 @@ def napodobenina(rezim):
             nej = None
             for h in stav["herci"]:
                 if h.model is None or h in ignoruj or h.dil and h.dil.kolize == "NoCollision": continue
-                zpet = (h.model.body + [h.misto.x, h.misto.y, h.misto.z])[:, [0, 2, 1]]
+                s, c = np.sin(np.radians(h.yaw)), np.cos(np.radians(h.yaw))                  # kladné otočení v Unrealu jde od osy X k ose Y
+                zpet = (h.model.body @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]) + [h.misto.x, h.misto.y, h.misto.z])[:, [0, 2, 1]]
                 v = nejvyssi({"m": (zpet, h.model.troj)}, a.x, a.y, a.z)
                 nej = v if nej is None else nej if v is None else max(nej, v)
             if nej is None: return None
@@ -263,11 +271,13 @@ def napodobenina(rezim):
     # výčty a drobné třídy, na kterých nezáleží
     class Vycet:
         def __getattr__(self, n): return n
-    for n in ("MaterialProperty", "TextureCompressionSettings", "MaterialSamplerType", "BlendMode", "MaterialShadingModel", "CustomMaterialOutputType"):
+    for n in ("MaterialProperty", "TextureCompressionSettings", "MaterialSamplerType", "BlendMode", "MaterialShadingModel", "CustomMaterialOutputType",
+              "WorldPositionIncludedOffsets", "MaterialPositionTransformSource", "MaterialVectorCoordTransformSource", "MaterialVectorCoordTransform"):
         setattr(u, n, Vycet())
     for n in ("MaterialFactoryNew", "MaterialInstanceConstantFactoryNew", "FoliageType_InstancedStaticMeshFactory", "CustomInput", "MaterialParameterCollectionFactoryNew", "CollectionScalarParameter",
               *["MaterialExpression" + x for x in ("Multiply", "Constant", "Constant3Vector", "TextureSampleParameter2D", "Power", "VertexColor", "TextureCoordinate",
-                "ScalarParameter", "LinearInterpolate", "Add", "Panner", "PerInstanceRandom", "TwoSidedSign", "Custom", "WorldPosition", "ComponentMask", "CollectionParameter")]):
+                "ScalarParameter", "LinearInterpolate", "Add", "Panner", "PerInstanceRandom", "TwoSidedSign", "Custom", "WorldPosition", "ComponentMask", "CollectionParameter",
+                "PixelNormalWS", "ActorPositionWS", "Transform", "TransformPosition")]):
         setattr(u, n, type(n, (Asset,), {}))
     u.LinearColor = u.Vector4 = lambda *a: a
     class KAggregateGeom:
@@ -300,10 +310,12 @@ def spust(rezim, opakovani=1):
 
 
 # režim, čím má začínat výsledné okno, počet modelů v mapě
-REZIMY = [("spravne", "Mapa je hotová", MODELU), ("spojene", "Mapa je hotová", len(SOUBORY)), ("vycentrovane", "Mapa je hotová", MODELU),
+VSE = MODELU + PAMATEK
+REZIMY = [("spravne", "Mapa je hotová", VSE), ("spojene", "Mapa je hotová", len(SOUBORY) + PAMATEK), ("vycentrovane", "Mapa je hotová", VSE),
           ("zrcadlo", "Import se nepovedl", 0), ("otocene", "Import se nepovedl", 0), ("metry", "Import se nepovedl", 0),
-          ("bez_kolizi", "Mapa je v editoru, ale", MODELU), ("zruseno", "Import se nepovedl", 0),
-          ("cizi_material", "Import se nepovedl", 0), ("ztraceny_strom", "Mapa je v editoru, ale", MODELU)]
+          ("bez_kolizi", "Mapa je v editoru, ale", VSE), ("zruseno", "Import se nepovedl", 0),
+          ("cizi_material", "Import se nepovedl", 0), ("ztraceny_strom", "Mapa je v editoru, ale", VSE),
+          ("pamatka_metry", "Import se nepovedl", 0), ("pamatka_opacne", "Mapa je v editoru, ale", VSE)]
 
 
 def zkus(rezim, nadpis, modelu):
@@ -317,7 +329,7 @@ def dvakrat():
     """Druhé spuštění musí všechno nahradit, ne přidat podruhé."""
     stav = spust("spravne", 2)
     presne = all(h.model.get_editor_property("body_setup").get_editor_property("collision_trace_flag") == "presne"
-                 and h.model.nanite.get_editor_property("enabled") is False for h in stav["herci"] if h.model)
+                 and h.model.nanite.get_editor_property("enabled") is False for h in stav["herci"] if h.model and (not h.model.jmeno.startswith(PAMATKY) or h.model.jmeno.endswith("_kolize")))
     stromy = [h for h in stav["herci"] if type(h).__name__ == "InstancedFoliageActor"]
     zasazeno = sum(len(v) for h in stromy for v in h.porost.values())
     sm = {c: a for c, a in stav["assety"].items() if "/Stromy/SM_" in c}
@@ -329,10 +341,19 @@ def dvakrat():
     ulice_ok = podle_typu == VYBAVENI and len(ulice) == 12 and all(a.obarveno() and a.nanite.get_editor_property("enabled") for a in ulice)
     modely = [h for h in stav["herci"] if h.model]
     obarveno = all(h.model.obarveno() for h in modely)
-    # Do čar a kolejí se nenaráží, do všeho ostatního ano.
-    kolize_ok = all((h.dil is not None and h.dil.kolize == "NoCollision") == h.model.jmeno.startswith("znaceni") for h in modely)
+    # Do čar, kolejí a viditelných částí památek se nenaráží, do jejich dveří, vybavení a do všeho ostatního ano. Tvar na narážení zase není vidět.
+    narazi = {n for p in POPIS["pamatky"] for n in p["obrysy"]} | {d["model"] for p in POPIS["pamatky"] for d in p["dvere"]} | {p["nazev"] + "_kolize" for p in POPIS["pamatky"]}
+    pamatky = [h for h in modely if h.model.jmeno.startswith(PAMATKY)]
+    kolize_ok = all((h.dil is not None and h.dil.kolize == "NoCollision") == (h.model.jmeno.startswith("znaceni") or h in pamatky and h.model.jmeno not in narazi) for h in modely)
+    skla = [h for h in pamatky if "_okno_" in h.model.jmeno]              # okna musí propouštět světlo dovnitř
+    dvere = [h for h in pamatky if "_dvere_" in h.model.jmeno]
+    pamatky_ok = len(pamatky) == PAMATEK and len(dvere) == sum(len(p["dvere"]) for p in POPIS["pamatky"]) and all(
+        h.model.get_editor_property("body_setup").get_editor_property("agg_geom") for h in dvere) and len(skla) == sum(len(p["okna"]) for p in POPIS["pamatky"]) and all(
+        h.dil.get_editor_property("cast_shadow") is False and h.dil.get_editor_property("affect_dynamic_indirect_lighting") is False for h in skla) and all(
+        (h.dil.get_editor_property("visible") is False) == h.model.jmeno.endswith("_kolize")
+        and h.model.nanite.get_editor_property("enabled") == (not h.model.jmeno.endswith("_kolize") and "_rucicka_" not in h.model.jmeno) for h in pamatky)
     uklizeno = STARY_BLOK not in stav["assety"] and not any(c.endswith("/ortofoto.ortofoto") for c in stav["assety"])
-    ok = len(stav["herci"]) == MODELU + 6 + 1 and presne and stromy_ok and ulice_ok and obarveno and kolize_ok and uklizeno and stav["poradi"] == ["dotaz", "nova", "ulozena", "dotaz", "otevrena", "ulozena"]
+    ok = len(stav["herci"]) == VSE + 6 + 1 and pamatky_ok and presne and stromy_ok and ulice_ok and obarveno and kolize_ok and uklizeno and stav["poradi"] == ["dotaz", "nova", "ulozena", "dotaz", "otevrena", "ulozena"]
     return ok, (f"dvakrát po sobě → objektů v mapě: {len(stav['herci'])} | stromů: {STROMU} | lamp, laviček, košů a aut: {sum(podle_typu.values())} "
                 f"| {stav['poradi']}")
 

@@ -14,6 +14,8 @@ Nástroj, který z veřejných dat připraví jeden čtverec mapy (1008 × 1008 
 | `teren.glb` | zem rozřezaná podle povrchů: vozovky, chodníky s obrubníky, dlažba, tráva, voda, 16 bloků |
 | `znaceni.glb` | přechody, stopčáry, dělicí čáry, šipky a parkovací stání podle dat města, tramvajové a železniční koleje, asfalt na mostech; tenká vrstva bez kolizí |
 | `budovy.glb` | budovy s českými fasádami a střechami, mosty a zdi, 16 bloků |
+| `../niceni/` | kostka, úlomky, prach a zvuky k ničení památek |
+| `../pamatky/` | ručně modelované památky (zatím katedrála i s vnitřkem), tvar na narážení a obrázky povrchů |
 | `stromy.json` | poloha, druh, výška a šířka koruny každého stromu a keře |
 | `znacky.glb` | dopravní značky a tabule podle dat města, i s nápisy |
 | `vybaveni.json` | poloha a natočení každé lampy, lavičky, koše a zaparkovaného auta |
@@ -61,6 +63,16 @@ python fasady/povrchy.py
 
 Modely stromů vyrobí `python stromy/modely.py`, příprava mapy ho pouští sama. Poloha a výška stromů jsou z měření ČÚZK (rozdíl povrchu a terénu), druhy stromů jsou odhad. Vzhled fasád je také vymyšlený: skutečný je tvar domu, ne jeho barva, okna ani obchody.
 
+## Památky
+
+Významné stavby nejsou jen hrubé tvary z modelu města, ale vlastní podrobné modely. První je katedrála sv. Bartoloměje, dá se do ní i vejít. Vyrobí ji skript, příprava mapy ho pouští sama:
+
+```bash
+python pamatky/katedrala.py
+```
+
+Půdorys, střechy a výška věže sedí na model města a měření ČÚZK. Okna, římsy, opěráky a portály jsou rozměřené podle půdorysů a fotek s přesností odhadem 2 až 3 decimetry, drobné tesané kusy jsou vymodelované podle vzhledu. Uvnitř sedí na půdorysy a fotky rozvržení, sloupy, klenby, okna, oltáře, kruchta a kazatelna. Sochy, řezby a vzory vitráží jsou zjednodušené, vnitřky dvou předsíní a věže jsou zčásti odhad. Fotky sloužily jen jako předloha, ve hře žádná není. Kdo je vyfotil a pod jakou licencí, je v [pamatky/zdroje.json](pamatky/zdroje.json).
+
 ## Zem
 
 Kde je vozovka, park, voda, parkoviště nebo koleje, říká ZABAGED, trávu a štěrk mezi nimi pozná skript z leteckého snímku. Vozovky leží přesně ve výšce srovnaného terénu, chodníky jsou o 10 cm výš a u přechodů, vjezdů a mostů se snižují. Hladina řek je rovná. Obrázky povrchů jsou ve `vystup/zem/`, jsou vlastní, bez cizích fotek, a vyrobí je `python zem/povrchy.py` (příprava mapy ho pouští sama).
@@ -102,9 +114,15 @@ blender --background --factory-startup --python postava/chodci.py
 
 ## Den a noc
 
-Střídání dne a noci přidá skript `do_unrealu/noc.py`, spouští se jako poslední po `doprava.py`. Slunce jde po obloze jako v Plzni začátkem května, po setmění se rozsvítí lampy, okna, výklady a světla aut. Celý den trvá 48 minut, podržením klávesy N čas běží rychleji.
+Střídání dne a noci přidá skript `do_unrealu/noc.py`, spouští se po `doprava.py`. Po něm už jdou jen `do_unrealu/interiery.py`, který přidá dveře a světla uvnitř katedrály, a `do_unrealu/niceni.py` (viz Ničení). Slunce jde po obloze jako v Plzni začátkem května, po setmění se rozsvítí lampy, okna, výklady a světla aut. Celý den trvá 48 minut, podržením klávesy N čas běží rychleji.
 
 Kde lampy stojí, je z otevřených dat města. Barva a síla světla jsou odhad, stejně jako to, která okna zrovna svítí.
+
+## Ničení
+
+Katedrála se dá poničit. Vitráže se tříští, lavice, dveře, sochy, lustry i oltáře se rozpadají a ze zdí po tvrdém nárazu odletují kusy kamene. Stavba sama stojí dál. Pěšky se levým tlačítkem myši hází dlažební kostka tam, kam míří tečka uprostřed obrazu, víc škody nadělá auto.
+
+Rozbíjení počítá fyzika Unrealu, kusy k němu připraví skript `do_unrealu/niceni.py` z modelů stavby. Kostku, úlomky a prach vyrobí `python niceni/modely.py`, zvuky `python niceni/zvuky.py`, hotové jsou ve `vystup/niceni/`. Všechno je vlastní, bez cizích modelů a nahrávek. Rozbité kusy po chvíli zmizí a s novým spuštěním hry je všechno zase celé.
 
 ## Prohlížení
 
@@ -138,6 +156,7 @@ python testy/test_importu.py
 - 3D model budov 2024: [město Plzeň, otevřená data](https://opendata.plzen.eu/public/opendata/detail/238)
 - Lampy, dopravní značky a semafory: [světelná místa](https://opendata.plzen.eu/public/opendata/detail/130) a [svislé dopravní značení](https://opendata.plzen.eu/public/opendata/detail/6), křižovatky se semafory: [dopravní detektory](https://opendata.plzen.eu/public/opendata/detail/162), město Plzeň, otevřená data. Město upozorňuje, že u silnic I. až III. třídy nemusí být značky aktuální.
 - Přechody, stopčáry a další čáry na silnicích: [vodorovné dopravní značení](https://opendata.plzen.eu/public/opendata/detail/258), město Plzeň, otevřená data.
+- Předlohy pro památky: fotky a půdorysy z [Wikimedia Commons](https://commons.wikimedia.org) (licence CC BY a CC BY-SA) a bakalářská práce Karla Ďurži o stavebním vývoji kostela sv. Bartoloměje (Univerzita Karlova, 2012). Úplný seznam s autory je v [pamatky/zdroje.json](pamatky/zdroje.json).
 - Korekční mřížka pro převod souřadnic: ČÚZK přes [cdn.proj.org](https://cdn.proj.org), CC BY 4.0
 
 Uvedení ČÚZK jako zdroje je podmínka licence a musí být i v titulcích hry.

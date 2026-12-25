@@ -125,7 +125,7 @@ def _nad_mostem(pilot, zem, mosty):
     return nejvic
 
 
-def zkontroluj(pilot, teren, png, budovy, linie, plochy, mosty, stavby, porost, hledani, zem, znaceni, vybaveni, doprava, chodci):
+def zkontroluj(pilot, teren, png, budovy, linie, plochy, mosty, stavby, porost, hledani, zem, znaceni, vybaveni, doprava, chodci, pamatky=()):
     kontroly = []
 
     def pridej(nazev, hodnota, jednotka, mez, vysvetleni):
@@ -218,4 +218,9 @@ def zkontroluj(pilot, teren, png, budovy, linie, plochy, mosty, stavby, porost, 
     # 10. lampy, značky, lavičky a zaparkovaná auta nepřekážejí
     for kontrola in vybaveni.zkontroluj() + doprava.zkontroluj() + chodci.zkontroluj():
         pridej(*kontrola)
+
+    # 11. ručně modelované památky sedí na svém místě
+    for p in pamatky:
+        for kontrola in p.zkontroluj(zem):
+            pridej(*kontrola)
     return kontroly, dict(pokryti_budovami=float(pudorys.mean()), nad_zemi=nad_zemi)
