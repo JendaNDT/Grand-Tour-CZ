@@ -92,7 +92,7 @@ def hlavni():
         objektu_nad_zemi=len(dalsi["nad_zemi"]), stromu=sum(s["druh"] != "ker" for s in porost), keru=sum(s["druh"] == "ker" for s in porost),
         domy=vzhled["styly"],
         povrchy_m2={d: round(g.area) for d, g in sorted(povrch.podle_druhu.items(), key=lambda x: -x[1].area)},
-        obrubniku_m=round(zem.delka_obrubniku), prechodu=len(znaceni.prechody), stopcar=len(znaceni.stopcary), stani=znaceni.stani, vybaveni=ulice.pocty(), provoz=jizda.pocty() | pesi.pocty())
+        obrubniku_m=round(zem.delka_obrubniku), prechodu=len(znaceni.prechody), stopcar=len(znaceni.stopcary), sipek=len(znaceni.sipky), sipek_mimo_vozovku=len(znaceni.sipek_mimo), stani=len(znaceni.stani), vybaveni=ulice.pocty(), provoz=jizda.pocty() | pesi.pocty())
     pul = pilot.velikost_m * 50
     popis = dict(
         nazev=pilot.nazev, popis=pilot.popis, souradnicovy_system="ETRS89 / UTM 33N (EPSG:25833), výšky Bpv",

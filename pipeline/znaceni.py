@@ -1,9 +1,10 @@
 """Co leží na zemi navrch: bílé značení, asfalt na mostech, tramvajové a železniční koleje, vzor dlažby na náměstí.
 
 Všechno je jen vidět, kolize tyhle tenké vrstvy nemají. Přechody, stopčáry, dělicí čáry, vodicí čáry, stíny, žluté čáry a část
-šipek leží tam, kde je vede město v otevřených datech (vodorovne.py). Šířky vozovek jsou ale jen odhad: co z čar padne mimo ně,
-se ořízne, vodicí čáry a stopčáry se přitáhnou k našemu obrubníku. Odhad jsou čáry parkovacích míst a místa bez čar, kde se
-přechází vedlejší ulice. Rozměry čar jsou podle TP 133.
+šipek leží tam, kde je vede město v otevřených datech (vodorovne.py), parkovací stání skládá z jeho čar parkovani.py. Co data
+neříkají, ale je to vidět na leteckém snímku ČÚZK (zbylé šipky, řady na parkovištích), je v pilot.json. Šířky vozovek jsou jen
+odhad: co z čar padne mimo ně, se ořízne, vodicí čáry a stopčáry se přitáhnou k našemu obrubníku. Odhad jsou místa bez čar,
+kde se přechází vedlejší ulice nebo parkuje u obrubníku. Rozměry čar jsou podle TP 133.
 Souřadnice jsou místní metry: x = východ, y = jih.
 """
 import numpy as np
@@ -11,7 +12,7 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import substring, unary_union
 
-from . import povrchy, vodorovne, vozovky
+from . import parkovani, povrchy, vodorovne, vozovky
 from .povrchy import POVRCHY, STRED_MESTA, V_ROVINE, _plochy, _uzavri, mistni
 
 BILA, ZLUTA, SPARA, OCEL = (208, 207, 201), (205, 160, 38), (52, 51, 49), (150, 146, 140)
@@ -27,6 +28,28 @@ ROZCHOD = 1.435
 OSY_KOLEJI = 4.9                         # vzdálenost sousedních kolejí na nádraží
 KOLEJOVE_POLE = 2.9                      # šířka pásu se štěrkem a pražci
 VZOR_NAMESTI = 5.2
+
+# Šipky V9a, jak je Plzeň maluje: obrysy z dat města otočené dříkem vpřed, body (vpřed, vpravo) od středu v metrech.
+_ROVNE = [(0.51, -0.46), (0.51, -0.06), (-2.5, -0.12), (-2.5, 0.12), (0.51, 0.06), (0.51, 0.46), (2.5, 0.0)]
+_VPRAVO = [(0.4, 0.31), (1.15, 0.31), (1.14, 0.26), (1.11, 0.21), (1.03, 0.15), (0.98, 0.11), (0.88, 0.08), (0.77, 0.06), (0.64, 0.05), (-2.5, 0.12), (-2.5, -0.12),
+           (0.93, -0.06), (1.05, -0.05), (1.17, -0.03), (1.29, 0.0), (1.39, 0.03), (1.48, 0.08), (1.56, 0.14), (1.62, 0.21), (1.64, 0.31), (2.5, 0.31), (1.28, 0.66)]
+_ROVNE_VPRAVO = [(0.51, -0.46), (0.51, -0.06), (-2.5, -0.12), (-2.5, 0.12), (-1.04, 0.09), (-0.92, 0.19), (-0.84, 0.28), (-0.77, 0.36), (-0.71, 0.44), (-0.68, 0.5), (-1.3, 0.5),
+                 (-0.63, 0.84), (0.29, 0.5), (-0.39, 0.5), (-0.42, 0.44), (-0.47, 0.35), (-0.52, 0.28), (-0.58, 0.19), (-0.64, 0.13), (-0.69, 0.08), (0.51, 0.06), (0.51, 0.46), (2.5, 0.0)]
+_ZARAD_VPRAVO = [(-3.3, -0.52), (-3.3, -0.32), (0.05, -0.18), (0.55, -0.07), (0.5, 0.17), (1.9, 0.66), (0.72, -0.52), (0.6, -0.29), (0.05, -0.38)]     # V9b, změřená na snímku
+_zrcadlo = lambda b: [(x, -y) for x, y in b]
+SIPKY = {"rovne": Polygon(_ROVNE), "vpravo": Polygon(_VPRAVO), "vlevo": Polygon(_zrcadlo(_VPRAVO)), "rovne_vpravo": Polygon(_ROVNE_VPRAVO), "rovne_vlevo": Polygon(_zrcadlo(_ROVNE_VPRAVO)),
+         "vlevo_vpravo": unary_union([Polygon(_VPRAVO), Polygon(_zrcadlo(_VPRAVO))]), "zarad_vpravo": Polygon(_ZARAD_VPRAVO), "zarad_vlevo": Polygon(_zrcadlo(_ZARAD_VPRAVO))}
+_uhly = np.radians(np.arange(-30, 226, 30))
+SYMBOL_VOZICKARE = unary_union([Point(0.52, -0.1).buffer(0.09, quad_segs=2)] + [LineString(c).buffer(0.045, cap_style="flat", join_style="mitre") for c in (
+    [(0.4, -0.1), (0.02, -0.06), (0.0, 0.24), (-0.38, 0.36), (-0.34, 0.46)], [(0.24, -0.09), (0.2, 0.2)],
+    np.column_stack([-0.12 - 0.3 * np.sin(_uhly), 0.02 - 0.3 * np.cos(_uhly)]))])                      # tělo, ruka a kolo
+
+
+def _polozit(tvar, bod, smer):
+    """Tvar v souřadnicích (vpřed, vpravo) položí na místo tak, aby vpřed mířilo podle jednotkového směru."""
+    v = np.asarray(smer, float)
+    return shapely.transform(tvar, lambda b: np.asarray(bod) + b[:, :1] * v + b[:, 1:] * np.array([-v[1], v[0]]))
+
 
 
 def _obdelnik(stred, podel, delka, sirka):
@@ -96,9 +119,9 @@ class Znaceni:
         self._stopcary()
         self._podelne()
         self._stiny_a_sipky()
+        self._stani()
         self.skutecne = unary_union(self.skutecne)
         self._parkovani()
-        self._parkoviste()
         self._koleje(linie)
         self._namesti()
         for _, g in plochy.vozovka_na_mostech:
@@ -106,7 +129,7 @@ class Znaceni:
 
     def mimo_vozovku(self):
         """Plocha bílých a žlutých čar, které neleží na vozovce."""
-        smi = unary_union([self.silnice, self.plochy.podle_druhu.get("parkoviste", Polygon())]).buffer(0.01)
+        smi = unary_union([self.silnice, self.smi_stani]).buffer(0.01)
         bile = np.array([t[1] for t in self.tvary if t[0] == "cara" and t[2] in (BILA, ZLUTA)], dtype=object)
         shapely.prepare(smi)
         venku = bile[~shapely.contains(smi, bile)]
@@ -415,7 +438,10 @@ class Znaceni:
         self._z_dat(vodorovne.plochy(self.data, "V12b"), barva=ZLUTA, zbytek=0.0)
 
     def _stiny_a_sipky(self):
-        """Šikmé pruhy V13a a šipky, u kterých data mají i obrys. U zbylých šipek neříkají směr ani druh, proto chybí."""
+        """Šikmé pruhy V13a a šipky. U některých šipek mají data i obrys, ostatní jsou v pilot.json podle leteckého snímku.
+
+        `sipky`: [(místo, směr, obrys)], doprava podle nich kontroluje směr jízdy. `sipek_mimo`: místa šipek v pruzích, které naše užší vozovka nemá.
+        """
         tvary = []
         for g in self.data.get("V13a", []):
             casti = [c for c in shapely.get_parts(g) if c.geom_type == "LineString"]
@@ -432,53 +458,47 @@ class Znaceni:
         self.stinu = len(tvary)
         self._z_dat([c for c in _plochy(unary_union(tvary), 0.02)], zbytek=0.0)
         sipky = vodorovne.plochy(self.data, "V9a")
-        self.sipek = sum(self.silnice.buffer(0.1).contains(s) for s in sipky)
-        self._z_dat([s for s in sipky if self.silnice.buffer(0.1).contains(s)])
+        self.sipky = [(np.array(s.centroid.coords[0]), _smer_sipky(s), s) for s in sipky]
+        for x, y, smer, druh in self.pilot.sipky.get("seznam", ()):
+            v = np.array([np.cos(np.radians(smer)), np.sin(np.radians(smer))])
+            self.sipky.append((np.array([x, y], float), v, _polozit(SIPKY[druh], (x, y), v)))
+        kde = self.silnice.buffer(0.1)
+        self.sipek_mimo = [np.round(b).tolist() for b, _, s in self.sipky if not kde.contains(s)]
+        self.sipky = [s for s in self.sipky if kde.contains(s[2])]
+        self._z_dat([s for _, _, s in self.sipky])
+
+    def _stani(self):
+        """Vyznačená parkovací stání: řady V10a, V10b a V10c, parkovací pruhy V10d a symboly vozíčkáře.
+
+        `stani`: [(střed, směr auta čelem od jízdního pruhu, druh řady, vyhrazené?)], `plocha_stani`: kde všude jsou.
+        """
+        rady = self.plochy.rady
+        self.stani = [(s[0], s[1], r.kod, i in r.vyhrazena) for r in rady for i, s in enumerate(r.stani)]
+        self.plocha_stani = unary_union([s[2] for r in rady for s in r.stani] or [Polygon()])
+        prechody = self.plochy_prechodu.buffer(-0.3)
+        d = self.plochy.podle_druhu
+        self.smi_stani = unary_union([self.silnice, *(d[k] for k in ("parkoviste", "namesti") if k in d), parkovani.plocha(rady)]).difference(self.na_mostech)
+        pred = len(self.tvary)
+        for c in vodorovne.cary(self.data, "V10d"):
+            self._ulozit("cara", _carkovana(c, 0, c.length, 0.5, 0.5, 0.25), self.smi_stani.difference(prechody))
+        cary = _plochy(unary_union([_pas(c, CARA) for r in rady for c in r.cary]), 0.03)
+        self._ulozit("cara", cary, self.smi_stani.difference(prechody), zbytek=0.3)
+        for r in rady:
+            for b, v in r.symboly:
+                self._ulozit("cara", [_polozit(SYMBOL_VOZICKARE, b, v)], self.smi_stani.difference(prechody), zbytek=0.9)
+        self.skutecne += [t[1] for t in self.tvary[pred:]] + [self.plocha_stani]
 
     def _parkovani(self):
-        """Podélná stání podél obrubníku."""
-        cary, self.podelna_stani, self.zrusenych_stani = [], [], 0      # stání: (střed, směr osy, strana, na kostkách?)
+        """Místa, kde se podél obrubníku parkuje, i když tam žádné čáry nejsou. Je to odhad podle šířky ulice, proto se nic nemaluje."""
+        self.podelna_stani, self.zrusenych_stani = [], 0                # místo: (střed, směr osy, strana, na kostkách?)
         for osa, strana, kostky in self.plochy.parkovani:
             n = max(int(osa.length // 5.75), 1)
             b, v = _bod(osa, (np.arange(n) + 0.5) * osa.length / n)
             stredy = b + np.column_stack([-v[:, 1], v[:, 0]]) * strana * povrchy.PARKOVACI_PRUH / 2
-            volna = ~shapely.intersects(_obdelnik(stredy, v, osa.length / n - 0.3, povrchy.PARKOVACI_PRUH - 0.3), self.skutecne)      # v řadicím pruhu ani u žluté čáry se neparkuje
+            volna = ~shapely.intersects(_obdelnik(stredy, v, osa.length / n - 0.3, povrchy.PARKOVACI_PRUH - 0.3), self.skutecne)      # v řadicím pruhu, u žluté čáry ani přes vyznačené stání
             self.zrusenych_stani += int((~volna).sum())
             if osa.length / n > 5.2:
                 self.podelna_stani += [(q, w, strana, kostky) for q, w, ok in zip(stredy, v, volna) if ok]
-            if kostky:
-                continue
-            for i, j in _useky(volna):
-                kus = substring(osa, i * osa.length / n, j * osa.length / n)
-                b, v = _bod(kus, np.linspace(0.06, kus.length - 0.06, j - i + 1))
-                kolmo = np.column_stack([-v[:, 1], v[:, 0]]) * strana
-                cary += list(_obdelnik(b + kolmo * povrchy.PARKOVACI_PRUH / 2, kolmo, povrchy.PARKOVACI_PRUH, CARA))
-                cary.append(_pas(kus, CARA))
-        self._ulozit("cara", cary, self.vozovka.difference(unary_union([self.u_prechodu, self.skutecne.buffer(0.3), unary_union(self.kraje).buffer(0.3)])), zbytek=0.6)
-
-    def _parkoviste(self):
-        """Kolmá stání na velkých parkovištích: dvě řady proti sobě a mezi nimi 6 metrů na projetí."""
-        self.stani, self.kolma_stani = 0, []             # stání: (střed, směr)
-        for g in _plochy(self.plochy.podle_druhu.get("parkoviste", Polygon()), 250):
-            r = np.asarray(g.minimum_rotated_rectangle.exterior.coords)
-            a, b = r[1] - r[0], r[2] - r[1]
-            if np.hypot(*a) < np.hypot(*b):
-                a, b = b, a
-            delka, sirka = np.hypot(*a), np.hypot(*b)
-            a, b, stred = a / delka, b / sirka, r[:4].mean(0)
-            rad = max(round(sirka / 16), 1)
-            rozmisteni = [(-rad * 8 + 16 * i + posun) for i in range(rad) for posun in (2.5, 13.5)] if sirka > 13 else [-sirka / 2 + 2.6]
-            u = np.arange(-delka / 2 + 0.6, delka / 2, 2.5)
-            uvnitr, cary = g.buffer(-0.2), []
-            for v in rozmisteni:
-                if abs(v) < sirka / 2 - 1:
-                    rada = _obdelnik(stred + a * u[:, None] + b * v, np.tile(b, (len(u), 1)), 5.0, CARA)
-                    cary += list(rada)
-                    ok = shapely.contains(uvnitr, rada)
-                    self.kolma_stani += [(stred + a * (u[i] + 1.25) + b * v, b) for i in range(len(u) - 1) if ok[i] and ok[i + 1]]
-            cele = [c for c in cary if uvnitr.contains(c)]
-            self.stani += len(cele)
-            self._ulozit("cara", cele, uvnitr)
 
     # ------------------------------------------------------------ koleje
 
@@ -603,6 +623,16 @@ class Znaceni:
                     if c.length > 1:
                         casti.setdefault("kov", []).append(_model_kolejnice(np.asarray(c.coords), zem))
         return _do_bloku(casti, zem, bloku)
+
+
+def _smer_sipky(obrys):
+    """Směr jízdy podle obrysu šipky: od konce dříku ke špičce. Dřík končí tupě, hrot ostře."""
+    r = np.asarray(obrys.minimum_rotated_rectangle.exterior.coords)
+    a, b = r[1] - r[0], r[2] - r[1]
+    v = (a if np.hypot(*a) > np.hypot(*b) else b) / max(np.hypot(*a), np.hypot(*b))
+    stred, delka = r[:4].mean(0), max(np.hypot(*a), np.hypot(*b))
+    konec = lambda z: obrys.intersection(LineString([stred + z * v * (delka / 2 - 0.15), stred + z * v * delka]).buffer(5, cap_style="flat"))
+    return v if konec(1).area < konec(-1).area else -v
 
 
 def _useky(maska):

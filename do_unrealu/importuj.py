@@ -82,12 +82,16 @@ def meze(model):
     return [k.min.x, k.min.y, k.min.z], [k.max.x, k.max.y, k.max.z]
 
 
+def blok(model):
+    """Jméno bloku mapy, ze kterého model je. Když Unreal všechny bloky spojil do jednoho modelu, vrátí None."""
+    nalez = re.search(r"(teren|budovy|znaceni|znacky)_\d\d", model.get_name())
+    return nalez.group(0) if nalez else None
+
+
 def umisteni(model, bloky):
     """Porovná rozměry modelu s očekávanými a vrátí, kam ho v mapě položit."""
-    jmeno = model.get_name()
-    nalez = re.search(r"(teren|budovy|znaceni|znacky)_\d\d", jmeno)
-    if nalez and nalez.group(0) in bloky:
-        ocekavane = bloky[nalez.group(0)]
+    if blok(model) in bloky:
+        ocekavane = bloky[blok(model)]
     else:   # Unreal spojil všechny bloky do jednoho modelu
         ocekavane = {"min": [min(b["min"][i] for b in bloky.values()) for i in range(3)],
                      "max": [max(b["max"][i] for b in bloky.values()) for i in range(3)]}
@@ -105,7 +109,7 @@ def umisteni(model, bloky):
     raise ChybaImportu(
         "Model {} má po importu jinou polohu, otočení nebo měřítko, než má mít.\n"
         "Očekáváno od {} do {}, naměřeno od {} do {} (cm).".format(
-            jmeno, [round(v) for v in olo], [round(v) for v in ohi], [round(v) for v in lo], [round(v) for v in hi]))
+            model.get_name(), [round(v) for v in olo], [round(v) for v in ohi], [round(v) for v in lo], [round(v) for v in hi]))
 
 
 # ---------------------------------------------------------------- mapa
@@ -240,10 +244,12 @@ def hlavni():
         postup.enter_progress_frame(1, "Lampy, lavičky a auta")
         laky["znacky"] = vzhled.materialy_ulic()
         typy_ulic = vzhled.modely_ulic(importuj_soubor, laky["znacky"])
-        hotove = []
+        hotove, zrusene = [], []
         for soubor in popis["soubory"]:
             postup.enter_progress_frame(1, "Importuji " + soubor["soubor"])
             modely = importuj_soubor(os.path.join(DATA, soubor["soubor"]), OBSAH + "/" + soubor["slozka"])
+            zrusene += [m for m in modely if blok(m) and blok(m) not in soubor["bloky"]]      # z minulého importu, v nové mapě v tom místě nic není
+            modely = [m for m in modely if not blok(m) or blok(m) in soubor["bloky"]]
             if len(modely) not in (1, len(soubor["bloky"])):
                 raise ChybaImportu("Ze souboru {} vzniklo {} modelů místo {}.".format(
                     soubor["soubor"], len(modely), len(soubor["bloky"])))
@@ -292,6 +298,11 @@ def hlavni():
         if not subsystem(unreal.LevelEditorSubsystem).save_current_level():
             v_poradku = False
             zapis("Mapu se nepodařilo uložit, ulož ji ručně přes Ctrl+S.", "log_warning")
+        for jmeno, cesta in [(m.get_name(), m.get_path_name()) for m in zrusene]:                # až teď: uložená mapa už je nepoužívá
+            if unreal.EditorAssetLibrary.delete_asset(cesta):
+                zapis("Smazal jsem starý model {}, nová mapa ho nemá.".format(jmeno))
+            else:
+                zapis("Starý model {} se nepodařilo smazat, v mapě ale není.".format(jmeno), "log_warning")
     return v_poradku
 
 

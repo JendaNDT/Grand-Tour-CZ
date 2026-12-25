@@ -31,7 +31,7 @@ Ruční postup je v `do_unrealu/NAVOD.md`. Když běžíš přímo na počítač
    Spouštěj plný editor, ne `-run=pythonscript`: skript zakládá mapu a nastavuje kameru. Na konci ukáže okno, které musí Jenda potvrdit. Pokud se editor potom sám zavře, otevři ho znovu s mapou `/Game/GrandTour/Mapy/plzen_centrum`.
 4. **Zkontroluj výsledek** v `do_unrealu/posledni_import.txt`. První řádek má být „Mapa je hotová“.
 
-Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes příkazovou řádku (krok 3) zatím vyzkoušená není. Po každé úpravě skriptu pusť i `testy/test_importu.py`. Po změně terénu nebo mostů nech ve spuštěné hře postavu přejít konce mostů: zaseknutí o hranu kontroly v Pythonu neodhalí.
+Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes příkazovou řádku (krok 3) zatím vyzkoušená není. Po každé úpravě skriptu pusť i `testy/test_importu.py`. Model bloku, který v nové mapě není, import sám smaže (`zrusene`). Po změně terénu nebo mostů nech ve spuštěné hře postavu přejít konce mostů: zaseknutí o hranu kontroly v Pythonu neodhalí.
 
 ## Postava, auto a zkoušky ve hře
 
@@ -54,6 +54,8 @@ Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes př�
 - Po každé změně pravidel nebo tras pusť `python testy/test_provozu.py --minut 3 --seminko 1` s několika různými semínky zároveň, jednou i s `--bourat` (hráč naráží do aut) a s `--bez-hrace`. U semaforů se provoz sejde s `--semafory`, semínko 0 až 5 vybírá křižovatku, pusť všech šest.
 - Trasy počítají `pipeline/doprava.py` (pruhy, křižovatky, přednosti) a `pipeline/chodci.py` (okruhy po chodnících), do `provoz.json` je zapisuje `pipeline/provoz.py`. Tenký sloup se v mapě překážek po 25 cm snadno ztratí, hlídá to kontrola „Trasy chodců přes stromy a sloupy“.
 - Semafory: které křižovatky je mají, říkají dopravní detektory z otevřených dat Plzně. Fáze a časy počítá `_semafory` v `pipeline/doprava.py` (časy jsou nahoře v souboru), sloupky staví `postav_semafory` v `pipeline/vybaveni.py`, chodce k nim posílá `_pres_semafory` v `pipeline/chodci.py`. Ve hře je přepíná `prepni_semafory` v `provoz/logika.py`.
+- Ulice, které vedou nad sebou (mosty), rozlišuje doprava podle výšky (`_vys`, `PATRO`). Nové porovnávání pruhů podle vzdálenosti proto vždycky doplň i o `_nad_sebou`.
+- Směr provozu hlídá kontrola „Šipky proti směru jízdy“. Když neprojde, podívej se na snímek: většinou je ulice jednosměrná a data to neříkají.
 - Jízdní pruh končí u skutečné stopčáry (`_u_stopcary` v `pipeline/doprava.py`), zbytek ulice až do křižovatky patří k průjezdu. Kde auta u čar zastaví, hlídá kontrola „Stopčáry, před kterými auta nezastaví“ a za jízdy `testy/test_provozu.py` podle pole `Stopcary` v `provoz.json`, které hra nepoužívá.
 - Stavy světel jsou 1 červená, 2 červená a žlutá, 3 zelená, 4 žlutá. `BP_Provoz` je posílá do materiálu `M_Semafor` jako číslo 0 u každého sloupku (Custom Primitive Data), jas je `ZARE` v `do_unrealu/doprava.py`. Barvy a jas posuzuj pohledem hráče (`HighResShot`, kameru nastaví `set_view_target_with_blend`), fotka z vedlejší kamery (SceneCapture) je přesvícená a červená v ní vypadá žlutě.
 - Chodci se ve hře objevují nejblíž asi 48 m od hráče a mimo jeho pohled. K semaforu proto dojdou až po půl minutě, zkouška ve hře musí trvat aspoň minutu a půl.
@@ -80,7 +82,8 @@ Skript ve skutečném editoru 5.9 prošel přes MCP bez úprav. Cesta přes př�
 
 - Pořadí v `priprav_mapu.py` je důležité: `vozovky.srovnej` → `hladina.srovnej` → `povrchy.urci` (co kde leží) → `Znaceni` (u přechodů snižuje obrubníky, proto před zemí) → `Zem` (rozřezaná síť a výšky) → domy, stromy, vybavení ulic, doprava a chodci, kontrola.
 - Obrázky povrchů: `python zem/povrchy.py` (4 s). Barvy povrchů jsou v `POVRCHY` v `pipeline/povrchy.py`, výška obrubníku nahoře v `pipeline/zem.py`, materiály v Unrealu dělá `materialy_zeme` v `do_unrealu/vzhled.py`.
-- Vodorovné značení čte `pipeline/vodorovne.py` z otevřených dat Plzně (sada 258), kreslí ho `pipeline/znaceni.py`. Kde město čáru nevede, nic se nekreslí. Zebru, která v datech chybí a je na snímku ČÚZK, dopiš do `prechody` v `pilot.json`. Odhad jsou jen čáry parkovacích míst.
+- Vodorovné značení čte `pipeline/vodorovne.py` z otevřených dat Plzně (sada 258), kreslí ho `pipeline/znaceni.py`. Kde město čáru nevede, nic se nekreslí. Co v datech chybí a je na snímku ČÚZK, patří do `pilot.json`: zebry do `prechody`, šipky bez směru do `sipky`, řady stání na parkovištích do `stani`, jednosměrky do `smery`.
+- Vyznačená parkovací stání skládá `pipeline/parkovani.py`: město vede jen čáru u obrubníku a druh řady (podélná, kolmá, šikmá), příčky a obrysy stání se z ní dopočítají. Povrch pod nimi dělá `povrchy.urci`, auta na ně staví `vybaveni.py`. Kde se parkuje u obrubníku bez čar, je odhad a nic se tam nekreslí.
 - Naše vozovky jsou místy užší než skutečné: krajní čáry a stopčáry se přitahují k našemu obrubníku, zbytek se ořízne. Když čára nesedí, porovnej ji nejdřív s ortofotem ve `vystup`, data města bývají přesná na decimetry.
 - Vozovky musí zůstat přesně ve výšce z `vozovky.srovnej`, zvedá se jen okolí. Značení je tenká vrstva 4 až 15 mm nad zemí bez kolizí.
 

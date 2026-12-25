@@ -39,9 +39,10 @@ def zakazana_mista(pilot, budovy, ostatni, linie, plochy, zem, n):
     e0, n0 = pilot.stred
     vozovky = [shapely.transform(zem.plochy.podle_druhu[d], lambda b: np.column_stack([b[:, 0] + e0, n0 - b[:, 1]])).buffer(0.5)
                for d in ("vozovka", "vozovka_kostky")]
+    stani = [shapely.transform(s[2].buffer(-0.2), lambda b: np.column_stack([b[:, 0] + e0, n0 - b[:, 1]])) for r in zem.plochy.rady for s in r.stani]
     cesty = [l["geometrie"].buffer(l["sirka"] / 2 + (0.9 if l["druh"] in ("silnice", "silnice_neevidovana", "ulice") else 0.4)) for l in linie]
     return _mapa(pilot, [_pudorys(o).buffer(0.8) for o in budovy] + [_pudorys(o).buffer(0.4) for o in ostatni]
-                 + cesty + vozovky + [p["geometrie"] for p in plochy if p["druh"] == "voda"], n)
+                 + cesty + vozovky + stani + [p["geometrie"] for p in plochy if p["druh"] == "voda"], n)
 
 
 def najdi(pilot, teren, budovy, ostatni, linie, plochy, ortofoto, zem):

@@ -445,6 +445,8 @@ class Provoz:
             nej = min(nej, self.kvuli_prechodum(d, zbyva, v, v0))
             if self.USpojka[d] and zbyva + self.UL[d] < 5000.0:
                 nej = min(nej, self.kvuli_prechodum(self.Dalsi[self.UDalsiOd[d]], zbyva + self.UL[d], v, v0))
+            if self.USpojka[u] and not self.ma_zelenou(self.USemafor[d]):   # krátký pruh mezi křižovatkami: světlo na jeho konci je vidět už odsud
+                nej = min(nej, self.zrychleni(v, v0, zbyva + self.UL[d] - self.UStop[d] - 30.0, v))
         if self.PrekN > 0:
             nej = min(nej, self.kvuli_prekazkam(a, v, v0))
         self.ABlinkr[a] = 0
@@ -454,8 +456,8 @@ class Provoz:
                 k = d
             cara = zbyva - 230.0 - self.UStop[u]
             if self.ASmi[a] and not self.ma_zelenou(self.USemafor[u]):
-                if cara > v * v / 560.0 + v * 0.15 - 60.0:  # zelená skončila a dá se v klidu zastavit; kdo je moc blízko, dojede na oranžovou
-                    self.vrat_povoleni(a)
+                if cara > v * v / 560.0 + v * 0.15 - 60.0 or (v < 40.0 and cara > -100.0):     # zelená skončila a dá se v klidu zastavit; kdo je moc blízko, dojede na oranžovou
+                    self.vrat_povoleni(a)                   # koho těsně za čárou zastavil chodec, ten na červenou už nevyrazí
             if not self.ASmi[a]:
                 if cara < v * v / 440.0 + v * 0.4 + 500.0:
                     l = self.AVpredu[a]

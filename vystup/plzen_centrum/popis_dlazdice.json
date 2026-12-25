@@ -27,46 +27,48 @@
       "cihla": 13
     },
     "povrchy_m2": {
-      "trava": 337760,
-      "dvur": 229202,
+      "trava": 334116,
+      "dvur": 226832,
       "vozovka": 111066,
-      "sterk": 100054,
+      "sterk": 92439,
       "voda": 61363,
-      "chodnik_centrum": 54747,
-      "chodnik": 53669,
+      "chodnik": 55828,
+      "chodnik_centrum": 55431,
       "namesti": 19528,
+      "parkoviste": 19219,
       "kolejiste": 16784,
       "cesta_asfalt": 11657,
-      "parkoviste": 8433,
       "vozovka_kostky": 4484,
       "cesta_dlazba": 3749,
       "mlat": 1824,
       "tramvaj": 1741
     },
-    "obrubniku_m": 29705,
+    "obrubniku_m": 30400,
     "prechodu": 36,
     "stopcar": 27,
-    "stani": 222,
+    "sipek": 101,
+    "sipek_mimo_vozovku": 51,
+    "stani": 629,
     "vybaveni": {
-      "lamp": 927,
-      "znacek": 1447,
-      "sloupku_se_znackami": 871,
-      "lavicek": 117,
-      "kosu": 63,
-      "aut": 388,
-      "semaforu": 48
+      "lamp": 925,
+      "znacek": 1425,
+      "sloupku_se_znackami": 861,
+      "lavicek": 115,
+      "kosu": 62,
+      "aut": 517,
+      "semaforu": 51
     },
     "provoz": {
-      "jizdnich_pruhu": 180,
+      "jizdnich_pruhu": 179,
       "prujezdu_krizovatkami": 253,
-      "pruhu_km": 15.9,
+      "pruhu_km": 16.3,
       "mist_pro_prechazeni": 174,
-      "jednosmerek": 51,
+      "jednosmerek": 56,
       "krizovatek_se_semafory": 6,
-      "prechodu_se_semafory": 13,
-      "okruhu_pro_chodce": 340,
-      "okruhy_km": 142.9,
-      "pouzitych_prechodu": 96
+      "prechodu_se_semafory": 14,
+      "okruhu_pro_chodce": 356,
+      "okruhy_km": 139.8,
+      "pouzitych_prechodu": 94
     }
   },
   "kontroly": [
@@ -168,7 +170,7 @@
     },
     {
       "nazev": "Vysoká zeleň bez stromu",
-      "hodnota": 11.87,
+      "hodnota": 11.864,
       "jednotka": "%",
       "mez": 20,
       "v_poradku": true,
@@ -184,7 +186,7 @@
     },
     {
       "nazev": "Zem bez povrchu nebo se dvěma",
-      "hodnota": 2.499,
+      "hodnota": 2.497,
       "jednotka": "m²",
       "mez": 10,
       "v_poradku": true,
@@ -272,7 +274,7 @@
     },
     {
       "nazev": "Kola aut mimo zem",
-      "hodnota": 3.737,
+      "hodnota": 4.076,
       "jednotka": "cm",
       "mez": 6,
       "v_poradku": true,
@@ -280,7 +282,7 @@
     },
     {
       "nazev": "Lampy z dat města, které chybí",
-      "hodnota": 1.633,
+      "hodnota": 1.837,
       "jednotka": "%",
       "mez": 5,
       "v_poradku": true,
@@ -288,7 +290,7 @@
     },
     {
       "nazev": "Značky z dat města, které chybí",
-      "hodnota": 9.336,
+      "hodnota": 10.714,
       "jednotka": "%",
       "mez": 15,
       "v_poradku": true,
@@ -351,6 +353,14 @@
       "vysvetleni": "Skutečných stopčar na ulicích s provozem, za kterými by auto zastavilo pozdě, nebo víc než 1,5 m před nimi."
     },
     {
+      "nazev": "Šipky proti směru jízdy",
+      "hodnota": 0.0,
+      "jednotka": "šipek",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Skutečných šipek na vozovce, přes které auta jezdí jen opačným směrem."
+    },
+    {
       "nazev": "Schody na pruzích",
       "hodnota": 22.493,
       "jednotka": "cm",
@@ -368,7 +378,7 @@
     },
     {
       "nazev": "Nejdelší červená",
-      "hodnota": 52.1,
+      "hodnota": 47.5,
       "jednotka": "s",
       "mez": 60,
       "v_poradku": true,
@@ -384,7 +394,7 @@
     },
     {
       "nazev": "Trasy chodců mimo chodník",
-      "hodnota": 0.141,
+      "hodnota": 0.197,
       "jednotka": "%",
       "mez": 0.5,
       "v_poradku": true,
@@ -392,7 +402,7 @@
     },
     {
       "nazev": "Schody na trasách chodců",
-      "hodnota": 33.826,
+      "hodnota": 34.664,
       "jednotka": "cm",
       "mez": 40,
       "v_poradku": true,
@@ -400,7 +410,7 @@
     },
     {
       "nazev": "Mezery na trasách chodců",
-      "hodnota": 1.006,
+      "hodnota": 1.005,
       "jednotka": "m",
       "mez": 1.6,
       "v_poradku": true,

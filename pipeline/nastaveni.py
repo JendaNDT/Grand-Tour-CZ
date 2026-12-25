@@ -1,6 +1,6 @@
 """Nastavení pilotního čtverce a cesty ke složkám."""
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 KOREN = Path(__file__).resolve().parent.parent
@@ -22,6 +22,9 @@ class Pilot:
     povrchy: tuple = ()    # povrch určený ručně: {"nazev", "duvod", "povrch", "obvod": [[x, y], …]}
     nasypy: tuple = ()     # nájezdy, které v terénu chybí: body osy [x, y, výška nad počátkem] a šířka od osy
     prechody: tuple = ()   # přechody, které v datech města chybí: {"nazev", "duvod", "od": [x, y], "do": [x, y]} napříč vozovkou
+    sipky: dict = field(default_factory=dict)      # šipky, u kterých data města neříkají směr: {"duvod", "seznam": [[x, y, směr ve stupních, druh], …]}
+    smery: dict = field(default_factory=dict)      # jednosměrky, které data ani značky neprozradí: {"duvod", "seznam": [[x, y, směr ve stupních], …]}
+    stani: tuple = ()      # řady stání na parkovištích, která data města nemají: {"nazev", "duvod", "cary", "rady": [{"od", "do", "pocet"}]}
 
     @property
     def vystup(self) -> Path:

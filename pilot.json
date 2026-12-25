@@ -57,5 +57,128 @@
       "od": [-366.7, 480.0],
       "do": [-366.7, 483.3]
     }
+  ],
+  "sipky": {
+    "duvod": "Data města u nich mají jen bod bez směru a druhu. Poloha, směr (0 = východ, 90 = jih) a druh jsou odečtené z leteckého snímku ČÚZK.",
+    "seznam": [
+      [-245.7, -448.2, 259, "vlevo"], [-243.7, -448.7, 260, "rovne_vpravo"], [-49.8, -232.0, 109, "rovne_vpravo"], [-47.1, -231.3, 109, "vlevo"],
+      [-43.7, -230.1, 110, "vlevo"], [0.9, -235.6, 139, "rovne"], [-113.7, -196.1, 17, "vlevo"], [-89.8, -189.2, 18, "vlevo"],
+      [-56.1, -213.1, 109, "rovne_vpravo"], [-53.4, -212.6, 109, "vlevo"], [-26.9, -181.1, 202, "rovne"], [-25.4, -185.2, 213, "vpravo"],
+      [-92.7, -179.1, 15, "vpravo"], [-60.9, -156.2, 291, "vpravo"], [-29.9, -174.7, 202, "vlevo"], [-28.2, -177.7, 202, "rovne"],
+      [-7.8, -164.4, 210, "vlevo"], [-5.8, -167.4, 208, "rovne"], [-4.2, -170.4, 208, "rovne"], [-2.6, -173.6, 207, "vpravo"],
+      [12.6, -151.5, 216, "vlevo"], [14.9, -154.2, 216, "rovne"], [16.8, -157.0, 216, "rovne"], [18.8, -159.9, 216, "vpravo"],
+      [36.2, -140.9, 223, "rovne"], [38.3, -143.1, 220, "vpravo"], [31.7, -136.3, 221, "vlevo"], [33.9, -138.4, 223, "rovne"],
+      [194.2, 169.8, 62, "rovne_vpravo"], [208.4, 154.8, 60, "zarad_vlevo"], [213.6, 163.7, 60, "zarad_vlevo"], [219.4, 172.9, 60, "zarad_vlevo"],
+      [265.4, 178.0, 185, "vpravo"], [280.2, 177.7, 171, "vpravo"], [299.7, 179.8, 162, "rovne_vlevo"], [299.8, 172.6, 161, "vpravo"],
+      [300.9, 176.0, 161, "vpravo"], [265.0, 182.0, 185, "vpravo"], [272.6, 192.7, 168, "vlevo"], [280.8, 181.2, 171, "vpravo"],
+      [287.1, 189.3, 162, "vlevo"], [246.2, 228.2, 252, "vlevo"], [248.4, 247.4, 269, "vlevo"], [254.0, 226.8, 264, "rovne"],
+      [255.1, 247.3, 267, "rovne"], [258.8, 247.3, 269, "vpravo"], [248.8, 267.5, 268, "vlevo"], [251.9, 266.7, 270, "rovne"],
+      [255.4, 267.3, 268, "rovne"], [258.7, 267.5, 270, "vpravo"], [496.6, 298.8, 229, "vlevo_vpravo"], [-154.9, 327.9, 133, "rovne"],
+      [468.9, 330.1, 158, "vpravo"], [490.2, 321.3, 158, "rovne"], [491.3, 304.2, 48, "rovne_vpravo"], [498.7, 329.5, 338, "vpravo"],
+      [-214.6, 360.4, 9, "vpravo"], [-214.1, 356.8, 9, "vlevo"], [470.9, 341.0, 339, "rovne"], [-203.3, 418.0, 104, "vpravo"],
+      [-200.1, 419.4, 95, "rovne_vlevo"], [-192.9, 407.3, 287, "rovne_vlevo"], [264.6, 406.1, 204, "vpravo"], [267.2, 409.3, 157, "rovne"],
+      [268.7, 412.5, 156, "vlevo"], [279.8, 403.9, 159, "rovne_vpravo"], [281.1, 407.1, 158, "vlevo"], [291.8, 398.6, 157, "rovne_vpravo"],
+      [293.4, 401.8, 156, "vlevo"], [294.7, 405.3, 336, "vlevo"], [295.7, 407.2, 340, "rovne"], [305.0, 400.9, 336, "vlevo"],
+      [306.1, 402.8, 335, "rovne"], [-207.4, 439.0, 99, "vpravo"], [-205.7, 454.8, 94, "rovne_vlevo"], [-204.0, 439.9, 96, "rovne_vlevo"],
+      [193.7, 451.8, 333, "vlevo"], [195.0, 454.4, 335, "rovne"], [196.3, 457.2, 333, "vpravo"], [208.4, 447.4, 331, "rovne"],
+      [209.9, 450.9, 345, "vpravo"], [176.3, 461.1, 333, "vlevo"], [177.7, 463.5, 335, "rovne"], [178.7, 466.0, 333, "vpravo"],
+      [244.0, 476.4, 270, "rovne_vpravo"], [244.1, 491.6, 268, "rovne"], [165.7, 193.1, 16, "vpravo"], [186.1, 199.2, 15, "vpravo"]
+    ]
+  },
+  "smery": {
+    "duvod": "Jednosměrné ulice, u kterých to neříkají silniční data ani značky. Směr (0 = východ, 90 = jih) prozradily šipky na vozovce a letecký snímek ČÚZK: oba pásy a odbočovací větev Na Rychtářce u křižovatky s Tyršovou a smyčka na parkovišti autobusů.",
+    "seznam": [[-50.9, -219.8, 110], [-44.0, -208.6, 290], [-34.0, -237.4, 288], [-39.4, -212.5, 270], [0.9, -235.6, 139]]
+  },
+  "stani": [
+    {
+      "nazev": "parkoviště u Rychtářky, velké",
+      "duvod": "Řady jsou odečtené z leteckého snímku ČÚZK, data města je nemají. Bílé čáry tam nejsou.",
+      "cary": false,
+      "rady": [
+        {"od": [177.5, 357], "do": [177.5, 399.5], "pocet": 17},
+        {"od": [195.3, 361.5], "do": [195.3, 354], "pocet": 3},
+        {"od": [195.3, 397.5], "do": [195.3, 390], "pocet": 3},
+        {"od": [198.4, 352], "do": [198.4, 362], "pocet": 4},
+        {"od": [198.4, 390], "do": [198.4, 402.5], "pocet": 5},
+        {"od": [213.3, 404.5], "do": [213.3, 332], "pocet": 29}
+      ]
+    },
+    {
+      "nazev": "dvůr mezi domy",
+      "duvod": "Řady jsou odečtené z leteckého snímku ČÚZK, data města je nemají. ",
+      "cary": true,
+      "rady": [
+        {"od": [-54.1, 63.1], "do": [-40.5, 56.2], "pocet": 6},
+        {"od": [-40.5, 56.2], "do": [-54.1, 63.1], "pocet": 6},
+        {"od": [-57.4, 76.6], "do": [-46, 81.2], "pocet": 5}
+      ]
+    },
+    {
+      "nazev": "parkoviště u haly",
+      "duvod": "Řady jsou odečtené z leteckého snímku ČÚZK, data města je nemají. ",
+      "cary": true,
+      "rady": [
+        {"od": [189.2, 233.5], "do": [189.2, 256.6], "pocet": 8},
+        {"od": [189.2, 268.6], "do": [189.2, 285.7], "pocet": 6},
+        {"od": [201.2, 253.6], "do": [201.2, 240.1], "pocet": 2, "druh": "V10a"}
+      ]
+    },
+    {
+      "nazev": "parkoviště na severu, jižní část",
+      "duvod": "Řady jsou odečtené z leteckého snímku ČÚZK, data města je nemají. Stání dělí jen vzor dlažby.",
+      "cary": false,
+      "rady": [
+        {"od": [169.3, -357.5], "do": [174.4, -334.2], "pocet": 9},
+        {"od": [174.4, -334.2], "do": [169.3, -357.5], "pocet": 9},
+        {"od": [185.9, -360], "do": [190.9, -336.3], "pocet": 9},
+        {"od": [190.9, -336.3], "do": [185.9, -360], "pocet": 9},
+        {"od": [204.5, -350], "do": [202.5, -360.5], "pocet": 4},
+        {"od": [204.6, -356], "do": [205.5, -351], "pocet": 2},
+        {"od": [223.3, -344.5], "do": [220.3, -360], "pocet": 6}
+      ]
+    },
+    {
+      "nazev": "parkoviště u kancelářského domu",
+      "duvod": "Řady jsou odečtené z leteckého snímku ČÚZK, data města je nemají. ",
+      "cary": true,
+      "rady": [
+        {"od": [360, 213], "do": [313.4, 232.6], "pocet": 20},
+        {"od": [329.7, 242.8], "do": [363.4, 229.1], "pocet": 14}
+      ]
+    },
+    {
+      "nazev": "parkoviště obchodu na severozápadě",
+      "duvod": "Řady jsou odečtené z leteckého snímku ČÚZK, data města je nemají. Stání dělí jen vzor dlažby.",
+      "cary": false,
+      "rady": [
+        {"od": [-372.2, -481.3], "do": [-345.8, -492], "pocet": 11},
+        {"od": [-358.5, -503.8], "do": [-371, -498.8], "pocet": 5}
+      ]
+    },
+    {
+      "nazev": "parkoviště u ohybu ulice",
+      "duvod": "Řady jsou odečtené z leteckého snímku ČÚZK, data města je nemají. Bílé čáry tam nejsou.",
+      "cary": false,
+      "rady": [
+        {"od": [-96.3, 54.3], "do": [-109.8, 63.9], "pocet": 6},
+        {"od": [-101.2, 76.9], "do": [-88.3, 68.3], "pocet": 6}
+      ]
+    },
+    {
+      "nazev": "dvůr u Lochotínské",
+      "duvod": "Řady jsou odečtené z leteckého snímku ČÚZK, data města je nemají. Bílé čáry tam nejsou.",
+      "cary": false,
+      "rady": [
+        {"od": [-331, -292.2], "do": [-310, -285.1], "pocet": 8}
+      ]
+    },
+    {
+      "nazev": "malé parkoviště u zelené stěny",
+      "duvod": "Řady jsou odečtené z leteckého snímku ČÚZK, data města je nemají. Bílé čáry tam nejsou.",
+      "cary": false,
+      "rady": [
+        {"od": [188.1, 317.4], "do": [188.1, 329.9], "pocet": 5}
+      ]
+    }
   ]
 }

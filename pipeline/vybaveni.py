@@ -41,7 +41,8 @@ NA_JEDNOM_STOZARU = 3.0          # světla blíž u sebe patří na společný s
 V_JEDNOM_SLOUPKU = 2.75          # město kreslí značky z jednoho sloupku nad sebe zhruba po 2,4 m
 DOSAH_STARTU = 12.0              # kolem začátku hry a hráčova auta zůstane volno
 AUTO = (4.40, 1.74)              # obrys zaparkovaného auta bez zrcátek
-OBSAZENO = {"podelne": 0.74, "kostky": 0.5, "parkoviste": 0.58}
+NEROVNO = 0.05         # auto nezaparkuje tam, kde by mu kolo viselo ve vzduchu výš než tolik metrů
+OBSAZENO = {"podelne": 0.74, "kostky": 0.5, "V10a": 0.74, "V10b": 0.62, "V10c": 0.66, "vyhrazene": 0.25}
 KAROSERIE = ("auto_radbuza", "auto_berounka", "auto_mze", "auto_uslava")
 CETNOST = (0.34, 0.26, 0.26, 0.14)
 # Skutečné firmy ve hře nejsou, stejně jako značky aut. Úřady, policie, řeky a místa zůstávají.
@@ -131,10 +132,12 @@ class Vybaveni:
         d = self.povrch.podle_druhu
         self.vozovky = unary_union([d[k] for k in ("vozovka", "vozovka_kostky", "parkoviste") if k in d] + [self.znaceni.na_mostech])
         shapely.prepare(self.vozovky)
+        self.k_parkovani = unary_union([self.vozovky, self.znaceni.plocha_stani.buffer(0.2)])
+        shapely.prepare(self.k_parkovani)
         koleje = [d[k] for k in ("voda", "tramvaj", "kolejiste") if k in d]
         stavby = [mistni(self.pilot, vozovky._pudorys(o)) for o in ostatni if len(o.strechy)]
         self.stromy = [Point(s["x"], s["y"]) for s in porost if s["druh"] != "ker"]
-        self.zakaz = self._rastr([self.vozovky.buffer(OD_OBRUBNIKU)] + [g.buffer(0.35) for g in koleje] + self.podjezdy + [g.buffer(0.25) for g in self.domy + stavby] + [s.buffer(0.55) for s in self.stromy])
+        self.zakaz = self._rastr([self.vozovky.buffer(OD_OBRUBNIKU), self.znaceni.plocha_stani.buffer(0.2)] + [g.buffer(0.35) for g in koleje] + self.podjezdy + [g.buffer(0.25) for g in self.domy + stavby] + [s.buffer(0.55) for s in self.stromy])
         self.dalka, self.nejblizsi = distance_transform_edt(self.zakaz, return_indices=True)
         self.dalka *= KROK
         # Jak daleko je volno, když se políčko samo počítá jako volné: kvůli lavičkám.
@@ -476,7 +479,8 @@ class Vybaveni:
         v = np.array([math.cos(math.radians(smer)), math.sin(math.radians(smer))])
         b = b + v * podel + _vpravo(v) * stranou
         o = obrys(*b, smer + uhel)
-        if np.hypot(*(b - self.start)) < DOSAH_STARTU + 6 or not self.vozovky.contains(o) or self.pruhy.intersects(o) or np.abs(b).max() > self.pul - 4:
+        if np.hypot(*(b - self.start)) < DOSAH_STARTU + 6 or not self.k_parkovani.contains(o) or self.pruhy.intersects(o) or np.abs(b).max() > self.pul - 4 \
+                or shapely.distance(self.kmeny, o) < 0.35 or self._blizko(b, 0.6):
             self.souhrn["míst, kam se auto nevešlo"] += 1
             return
         prechody = [LineString(c) for c in self.znaceni.cesty] + [Point(c) for c in self.znaceni.mista_bez_car]
@@ -489,21 +493,29 @@ class Vybaveni:
         z = self.zem.vyska(*kola.T)
         predklon = math.degrees(math.atan2((z[:2].mean() - z[2:].mean()), 2.60))
         naklon = -math.degrees(math.atan2((z[[0, 2]].mean() - z[[1, 3]].mean()), 1.47))
+        kolo = float(np.abs(z - z.mean() - np.array([1, 1, -1, -1]) * (z[:2].mean() - z[2:].mean()) / 2
+                            - np.array([1, -1, 1, -1]) * (z[[0, 2]].mean() - z[[1, 3]].mean()) / 2).max())
+        if kolo > NEROVNO:                                              # vyznačené stání na hraně svahu nebo zdi
+            self.souhrn["míst na nerovné zemi"] += 1
+            return
         self._pridej(str(r.choice(KAROSERIE, p=CETNOST)), b, float(z.mean()), smer + uhel, predklon, naklon)
-        self.kola.append(float(np.abs(z - z.mean() - np.array([1, 1, -1, -1]) * (z[:2].mean() - z[2:].mean()) / 2
-                                      - np.array([1, -1, 1, -1]) * (z[[0, 2]].mean() - z[[1, 3]].mean()) / 2).max()))
+        self.kola.append(kolo)
         self.obrysy.append(o)
         self.souhrn[kde] += 1
 
     def _auta(self):
-        self.kola, self.obrysy = [], []
+        self.kola, self.obrysy, self.kmeny = [], [], shapely.MultiPoint(self.stromy)
         for b, v, strana, kostky in self.znaceni.podelna_stani:
             o, _, w, _ = self._osa(b)
             smer = v * strana if not o["smer"] else w * o["smer"]          # vpravo ve směru jízdy, v jednosměrce všichni stejně
             self._auto(b, math.degrees(math.atan2(smer[1], smer[0])), OBSAZENO["kostky" if kostky else "podelne"], "aut v ulicích")
-        for b, v in self.znaceni.kolma_stani:
-            smer = v if _nahoda(*b, 1).random() < 0.7 else -v
-            self._auto(b, math.degrees(math.atan2(smer[1], smer[0])), OBSAZENO["parkoviste"], "aut na parkovištích")
+        for b, v, druh, vyhrazene in self.znaceni.stani:
+            if druh == "V10a":
+                o, _, w, _ = self._osa(b)
+                smer = v if not o["smer"] or v @ w * o["smer"] > 0 else -v
+            else:
+                smer = v if _nahoda(*b, 1).random() < (0.7 if druh == "V10b" else 0.95) else -v
+            self._auto(b, math.degrees(math.atan2(smer[1], smer[0])), OBSAZENO["vyhrazene" if vyhrazene else druh], "aut na vyznačených stáních")
 
     # ------------------------------------------------------------ semafory
 

@@ -22,6 +22,7 @@ VYBAVENI = {m: len(k) for m, k in json.loads((DATA / "vybaveni.json").read_text(
 SOUBORY = {s["slozka"]: len(s["bloky"]) for s in json.loads((DATA / "unreal_import.json").read_text(encoding="utf-8"))["soubory"]}
 MODELU = sum(SOUBORY.values())
 STARY_SNIMEK = "/Game/GrandTour/plzen_centrum/teren/teren"
+STARY_BLOK = "/Game/GrandTour/plzen_centrum/znaceni/znaceni/StaticMeshes/znaceni_99.znaceni_99"
 
 
 def napodobenina(rezim):
@@ -292,6 +293,7 @@ def spust(rezim, opakovani=1):
     u = sys.modules["unreal"] = napodobenina(rezim)
     for cast in ("Materials", "Textures"):                                      # zbytek po dřívější verzi mapy
         u.stav["assety"][f"{STARY_SNIMEK}/{cast}/ortofoto.ortofoto"] = object()
+    u.stav["assety"][STARY_BLOK] = u.StaticMesh("znaceni_99", np.zeros((3, 3)), np.array([[0, 1, 2]]))
     for _ in range(opakovani):
         runpy.run_path(str(KOREN / "do_unrealu" / "importuj.py"), run_name="__main__")
     return u.stav
@@ -329,7 +331,7 @@ def dvakrat():
     obarveno = all(h.model.obarveno() for h in modely)
     # Do čar a kolejí se nenaráží, do všeho ostatního ano.
     kolize_ok = all((h.dil is not None and h.dil.kolize == "NoCollision") == h.model.jmeno.startswith("znaceni") for h in modely)
-    uklizeno = not any(c.endswith("/ortofoto.ortofoto") for c in stav["assety"])
+    uklizeno = STARY_BLOK not in stav["assety"] and not any(c.endswith("/ortofoto.ortofoto") for c in stav["assety"])
     ok = len(stav["herci"]) == MODELU + 6 + 1 and presne and stromy_ok and ulice_ok and obarveno and kolize_ok and uklizeno and stav["poradi"] == ["dotaz", "nova", "ulozena", "dotaz", "otevrena", "ulozena"]
     return ok, (f"dvakrát po sobě → objektů v mapě: {len(stav['herci'])} | stromů: {STROMU} | lamp, laviček, košů a aut: {sum(podle_typu.values())} "
                 f"| {stav['poradi']}")

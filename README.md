@@ -12,7 +12,7 @@ Nástroj, který z veřejných dat připraví jeden čtverec mapy (1008 × 1008 
 |---|---|
 | `teren_x0_y0.png` | výšková mapa pro ruční založení terénu typu Landscape, 1009 × 1009 bodů po 1 m |
 | `teren.glb` | zem rozřezaná podle povrchů: vozovky, chodníky s obrubníky, dlažba, tráva, voda, 16 bloků |
-| `znaceni.glb` | přechody, stopčáry, dělicí čáry a šipky podle dat města, parkovací stání, tramvajové a železniční koleje, asfalt na mostech; tenká vrstva bez kolizí |
+| `znaceni.glb` | přechody, stopčáry, dělicí čáry, šipky a parkovací stání podle dat města, tramvajové a železniční koleje, asfalt na mostech; tenká vrstva bez kolizí |
 | `budovy.glb` | budovy s českými fasádami a střechami, mosty a zdi, 16 bloků |
 | `stromy.json` | poloha, druh, výška a šířka koruny každého stromu a keře |
 | `znacky.glb` | dopravní značky a tabule podle dat města, i s nápisy |
@@ -65,9 +65,9 @@ Modely stromů vyrobí `python stromy/modely.py`, příprava mapy ho pouští sa
 
 Kde je vozovka, park, voda, parkoviště nebo koleje, říká ZABAGED, trávu a štěrk mezi nimi pozná skript z leteckého snímku. Vozovky leží přesně ve výšce srovnaného terénu, chodníky jsou o 10 cm výš a u přechodů, vjezdů a mostů se snižují. Hladina řek je rovná. Obrázky povrchů jsou ve `vystup/zem/`, jsou vlastní, bez cizích fotek, a vyrobí je `python zem/povrchy.py` (příprava mapy ho pouští sama).
 
-Přechody, stopčáry, dělicí a krajní čáry, šikmé pruhy, žluté čáry a část šipek jsou z otevřených dat města Plzně. Pět přechodů, které v datech chybí, je doplněných ručně podle leteckého snímku ČÚZK (`prechody` v `pilot.json`). Kde město čáru nevede, ve hře není.
+Přechody, stopčáry, dělicí a krajní čáry, šikmé pruhy, žluté čáry, parkovací stání a část šipek jsou z otevřených dat města Plzně. Co v datech chybí, je doplněné ručně podle leteckého snímku ČÚZK (v `pilot.json`): pět přechodů, směr a druh zbylých šipek, řady stání na devíti parkovištích a pět jednosměrných úseků. Kde město čáru nevede, ve hře není.
 
-Šířky vozovek, parkovací pruhy s jejich čarami a druhy dlažby jsou odhad. Kde je naše vozovka užší než skutečná, krajní čáry a stopčáry se přitáhnou k obrubníku a zbytek se ořízne.
+Šířky vozovek, místa k parkování u obrubníku bez čar a druhy dlažby jsou odhad. Kde je naše vozovka užší než skutečná, krajní čáry a stopčáry se přitáhnou k obrubníku a zbytek se ořízne.
 
 ## Lampy, značky, lavičky a zaparkovaná auta
 

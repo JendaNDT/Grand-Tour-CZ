@@ -15,7 +15,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import polygonize, substring, unary_union
 
-from . import vozovky
+from . import parkovani as stani, vodorovne, vozovky
 
 # povrch: (materiál v Unrealu, barva 0–255). Obrázky povrchů jsou šedé, barvu dostanou až tady.
 POVRCHY = {
@@ -46,6 +46,7 @@ class Plochy:
     snizene: list = field(default_factory=list)         # místa, kde je obrubník snížený
     barvy: dict = field(default_factory=dict)           # povrch → [(plocha, barva)] tam, kde barvu říká letecký snímek
     smer_namesti: float = 0.0
+    rady: list = field(default_factory=list)            # vyznačená parkovací stání (parkovani.Rada)
 
     @property
     def v_rovine(self):
@@ -307,14 +308,21 @@ def urci(pilot, teren, budovy, linie, plochy, mosty, ortofoto, bod_namesti=(), r
             r = mistni(pilot, l["geometrie"]).intersection(silnice.boundary)
             snizene += [(b.x, b.y, 4.2) for b in getattr(r, "geoms", [r]) if b.geom_type == "Point"]
 
-    # --- chodníky: pás podél vozovky a všechno mezi vozovkou a domem, když je to úzké
-    u_domu = _uzavri(unary_union([silnice, dum]), 3.6).intersection(silnice.buffer(9))
-    podel = silnice.buffer(CHODNIK, quad_segs=6)
+    # --- vyznačená stání podle dat města: u silnice jsou ve stejné výšce jako ona, řady uvnitř dvorů mají jen asfalt
+    rady = stani.rady(pilot, vodorovne.nacti(pilot), [o["cara"] for o in osy], domy)
+    parkoviste = _otevri(m["parkoviste"], 0.5)
+    stani_u_silnice, stani_ve_dvore = stani.povrchy(rady, unary_union([silnice, namesti]), parkoviste, domy)
+
+    # --- chodníky: pás podél vozovky a všechno mezi vozovkou a domem, když je to úzké. Kde je u vozovky stání, vede chodník za ním.
+    sirsi = unary_union([silnice, stani_u_silnice])
+    u_domu = _uzavri(unary_union([sirsi, dum]), 3.6).intersection(sirsi.buffer(9))
+    podel = sirsi.buffer(CHODNIK, quad_segs=6)
     zelen_zabaged = _uzavri(unary_union([silnice, zelen_zabaged]), 0.8).difference(silnice)       # mezi trávou a obrubníkem nezbyde proužek
     foto_trava_ = _uzavri(unary_union([silnice, foto_trava]), 0.8).difference(silnice)
-    parkoviste = _otevri(m["parkoviste"], 0.5)
-    piskove = foto_sterk.buffer(2)
-    sterkova = [g.intersection(piskove).area > 0.45 * g.area for g in _plochy(parkoviste)]
+    piskove, s_carami = foto_sterk.buffer(2), stani.plocha([r for r in rady if r.cary])
+    svetla = [g.intersection(piskove).area > 0.45 * g.area for g in _plochy(parkoviste)]
+    sterkova = [s and not g.intersects(s_carami) for g, s in zip(_plochy(parkoviste), svetla)]       # na štěrk se čáry nemalují, je to světlý beton
+    svetla = unary_union([g for g, s, j in zip(_plochy(parkoviste), svetla, sterkova) if s and not j])
     parkoviste_asfalt, parkoviste_sterk = (unary_union([g for g, s in zip(_plochy(parkoviste), sterkova) if s == j]) for j in (False, True))
     hlavni = unary_union([o["cara"].buffer(o["sirka"] / 2 + 6) for o in osy if o["hlavni"]])
     stred = Point(pilot.start_x, pilot.start_y).buffer(STRED_MESTA)
@@ -323,6 +331,7 @@ def urci(pilot, teren, budovy, linie, plochy, mosty, ortofoto, bod_namesti=(), r
               ("vozovka_kostky", kostky), ("vozovka", silnice),
               ("namesti", namesti),
               ("tramvaj", tramvaj),
+              ("parkoviste", stani_u_silnice), ("dvur", stani_ve_dvore),
               ("parkoviste", parkoviste_asfalt.difference(foto_trava_)),
               ("sterk", parkoviste_sterk.difference(foto_trava_)),
               ("kolejiste", m["kolejiste"]),
@@ -351,6 +360,7 @@ def urci(pilot, teren, budovy, linie, plochy, mosty, ortofoto, bod_namesti=(), r
 
     # --- barva z leteckého snímku pro místa, kde je povrch poznat jen z něj
     barvy = {d: [(g, _barva(hladka, g, pilot)) for g in _plochy(vysledek.get(d, Polygon()), 30)] for d in ("sterk", "dvur")}
+    barvy["parkoviste"] = [(g, _barva(hladka, g, pilot)) for g in _plochy(vysledek.get("parkoviste", Polygon()), 30) if g.intersection(svetla).area > 0.5 * g.area]
 
     na_mostech = []
     for most in mosty:
@@ -359,4 +369,5 @@ def urci(pilot, teren, budovy, linie, plochy, mosty, ortofoto, bod_namesti=(), r
         g = _jen_plochy(_uzavri(g, 0.4).intersection(deska.buffer(-0.6, join_style="mitre").union(unary_union([mistni(pilot, z.plocha) for z in most.zasypy] or [Polygon()]).buffer(1.5).intersection(deska))))
         if not g.is_empty:
             na_mostech.append((most, g))
-    return Plochy(vysledek, na_mostech, osy, parkovani, snizene, barvy, smer_namesti)
+    stani.posun_osy(osy, unary_union([vysledek[d] for d in ("vozovka", "vozovka_kostky", "parkoviste") if d in vysledek] + [g for _, g in na_mostech]), rady)
+    return Plochy(vysledek, na_mostech, osy, parkovani, snizene, barvy, smer_namesti, rady)

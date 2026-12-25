@@ -12,7 +12,7 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 ## ✅ Hotovo
 - Příprava mapy jedním příkazem (`python priprav_mapu.py`): stažení, převod, kontrola, náhled
 - Pilotní čtverec 1008 × 1008 m: terén, 829 budov, 234 mostů, zdí a dalších staveb, 18,6 km silnic a ulic s názvy
-- 42 automatických kontrol, všechny v pořádku (budovy sedí na 11 cm vodorovně a 9 cm výškově)
+- 43 automatických kontrol, všechny v pořádku (budovy sedí na 11 cm vodorovně a 9 cm výškově)
 - Terén srovnaný pro jízdu (24. 12. 2026, `pipeline/vozovky.py`): největší schod na vozovce klesl z 5,97 m na 14 cm, díry mezi břehem a mosty jsou zasypané, vozovky vyhlazené, silnice v datech vedou po mostech ve výšce mostovky
 - Nová mapa naimportovaná a vyzkoušená ve hře: postava přešla 120× konce mostů (tři stopy, oba směry) a přeběhla šest velkých mostů bez zaseknutí, ze 4610 bodů silnic a mostů změřených paprskem se jen jeden liší o víc než 5 cm (chodník u opěrné zdi, 12 cm)
 - 3D náhled v prohlížeči i na mobilu
@@ -44,11 +44,19 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Semafory jsou i ve skutečném projektu `GrandTourCZ` (25. 12. 2026, Git `a28bf3f`): `doprava.py` přes MCP běžel 60 s, rozměry modelů sedí. Čistý klon z téhle zálohy prošel ve hře u K324 a K118: 42 aut a 10 chodců přes semafory, nikdo na červenou, nic se nezaseklo
 - 64 různých SPZ místo osmi, pro jedoucí i zaparkovaná auta
 - Skutečné vodorovné značení z otevřených dat Plzně (25. 12. 2026, `pipeline/vodorovne.py`, `pipeline/znaceni.py`): stopčáry, přechody, dělicí a krajní čáry, přejezdy pro cyklisty, šikmé pruhy, žluté čáry a 51 šipek leží tam, kde je vede město. Z 81 dříve odhadnutých přechodů jich data potvrdila 13, teď je jich 36. Pět z nich v datech chybí, jsou doplněné ručně podle leteckého snímku ČÚZK (`prechody` v `pilot.json`)
-- Auta zastavují předkem 0,2 až 0,9 m před skutečnou stopčárou. Čar je v mapě 27, u 25 z nich ve hře auta jezdí (zbylé dvě jsou na Rooseveltově mostě). Světla pro chodce má 13 přechodů místo pěti, nově i na křižovatce K138
+- Auta zastavují předkem 0,2 až 0,9 m před skutečnou stopčárou. Čar je v mapě 27 a auta jezdí ke všem. Světla pro chodce má 14 přechodů místo původních pěti, nově i na křižovatce K138
 - Jízdní pruhy se posunuly mezi skutečné čáry: na hlavních silnicích by jinak auta jela koly po čáře na 11,9 % délky, teď je to 3,0 %, na ostatních ulicích na 6,7 % místo 7,7 %
 - Zkoušky značení bez Unrealu: 42 kontrol v pořádku, výška vozovek se proti dřívějšku nezměnila (103 tisíc bodů, rozdíl 0,000 mm), zkouška importu v pořádku, 30 běhů provozu po 3 minutách bez chyby (přes semafory 1 500 aut a 796 chodců, u čar zastavilo 1 046 aut). Když se stopčáry schválně posunou, zkouška to pozná
 - Zkoušky značení ve hře (kopie projektu, 25. 12. 2026): import i doprava bez chyby, rozměry sedí na 0,0 cm. Postava přešla všech 36 přechodů tam i zpět, 72 ze 72. Na všech šesti křižovatkách nikdo nejel ani nešel na červenou a auta zastavila předkem 28 až 94 cm před začátkem skutečné čáry (měřeno z polohy modelu, 101 zastavení). Zkouška jednou nahlásila dva chodce na červenou, byl to planý poplach: měření začalo, když už na přechodu byli, a zkouška neviděla, že vyšli na zelenou. Nejvíc lidí přešlo u K129 (24 za minutu a půl), u K118 za celou zkoušku 10, u K138 7, u K324 2 a u K108 nikdo. K111 přechod nemá
 - Skutečné značení je i ve skutečném projektu `GrandTourCZ` (25. 12. 2026, místní Git `2a24bf7`): import přes MCP trval 78 s a `doprava.py` 59 s, 62 modelů, odchylka rozměrů 0,0 cm, 174 míst k přecházení (36 se zebrou), 340 tras pro pěší a 48 sloupků semaforů. Čistý klon z téhle zálohy prošel ve hře: nastoupení, jízda, brzda i vystoupení, 72 ze 72 přechodů, u K118, K129 a K138 100 aut a 36 chodců přes semafory, nikdo na červenou, auta stojí předkem 29 až 94 cm před čarou. U K118 auto občas nestihne 12vteřinovou zelenou a čeká na další (nejdéle 73 s), nic se ale nezaseklo
+- Parkovací stání podle dat města (25. 12. 2026, `pipeline/parkovani.py`): 629 vyznačených míst, z toho 78 podélných, 436 kolmých a 115 šikmých, 35 je vyhrazených pro vozíčkáře a má na zemi symbol. Na devíti parkovištích, která město nevede, jsou řady odečtené z leteckého snímku ČÚZK. Pod vyznačeným stáním je vždycky asfalt nebo dlažba, i kde barva na snímku vypadala jako trávník nebo štěrk. Vymyšlené čáry zmizely: podél ulic bez značení auta parkují dál, ale nic se tam nekreslí. Zaparkovaných aut je 517, z toho 272 na vyznačených místech
+- Šipek na silnicích je 101 místo 51: směr a druh těch, u kterých město zná jen bod, je odečtený ze snímku ČÚZK (`sipky` v `pilot.json`). Nová kontrola „Šipky proti směru jízdy“ podle nich našla dvě místa, kde auta jezdila obráceně, než smějí (oba pásy Na Rychtářce u Tyršovy a smyčka na parkovišti autobusů), směry jsou opravené (`smery` v `pilot.json`)
+- Přes Rooseveltův most jezdí auta oběma směry. Vypadl kvůli tomu, že se v půdorysu kříží s ulicí pod sebou; doprava teď rozlišuje, co vede nad čím
+- Řidiči vidí červenou i za krátkým pruhem mezi dvěma křižovatkami. U K129 je takový pruh dlouhý jen 8 m a auto tam dřív občas zastavilo až metr a půl za čarou. Našla to zkouška bez Unrealu se semínkem 9. A koho chodec zastaví předkem až metr za čárou, ten už se na červenou nerozjede
+- Import do Unrealu po sobě uklidí modely bloků, které v nové mapě nejsou. Dřív skončil chybou, když ve čtverci 252 × 252 m nezbylo žádné značení
+- Zkoušky bez Unrealu po těchhle změnách: 43 kontrol a zkouška importu v pořádku, ze 128 běhů provozu po 3 minutách je 127 bez chyby (přes semafory 6 382 aut a 5 549 chodců, u čar zastavilo 3 826 aut, na červenou nikdo). V posledním (`--bez-hrace --seminko 8`) stálo jedno auto přes minutu ve frontě před přechodem, přes který šli lidé bez přestávky. Předchozí verze mapy měla ve stejně dlouhé zkoušce chyby tři
+- Ve hře vyzkoušeno v kopii projektu (25. 12. 2026): import má 61 modelů s odchylkou 0,0 cm, přes Rooseveltův most projelo za 130 s 17 aut oběma směry a kola měla nejhůř 2 cm od vozovky. Postava přešla všech 150 zkoušených stání (z obou stran 75 míst) a 72 přechodů. U všech šesti křižovatek se semafory po 95 s nikdo nejel ani nešel na červenou, auta u skutečných čar zastavila 115krát. Nastoupení, jízda, brzdění a vystoupení fungují
+- Parkovací stání, šipky a provoz přes most jsou i ve skutečném projektu `GrandTourCZ` (25. 12. 2026, místní Git `f7f9ad4`): import přes MCP trval 88 s a `doprava.py` 62 s, 61 modelů, odchylka rozměrů 0,0 cm. Čistý klon z téhle zálohy prošel ve hře při 112 snímcích za sekundu: nastoupení, jízda, brzda i vystoupení, 12 z 12 stání pěšky, přes Rooseveltův most za 90 s 7 aut oběma směry, u K129 39 aut a 17 chodců přes semafory, nikdo na červenou. Přímo v otevřeném editoru zkouška neproběhla: s oknem na pozadí hra běží jen na 3 snímky za sekundu
 - Skutečná zem místo leteckého snímku (24. 12. 2026): asfaltové vozovky se značením, chodníky s dlažbou a 29,7 km obrubníků, dlážděné náměstí Republiky, tráva v parcích, parkoviště, koleje a řeka. Co kde leží, počítá `pipeline/povrchy.py`, zem rozřeže `pipeline/zem.py`, čáry a koleje kreslí `pipeline/znaceni.py`, obrázky povrchů dělá `zem/povrchy.py`
 - Obrubník má 10 cm, u přechodů, u míst, kde se přechází vedlejší ulice, u vjezdů a mostů se snižuje. Vozovky zůstaly na milimetr tam, kde byly, zvedlo se jen okolí
 - Rovná hladina řek (`pipeline/hladina.py`): v datech ČÚZK tekla voda na 23 % plochy do kopce, teď jen přes jez
@@ -72,13 +80,11 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 ### Backlog (později)
 - Rozsvítit lampy (zatím je to jen model) a přidat noc
 - Zastávkové přístřešky, zábradlí a sloupky na chodnících
-- Zbytek vodorovného značení: čáry parkovacích míst podle dat města (teď jsou odhad) a asi 50 šipek, u kterých město zná jen bod, ne směr. Šly by doplnit podle leteckého snímku
-- Auta na Rooseveltově mostě: ve hře po něm provoz zatím nejezdí
 - Semafory s tlačítkem pro chodce, šipky pro odbočení, noční blikající žlutá a zvuk pro nevidomé
 - Nastupovat i do zaparkovaných aut
 - Stébla trávy zblízka (teď je trávník jen obrázek)
 - Zvednuté chodníky na mostech
-- Skutečné šířky vozovek (daly by se odvodit z krajních čar v datech města nebo změřit ze snímku)
+- Skutečné šířky vozovek (daly by se odvodit z krajních čar v datech města nebo změřit ze snímku). Vrátilo by se tím 51 šipek v pruzích, které naše užší silnice nemá, a auta by přestala najíždět na vyznačená stání
 - Tramvaje, autobusy a jiná auta než Radbuza a její karoserie
 - Hustší provoz podle ulice a denní doby
 - Policie, mise, dabing, autorádia
@@ -93,7 +99,7 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - V jedoucích autech není vidět řidič a řidiči neobjíždějí překážku, jen před ní stojí a troubí. Když hráč odjede, auto se časem uklidí
 - Sražení chodci se po chvíli uklidí a nikdo na nehodu nereaguje
 - Na okraji mapy auta mizí asi 4 m za krajem země
-- Chybí 9,3 % značek (druhy, které skript neumí nakreslit, nebo pro ně není volné místo) a 1,6 % lamp. Zemní světla a lampy zavěšené na lanech jsou vynechané schválně
+- Chybí 10,7 % značek (druhy, které skript neumí nakreslit, nebo pro ně není volné místo) a 1,8 % lamp. Zemní světla a lampy zavěšené na lanech jsou vynechané schválně
 - Natočení značek data neobsahují, počítá se ze směru jízdy: na složitých křižovatkách může některá koukat špatně. Město navíc upozorňuje, že u silnic I. až III. třídy nemusí být data aktuální
 - Dvě místa na zkušebních trasách pro chodce (zeď u x −217, y −463 a lávka x −417, y −320) vycházejí stejně jako před vybavením ulic
 - Dva podchody pro pěší (pod mostky x 70, y −75 a u Ukrajinské x 190, y 437) nemají v terénu průchod, v datech ČÚZK jsou zasypané
@@ -113,7 +119,9 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - V dálce za městem je jen modrá obloha bez krajiny
 - 60 objektů se nedotýká země (například přístřešky nástupišť) – seznam je v `popis_dlazdice.json`, projít ručně
 - Zdi a mosty na okraji přesahují čtverec, nejdelší asi o 200 m – oříznout při napojování dalších čtverců
-- Šířky silnic a parkovací pruhy i s jejich čarami jsou odhad podle typu ulice, ne změřené. Vozovky jsou proto místy užší než ve skutečnosti: krajní čáry a stopčáry se tam přitáhly k našemu obrubníku a co padlo mimo vozovku, chybí (8 stopčar, 3 přechody). Na 30 pruzích se auta mezi skutečné čáry nevešla a jedou po nich
+- Šířky silnic a místa k parkování u obrubníku bez čar jsou odhad podle typu ulice, ne změřené. Vozovky jsou proto místy užší než ve skutečnosti: krajní čáry a stopčáry se tam přitáhly k našemu obrubníku a co padlo mimo vozovku, chybí (8 stopčar, 3 přechody). Na 30 pruzích se auta mezi skutečné čáry nevešla a jedou po nich. Chybí i 51 šipek z pruhů, které v naší užší silnici nejsou, a na 32 vyznačených stáních (hlavně Klicperova, Pallova, Dominikánská a Veleslavínova) auta při průjezdu zasahují přes čáru, na žádném takovém ale nikdo neparkuje v cestě
+- Na severním parkovišti (x −470, y −403) se řady z dat města neshodují se snímkem ČÚZK: auta na něm stojí kolmo k nim a povrch je starý. Nejspíš se předělávalo až po vyfocení, ve hře jsou řady podle města
+- Dvě šipky u x −160, y 333 jsou na snímku pod stromem, jejich směr neznám, a proto ve hře nejsou
 - Kolejí na nádraží je víc než v datech: ZABAGED zná jednu osu, ostatní jsou doplněné souběžně po 4,9 m
 - Za okrajem čtverce není zem ani zábrana, z náměstí je to na západ jen asi 160 m
 - Unreal při importu hlásí u budov „nearly zero tangents“ (plochy s nulovou velikostí v datech města), na pohled to nevadí
@@ -124,6 +132,7 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - **Jedoucí auta mají stejné modely jako zaparkovaná:** kola, světla a blinkry rozhýbe materiál podle čísel, která posílá Blueprint
 - **Semafory jen tam, kde je mají data:** město zveřejňuje smyčky ve vozovce i s číslem řadiče křižovatky. Podle typu silnic by se hádalo a semafory by stály i tam, kde nejsou
 - **Kde město čáru nevede, ve hře není:** data jsou v pilotním čtverci skoro úplná a odhad byl horší než nic: z 81 odhadnutých přechodů data potvrdila 13 a dělicí čáru mělo navíc 50 ze 77 vedlejších ulic. Chodci tam přecházejí dál, jen bez zebry
+- **Šipka, která nesedí do našeho pruhu, se vynechá, ne posune:** posunutá by ukazovala z jiného pruhu, než ze kterého se tam doopravdy odbočuje
 - **Jízdní pruh končí u skutečné stopčáry, ne u hranice křižovatky:** auto tak zastaví na správném místě bez výjimek v pravidlech provozu
 - **Časy semaforů se počítají při přípravě mapy, hra je jen přehrává:** kontrola tak ještě před hrou ověří, že se nikdy nepotkají dva směry, které si překážejí. Proti sobě smí mít zelenou i odbočující auta, dají si přednost
 - **Projekt z Unrealu má vlastní soukromý repozitář:** v jeho historii jsou smazané soubory ze šablon Epicu a ty se veřejně šířit nemají. Veřejný `Grand-Tour-CZ` má skripty, data a vlastní modely
