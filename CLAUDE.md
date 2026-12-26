@@ -12,7 +12,7 @@ Hra ve stylu GTA ve skutečné České republice, Unreal Engine 5.9. Stav, dalš
 - `pip install -r requirements.txt` a `python priprav_mapu.py`: stáhne data, připraví všechny čtverce a zkontroluje je (Python 3.12 nebo novější, naposledy vyzkoušeno na 3.15). S `--od druha` nebo `--od provoz` začne až od pozdějšího kroku
 - `python do_unrealu/importuj_soubezne.py CESTA/Projekt.uproject --najednou 3 --dalsi doprava,noc,interiery,niceni`: import všech čtverců bez otevřeného editoru. Každý editor si vezme 10 až 15 GB paměti, na 64 GB jich proto běží nejvýš tři a nic velkého vedle nich. Čtverce, které se od minula nezměnily, přeskočí. Každý editor udělá čtyři čtverce (`--po 4`) a skončí. Když se něco nepovede, skript vypíše příkaz s `--jen`, který dodělá jen zbytek
 - `python testy/test_provozu.py --minut 3`: zkouška dopravy a chodců bez Unrealu. `--slozka` jí dá jiný výsledek přípravy než `vystup/plzen_centrum`
-- `python testy/test_importu.py`: zkouška importního skriptu bez Unrealu (asi minuta). Nepouštěj ji zároveň se skutečným importem: obojí zapisuje do `do_unrealu/posledni_import.txt` a `vystup/unreal_spolecne.json` a import by si z něj vzal špatné materiály. Výsledek ze zkoušky má na druhém řádku „napodobenina“
+- `python testy/test_importu.py`: zkouška importního skriptu bez Unrealu (jedna až dvě minuty). Potřebuje i připravený sousední čtverec `vystup/plzen_v1`, který v repozitáři není. Nepouštěj ji zároveň se skutečným importem: obojí zapisuje do `do_unrealu/posledni_import.txt` a `vystup/unreal_spolecne.json` a import by si z něj vzal špatné materiály. Výsledek ze zkoušky má na druhém řádku „napodobenina“
 
 ## Import do Unrealu na Jendově počítači
 

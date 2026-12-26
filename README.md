@@ -148,7 +148,7 @@ Skript data stáhne, převede, zkontroluje a obnoví náhled centra. Několik č
 
 Když se měnila jen část přípravy, stačí `python priprav_mapu.py --od druha` (značení, zem, domy, lampy), nebo `--od provoz` (doprava a chodci).
 
-Importní skript se dá zkontrolovat i bez Unrealu:
+Importní skript se dá zkontrolovat i bez Unrealu. Zkouška bere i sousední čtverec `plzen_v1`, který v repozitáři není, takže napřed musí proběhnout `priprav_mapu.py`:
 
 ```bash
 python testy/test_importu.py
