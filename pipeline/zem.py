@@ -8,6 +8,7 @@ import mapbox_earcut
 import numpy as np
 import shapely
 from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.spatial import cKDTree
 from PIL import Image
 
 from . import do_unrealu
@@ -35,7 +36,20 @@ def trojuhelniky(b, konce=None):
     u, v = b[t[:, 1]] - b[t[:, 0]], b[t[:, 2]] - b[t[:, 0]]
     d = u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]
     t[d < 0] = t[d < 0][:, ::-1]
-    return t[d != 0]
+    t = t[d != 0]
+    for i in np.setdiff1d(np.arange(len(b)), t):                          # bod uprostřed rovné hrany, který se při dělení vynechal: soused ho má, tak se trojúhelník u ní rozdělí
+        for j, (p, q, r) in enumerate(t.tolist()):
+            for a, c, e in ((p, q, r), (q, r, p), (r, p, q)):
+                u, v = b[c] - b[a], b[i] - b[a]
+                s = u @ v / max(u @ u, 1e-18)
+                if 0 < s < 1 and abs(u[0] * v[1] - u[1] * v[0]) < 1e-7 * np.hypot(*u):
+                    t[j] = a, i, e
+                    t = np.vstack([t, [i, c, e]])
+                    break
+            else:
+                continue
+            break
+    return t
 
 
 class _Vzdalenost:
@@ -60,9 +74,11 @@ class Zem:
         self.krok, self.pul = do_unrealu.KROK_TERENU, pilot.velikost_m / 2
         self.h = teren[::self.krok, ::self.krok] - pilot.vyska_pocatku_m
         self.n = self.h.shape[0] - 1                                    # čtverečků na stranu
-        foto = np.asarray(Image.open(ortofoto).convert("RGB").resize((1008, 1008), Image.BOX)).astype(float)
+        self.okraj = pilot.okraj_m // self.krok                         # tolik čtverečků na každé straně patří sousedům
+        foto = np.asarray(Image.open(ortofoto).convert("RGB").resize((pilot.velikost_m,) * 2, Image.BOX)).astype(float)
         self.foto = np.dstack([gaussian_filter(foto[..., k], 3) for k in range(3)])
-        self.oblasti = [(d, g) for d, p in plochy.podle_druhu.items() for g in _plochy(p)]
+        self.oblasti = [(d, g) for d, g, _, _ in plochy.kusy]
+        self.vzhled = [(barva, uhel) for _, _, barva, uhel in plochy.kusy]
         self.rovne = np.array([d in V_ROVINE for d, _ in self.oblasti])
         self._zvednuti()
         self._rozrez()
@@ -86,6 +102,7 @@ class Zem:
         self._desky = shapely.union_all(list(self.puvodni_desky.values()))
         self._k_mostu = _Vzdalenost(self._desky)
         self._snizene = np.array(p.snizene).reshape(-1, 3)
+        self._strom_snizenych = cKDTree(self._snizene[:, :2]) if len(self._snizene) else None
 
     def zvednuti(self, body):
         """O kolik je zem v bodech mimo vozovku výš než původní terén."""
@@ -94,11 +111,14 @@ class Zem:
         b = body[ano]
         v_mostu = shapely.contains_xy(self._desky, b[:, 0], b[:, 1])
         r[ano] *= np.where(v_mostu, 0, _hladce((self._k_mostu(b, 5.0) - 0.5) / 4)) * _hladce((self._k_vode(b, 3.0) - 0.3) / 2)
-        for x, y, polomer in self._snizene:
-            d = np.hypot(b[:, 0] - x, b[:, 1] - y)
-            blizko = d < polomer + 1.6
-            strop = SNIZENY + (OBRUBNIK - SNIZENY) * _hladce((d[blizko] - polomer) / 1.6)
-            r[ano[blizko]] = np.minimum(r[ano[blizko]], strop)
+        if len(self._snizene) and len(b):
+            u = np.isfinite(self._strom_snizenych.query(b, distance_upper_bound=self._snizene[:, 2].max() + 1.6)[0])
+            ano, b = ano[u], b[u]                                        # většina bodů u žádného sníženého obrubníku neleží
+            for x, y, polomer in self._snizene[(self._snizene[:, :2] + self._snizene[:, 2:] + 1.6 > b.min(0)).all(1) & (self._snizene[:, :2] - self._snizene[:, 2:] - 1.6 < b.max(0)).all(1)] if len(b) else ():
+                d = np.hypot(b[:, 0] - x, b[:, 1] - y)
+                blizko = d < polomer + 1.6
+                strop = SNIZENY + (OBRUBNIK - SNIZENY) * _hladce((d[blizko] - polomer) / 1.6)
+                r[ano[blizko]] = np.minimum(r[ano[blizko]], strop)
         return r
 
     def zvednuti_mapy(self):
@@ -123,7 +143,7 @@ class Zem:
 
     def vysky_obrubniku(self):
         """Výška hrany nad vozovkou podél všech obrubníků (metry)."""
-        return np.concatenate([self.zvednuti(c) for c in self.obrubniky])
+        return np.concatenate([np.zeros(1), *(self.zvednuti(c) for c in self.obrubniky)])
 
     # ------------------------------------------------------------ síť
 
@@ -134,7 +154,8 @@ class Zem:
         r, s = (a.ravel() for a in np.mgrid[0:n, 0:n])
         x, y = s * k - self.pul, r * k - self.pul
         dotcene = np.zeros(n * n, bool)
-        dotcene[np.unique(shapely.STRtree(obrysy).query(shapely.box(x, y, x + k, y + k), predicate="intersects")[0])] = True
+        okraj = 3 * SIT                                                 # i obrys těsně vedle: zaokrouhlení ho může posunout až na hranu čtverečku
+        dotcene[np.unique(shapely.STRtree(obrysy).query(shapely.box(x - okraj, y - okraj, x + k + okraj, y + k + okraj), predicate="intersects")[0])] = True
         oblasti = shapely.STRtree([g for _, g in self.oblasti])
 
         # celé čtverečky: dva trojúhelníky
@@ -202,7 +223,7 @@ class Zem:
         r, s = (np.clip(((v + self.pul) / self.krok).astype(int), 0, self.n - 1) for v in (y, x))
         od, do = self.zacatky[r * self.n + s], self.zacatky[r * self.n + s + 1]
         nej, v = np.full(len(x), -np.inf), self.puvodni(x, y)
-        for j in range(int((do - od).max())):
+        for j in range(int((do - od).max(initial=0))):
             i = np.nonzero(od + j < do)[0]
             t, z = self.troj[od[i] + j], self.z[od[i] + j]
             a, b, c = t[:, 0], t[:, 1], t[:, 2]
@@ -212,6 +233,8 @@ class Zem:
             w = np.minimum(np.minimum(p, q), 1 - p - q)                 # nejhlouběji uvnitř kterého trojúhelníku bod je
             lepsi = w > nej[i]
             nej[i[lepsi]] = w[lepsi]
+            p, q, u = (np.clip(v_, 0, None) for v_ in (p, q, 1 - p - q))    # ve vlasové škvíře platí nejbližší hrana, ne rovina za ní
+            p, q = p / (p + q + u), q / (p + q + u)
             v[i[lepsi]] = (p * z[:, 0] + q * z[:, 1] + (1 - p - q) * z[:, 2])[lepsi]
         return v
 
@@ -307,38 +330,30 @@ class Zem:
         druh, g = self.oblasti[oblast]
         zaklad = np.array(POVRCHY[druh][1], float)
         if druh == "trava":
-            r, s = np.clip((np.array([y, x]) + self.pul).astype(int), 0, 1007)
+            r, s = np.clip((np.array([y, x]) + self.pul).astype(int), 0, len(self.foto) - 1)
             c = self.foto[r, s]
             suchost = np.clip((c[:, 0] - c[:, 1] + 9) / 28, 0, 1)[:, None]
             jas = np.clip(c.mean(1) / 92, 0.86, 1.14)[:, None]
             return (np.array([76, 90, 45]) * (1 - suchost) + np.array([108, 105, 63]) * suchost) * jas
-        for p, b in self.plochy.barvy.get(druh, ()):
-            if p.equals(g) or p.contains(shapely.point_on_surface(g)):
-                b = 0.84 * np.asarray(b)                        # snímek je nasvícený sluncem, povrch sám je tmavší
-                zaklad = zaklad * 0.4 + np.clip(b, 55, 168) * 0.6 if druh == "sterk" else zaklad * 0.55 + np.clip(b, 75, 138) * 0.45
-                break
+        b = self.vzhled[oblast][0]
+        if b is not None:
+            b = 0.84 * np.asarray(b)                            # snímek je nasvícený sluncem, povrch sám je tmavší
+            zaklad = zaklad * 0.4 + np.clip(b, 55, 168) * 0.6 if druh == "sterk" else zaklad * 0.55 + np.clip(b, 75, 138) * 0.45
         return np.broadcast_to(zaklad, (len(x), 3))
 
-    def _uhel(self, oblast):
-        """Natočení dlažby: podle delší strany plochy, na náměstí podle náměstí."""
-        druh, g = self.oblasti[oblast]
-        if druh in ("namesti", "vozovka_kostky"):
-            return self.plochy.smer_namesti
-        if druh.startswith(("chodnik", "cesta_dlazba", "tramvaj")) and g.area > 20:
-            r = np.asarray(g.minimum_rotated_rectangle.exterior.coords)
-            h = max(r[1] - r[0], r[2] - r[1], key=lambda v: np.hypot(*v))
-            return float(np.arctan2(h[1], h[0]))
-        return 0.0
-
     def bloky(self, bloku):
-        """{název bloku: [(materiál, body, normály, uv, trojúhelníky, barvy)]} v osách glTF."""
-        m = self.n // bloku
-        blok = (self.bunka // self.n // m) * bloku + self.bunka % self.n // m
+        """{název bloku: [(materiál, body, normály, uv, trojúhelníky, barvy)]} v osách glTF, bez přesahu do sousedních čtverců."""
+        jadro = self.n - 2 * self.okraj
+        m = jadro // bloku
+        rada, sloupec = self.bunka // self.n - self.okraj, self.bunka % self.n - self.okraj
+        nase = (rada >= 0) & (rada < jadro) & (sloupec >= 0) & (sloupec < jadro)
+        blok = np.where(nase, rada // m * bloku + sloupec // m, -1)
+        px, py = self.pilot.posun                                       # obrázky povrchů pokračují přes hranice čtverců
         material = np.array([list(dict.fromkeys(v[0] for v in POVRCHY.values())).index(POVRCHY[d][0]) for d, _ in self.oblasti])[self.oblast]
         jmena = list(dict.fromkeys(v[0] for v in POVRCHY.values()))
-        uhly = [self._uhel(o) for o in range(len(self.oblasti))]
         modely = {f"teren_{r}{s}": [] for r in range(bloku) for s in range(bloku)}
         poradi = np.lexsort((self.oblast, material, blok))
+        poradi = poradi[nase[poradi]]
         skupina = blok[poradi] * 100 + material[poradi]
         for ind in np.split(poradi, np.nonzero(np.diff(skupina))[0] + 1):
             b, z, o = self.troj[ind].reshape(-1, 2), self.z[ind].reshape(-1), np.repeat(self.oblast[ind], 3)
@@ -348,9 +363,9 @@ class Zem:
             uv, barvy = np.zeros((len(b), 2)), np.zeros((len(b), 3))
             hranice = np.concatenate([[0], np.nonzero(np.diff(o))[0] + 1, [len(o)]])       # np.unique body seřadil podle oblastí
             for od, do in zip(hranice[:-1], hranice[1:]):
-                u = uhly[o[od]]
+                u = self.vzhled[o[od]][1]
                 x, y = b[od:do].T
-                uv[od:do] = np.column_stack([x * np.cos(u) + y * np.sin(u), -x * np.sin(u) + y * np.cos(u)])
+                uv[od:do] = np.column_stack([(x + px) * np.cos(u) + (y + py) * np.sin(u), -(x + px) * np.sin(u) + (y + py) * np.cos(u)])
                 barvy[od:do] = self._barvy(o[od], x, y)
             r, s = divmod(int(blok[ind[0]]), bloku)
             t = zpet.reshape(-1, 3)[:, ::-1]                    # v glTF je osa Z na jih, zem má koukat nahoru
@@ -367,9 +382,10 @@ class Zem:
                 continue
             stred = b[ctyr].mean(1)
             self.delka_obrubniku += np.linalg.norm(b[ctyr[:len(ctyr) // 2, 1], :2] - b[ctyr[:len(ctyr) // 2, 0], :2], axis=1).sum()
-            r, s = (np.clip(((stred[:, k] + self.pul) / self.krok // m).astype(int), 0, bloku - 1) for k in (1, 0))
-            for kam in np.unique(r * 10 + s):
-                c = ctyr[r * 10 + s == kam]
+            nase = self.pilot.v_jadru(stred[:, 0], stred[:, 1])
+            r, s = (np.clip(((stred[:, k] + self.pul) / self.krok - self.okraj) // m, 0, bloku - 1).astype(int) for k in (1, 0))
+            for kam in np.unique((r * 10 + s)[nase]):
+                c = ctyr[(r * 10 + s == kam) & nase]
                 pouzite, nove = np.unique(c, return_inverse=True)
                 c = nove.reshape(-1, 4)
                 casti.setdefault(f"teren_{kam:02d}", []).append((b[pouzite], n[pouzite], uv[pouzite], np.concatenate([c[:, [0, 2, 1]], c[:, [0, 3, 2]]])))

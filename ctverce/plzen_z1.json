@@ -1,0 +1,38 @@
+{
+  "povrchy": [
+    {
+      "povrch": "chodnik",
+      "duvod": "Roh u křižovatky, kde končí oba přechody. Technická mapa ho vede jako parkoviště, na snímku tudy chodí lidé.",
+      "obvod": [
+        [
+          -258,
+          275
+        ],
+        [
+          -258,
+          281.2
+        ],
+        [
+          -246.3,
+          283.1
+        ],
+        [
+          -247.6,
+          293
+        ],
+        [
+          -242,
+          293
+        ],
+        [
+          -242,
+          283
+        ],
+        [
+          -246,
+          277
+        ]
+      ]
+    }
+  ]
+}

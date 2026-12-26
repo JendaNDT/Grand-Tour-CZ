@@ -3,8 +3,8 @@
 Spouští se uvnitř editoru stejně jako importuj.py, a to až po importuj.py, hrac.py, auto.py a doprava.py. Potřebuje:
 - vystup/<mapa>/vybaveni.json s místy lamp, který zapíše priprav_mapu.py,
 - vystup/ulice/ulice.json, ve kterém ulice/modely.py popisuje, kde a jak silně která lampa svítí.
-V editoru zůstává den, noc běží až ve spuštěné hře. Dá se pouštět opakovaně. Po nové přípravě mapy ho pusť znovu, místa lamp
-si ukládá do Blueprintu BP_Obloha.
+V editoru zůstává den, noc běží až ve spuštěné hře. Dá se pouštět opakovaně. Po nové přípravě mapy ho pusť znovu: světla lamp stojí
+v úrovni svého čtverce, načítají se s ním a import je při výměně čtverce uklidí.
 """
 import importlib
 import json
@@ -23,11 +23,14 @@ KOREN = os.path.dirname(_TADY)
 if _TADY not in sys.path:
     sys.path.insert(0, _TADY)
 import stavebnice as s  # noqa: E402
+import ctverce  # noqa: E402
 
 importlib.reload(s)            # editor si jinak pamatuje verzi z minulého spuštění
+importlib.reload(ctverce)
 
 CIL = s.HRA + "/Obloha"
 JMENO_V_MAPE = "Den a noc"
+ZNACKA = "GrandTourImport"  # stejná jako v importuj.py: nový import čtverce staré lampy uklidí
 zapis = s.Zprava("noc", os.path.join(_TADY, "posledni_noc.txt"))
 
 DEN_MINUT = 48.0            # tolik skutečných minut trvá celý herní den, stejně jako v GTA
@@ -39,7 +42,8 @@ SKLON_MESICE = 4.0          # úplněk stojí proti slunci
 MESIC = 0.10                # síla měsíčního světla, slunce má 10
 OKO = -2.1, -0.6            # na jak málo světla se v noci přizpůsobí oko (EV), ve dne to má na starosti objekt Expozice
 SERO = 20.0, -3.0           # mezi těmito výškami slunce (stupně) si oko zvyká na tmu: v ulicích je šero dřív, než slunce zapadne
-NAJEDNOU = 5                # tolik lamp se rozsvítí v jednom snímku, všechny naráz by hrou cukly
+ROZSVICENI = 4.0            # za kolik vteřin se rozsvítí všechny lampy, naráz by hrou cukly
+HLIDA = 0.35, 0.65          # po kolika vteřinách se lampa podívá, jestli má svítit: každá jindy, ať se to nesejde do jednoho snímku
 # Jaký podíl oken a výkladů svítí v kterou hodinu, když je venku tma. Odhad: večer se svítí nejvíc, nad ránem skoro vůbec.
 OKNA = [.16, .09, .05, .04, .06, .14, .28, .30, .25, .20, .20, .20, .20, .20, .20, .22, .28, .36, .44, .50, .54, .54, .42, .27]
 VYLOHY = [.42, .38, .35, .35, .35, .40, .60, .80, .95, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, .92, .75, .58, .48]
@@ -75,17 +79,6 @@ LOGIKA = """
   (bind (a _nic) (cast `DirectionalLight` (`GameplayStatics.GetActorOfClass` "/Script/Engine.DirectionalLight") :!pure true))
   (set `self.Slunce` a)
   (set `self.HodinyDo` 8.0)
-  (for i (range (`KismetArrayLibrary.Array_Length` (`self.LDruh`)))
-    (bind druh (`|GetArrayItem` (`self.LDruh`) i))
-    (bind herec (`|SpawnActorFromClass` "%(lampa)s" (`%(M)sMakeTransform` (`|GetArrayItem` (`self.LMisto`) i) (`|GetArrayItem` (`self.LNatoceni`) i) (1 1 1)) "AlwaysSpawn"))
-    (bind (x _je) (cast `SpotLight` herec :!pure true))
-    (bind dil (`SpotLight.SpotLightComponent` x))
-    (`LightComponent.SetIntensity` dil (`|GetArrayItem` (`self.DKandel`) druh))
-    (`LightComponent.SetLightColor` dil (`|GetArrayItem` (`self.DBarva`) druh) true)
-    (`LocalLightComponent.SetAttenuationRadius` dil (`|GetArrayItem` (`self.DDosah`) druh))
-    (`SpotLightComponent.SetOuterConeAngle` dil (`|GetArrayItem` (`self.DUhel`) druh))
-    (`SpotLightComponent.SetInnerConeAngle` dil (* (`|GetArrayItem` (`self.DUhel`) druh) 0.4))
-    (`KismetArrayLibrary.Array_Add` (`self.Lampy`) x))
   (`self.obloha`))
 
 (event `self.ReceiveTick` (params (DeltaSeconds))
@@ -98,7 +91,7 @@ LOGIKA = """
     (set `self.HodinyDo` (+ ted 3.0)))
   (`KismetMaterialLibrary.SetScalarParameterValue` "%(mpc)s" "Hodiny" (`%(M)sSelectFloat` 1.0 0.0 (< ted (`self.HodinyDo`))))
   (`self.obloha`)
-  (`self.prepniLampy`))
+  (`self.prepniLampy` DeltaSeconds))
 
 (fn `smer` (params (Hodina :type Float) (Sklon :type Float)) (returns (Vysledek :type "Vector Structure"))
   (bind u (* (- (`local.Hodina`) %(poledne)s) 15.0))
@@ -137,24 +130,26 @@ LOGIKA = """
   (`KismetMaterialLibrary.SetScalarParameterValue` "%(mpc)s" "Okna" (* (`self.podle` (`self.OknaPodle`)) (`%(M)sMapRangeClamped` (`local.vyska`) 4.0 -3.0 0.0 1.0)))
   (`KismetMaterialLibrary.SetScalarParameterValue` "%(mpc)s" "Vylohy" (* (`self.podle` (`self.VylohyPodle`)) (`%(M)sMapRangeClamped` (`local.vyska`) 6.0 0.0 0.0 1.0))))
 
-(fn `prepniLampy` (locals (cil :type Integer) (ano :type Boolean))
+(fn `prepniLampy` (params (Dt :type Float)) (locals (ano :type Boolean))
   (set `local.ano` (< (`self.VyskaSlunce`) -1.5))
-  (set `local.cil` (`%(M)sSelectInt` (`KismetArrayLibrary.Array_Length` (`self.Lampy`)) 0 (`local.ano`)))
-  (if (!= (`self.Sviti`) (`local.cil`))
-    (for k (range %(najednou)d)
-      (if (< (`self.Sviti`) (`local.cil`))
-        (`SceneComponent.SetVisibility` (`SpotLight.SpotLightComponent` (`|GetArrayItem` (`self.Lampy`) (`self.Sviti`))) true false)
-        (set `self.Sviti` (+ (`self.Sviti`) 1))
-       (elif (> (`self.Sviti`) (`local.cil`))
-        (set `self.Sviti` (- (`self.Sviti`) 1))
-        (`SceneComponent.SetVisibility` (`SpotLight.SpotLightComponent` (`|GetArrayItem` (`self.Lampy`) (`self.Sviti`))) false false))))
-    (`KismetMaterialLibrary.SetScalarParameterValue` "%(mpc)s" "Lampy" (/ (`%(M)sConv_IntToDouble` (`self.Sviti`)) (`%(M)sFMax` (`%(M)sConv_IntToDouble` (`KismetArrayLibrary.Array_Length` (`self.Lampy`))) 1.0))))
+  (set `self.Rozsviceno` (`%(M)sFInterpTo_Constant` (`self.Rozsviceno`) (`%(M)sSelectFloat` 1.0 0.0 (`local.ano`)) (`local.Dt`) %(rozsviceni)s))
+  (`KismetMaterialLibrary.SetScalarParameterValue` "%(mpc)s" "Lampy" (`self.Rozsviceno`))
   (if (!= (`self.AutaSviti`) (`local.ano`))
     (set `self.AutaSviti` (`local.ano`))
     (bind auta (`GameplayStatics.GetAllActorsOfClass` "%(auto)s"))
     (for i (range (`KismetArrayLibrary.Array_Length` auta))
       (bind (z _je) (cast `%(auto_bp)s` (`|GetArrayItem` auta i) :!pure true))
       (`SceneComponent.SetVisibility` (`%(auto_bp)s.Svetlo` z) (`local.ano`) false))))
+"""
+
+
+# Každá lampa se rozsvítí, když podíl svítících lamp v sadě denní doby přeroste její vlastní číslo.
+LAMPA = """
+(event `self.ReceiveBeginPlay`
+  (`Actor.SetActorTickInterval` self (`%(M)sRandomFloatInRange` %(hlida)s)))
+
+(event `self.ReceiveTick` (params (DeltaSeconds))
+  (`SceneComponent.SetVisibility` (`SpotLight.SpotLightComponent` self) (> (`KismetMaterialLibrary.GetScalarParameterValue` "%(mpc)s" "Lampy") (`self.Prah`)) false))
 """
 
 
@@ -171,28 +166,32 @@ def hvezdy():
     return m.hotovo(material_domain=unreal.MaterialDomain.MD_POST_PROCESS, blendable_location=unreal.BlendableLocation.BL_SCENE_COLOR_BEFORE_BLOOM)
 
 
-def lampy():
-    """Druhy světel a místo každé lampy v mapě (cm). Pořadí je zamíchané, aby se lampy večer nerozsvěcely po ulicích jako domino."""
-    cesty = os.path.join(KOREN, "vystup", "ulice", "ulice.json"), os.path.join(KOREN, "vystup", s.MAPA.split("/")[-1], "vybaveni.json")
-    for c in cesty:
-        if not os.path.exists(c):
-            raise s.Chyba("Chybí soubor {}. Vyrobí ho priprav_mapu.py.".format(c))
-    with open(cesty[0], encoding="utf-8") as f:
+def druhy_lamp():
+    """{model lampy: jak svítí a jakou barvou}"""
+    cesta = os.path.join(KOREN, "vystup", "ulice", "ulice.json")
+    if not os.path.exists(cesta):
+        raise s.Chyba("Chybí soubor {}. Vyrobí ho priprav_mapu.py.".format(cesta))
+    with open(cesta, encoding="utf-8") as f:
         popis = json.load(f)
-    with open(cesty[1], encoding="utf-8") as f:
+    return {j: dict(m["svetlo"], barva=popis["zarovky"][m["svetlo"]["zarovka"]]) for j, m in popis["modely"].items() if "svetlo" in m}
+
+
+def lampy(nazev, druhy):
+    """[(jak svítí, místo v mapě, natočení)] všech lamp jednoho čtverce, v centimetrech."""
+    cesta = os.path.join(ctverce.slozka(nazev), "vybaveni.json")
+    if not os.path.exists(cesta):
+        raise s.Chyba("Chybí soubor {}. Vyrobí ho priprav_mapu.py.".format(cesta))
+    with open(cesta, encoding="utf-8") as f:
         kusy = json.load(f)["kusy"]
-    druhy = [j for j, m in popis["modely"].items() if "svetlo" in m]
     if any(j.startswith("lampa") and j not in druhy for j in kusy):
         raise s.Chyba("V ulice.json chybí u některé lampy, jak svítí. Pusť znovu ulice/modely.py.")
-    mista = []
-    for d, jmeno in enumerate(druhy):
-        sv = popis["modely"][jmeno]["svetlo"]
+    posun, mista = ctverce.popis(nazev)["posun"], []
+    for jmeno, sv in druhy.items():
         for x, y, z, otoceni, *_ in kusy.get(jmeno, []):
-            a = math.radians(otoceni)
-            mista.append((d, (x + sv["misto"][0] * math.cos(a), y + sv["misto"][0] * math.sin(a), z + sv["misto"][2]), sv["sklon"], otoceni))
-    random.Random(1).shuffle(mista)
-    svetla = [popis["modely"][j]["svetlo"] for j in druhy]
-    return mista, svetla, [popis["zarovky"][sv["zarovka"]] for sv in svetla]
+            a, (dal, _, vys) = math.radians(otoceni), sv["misto"]
+            mista.append((sv, unreal.Vector((x + dal * math.cos(a)) * 100 + posun[0], (y + dal * math.sin(a)) * 100 + posun[1], (z + vys) * 100),
+                          unreal.Rotator(roll=0, pitch=sv["sklon"], yaw=otoceni)))
+    return mista
 
 
 def obloha(material):
@@ -200,7 +199,10 @@ def obloha(material):
     dil = unreal.get_default_object(lampa.generated_class()).get_component_by_class(unreal.SpotLightComponent)
     # SpotLight je v Unrealu sám od sebe otočený dolů a k tomu by se přičetl i sklon z LNatoceni. Lampy by pak svítily vodorovně do zdí.
     s.nastav(dil, dict(relative_rotation=unreal.Rotator(0, 0, 0), mobility=unreal.ComponentMobility.MOVABLE, intensity_units=unreal.LightUnits.CANDELAS, source_radius=9.0, cast_shadows=True, visible=False))
-    s.T.compile_blueprint(lampa)
+    s.promenne(lampa, Prah="Float")
+    unreal.BlueprintEditorLibrary.set_blueprint_variable_instance_editable(lampa, "Prah", True)
+    mpc = "{0}.{1}".format(s.denni_doba.CESTA, s.denni_doba.JMENO)
+    s.zapis_text(lampa, LAMPA % dict(M="KismetMathLibrary.", mpc=mpc, hlida="{} {}".format(*HLIDA)))
     s.uloz(lampa)
 
     bp = s.blueprint(CIL, "BP_Obloha", unreal.Actor)
@@ -215,12 +217,11 @@ def obloha(material):
                          weighted_blendables=unreal.WeightedBlendables(array=[unreal.WeightedBlendable(weight=1.0, object=material)])))
     oko.set_editor_property("settings", volby)
 
-    s.promenne(bp, Cas="Float", Slunce="DirectionalLight Object Reference", HodinyDo="Float", VyskaSlunce="Float", Sviti="Integer", AutaSviti="Boolean",
-               Lampy="Array of SpotLight Object Reference", LDruh="Array of Integer", LMisto="Array of Vector Structure", LNatoceni="Array of Rotator Structure", DKandel="Array of Float",
-               DBarva="Array of LinearColor Structure", DDosah="Array of Float", DUhel="Array of Float", OknaPodle="Array of Float", VylohyPodle="Array of Float")
+    s.promenne(bp, Cas="Float", Slunce="DirectionalLight Object Reference", HodinyDo="Float", VyskaSlunce="Float", Rozsviceno="Float", AutaSviti="Boolean",
+               OknaPodle="Array of Float", VylohyPodle="Array of Float")
     unreal.BlueprintEditorLibrary.set_blueprint_variable_instance_editable(bp, "Cas", True)
     hlavy = {"smer": '(params (Hodina :type Float) (Sklon :type Float)) (returns (Vysledek :type "Vector Structure"))',
-             "podle": '(params (Hodnoty :type "Array of Float")) (returns (Vysledek :type Float))', "obloha": "(params)", "prepniLampy": "(params)"}
+             "podle": '(params (Hodnoty :type "Array of Float")) (returns (Vysledek :type Float))', "obloha": "(params)", "prepniLampy": "(params (Dt :type Float))"}
     s.funkce(bp, hlavy)
     s.zapis_text(bp, "\n".join("(fn `{}` {})".format(*p) for p in hlavy.items()))
     auto = s.nacti(s.HRA + "/Provoz/BP_AutoProvoz")
@@ -228,30 +229,52 @@ def obloha(material):
         raise s.Chyba("Auta v provozu ještě nemají světla. Nejdřív spusť doprava.py.")
     f = math.radians(SIRKA)
     s.zapis_text(bp, LOGIKA % dict(
-        M="KismetMathLibrary.", lampa=lampa.generated_class().get_path_name(), auto=auto.generated_class().get_path_name(), auto_bp=auto.get_path_name().split(".")[0],
-        mpc="{0}.{1}".format(s.denni_doba.CESTA, s.denni_doba.JMENO), rychle=RYCHLE, tempo=round(24.0 / (DEN_MINUT * 60.0), 7), poledne=POLEDNE, najednou=NAJEDNOU, mesic=MESIC, sero="{} {}".format(*SERO),
+        M="KismetMathLibrary.", auto=auto.generated_class().get_path_name(), auto_bp=auto.get_path_name().split(".")[0],
+        mpc=mpc, rychle=RYCHLE, tempo=round(24.0 / (DEN_MINUT * 60.0), 7), poledne=POLEDNE, rozsviceni=round(1.0 / ROZSVICENI, 4), mesic=MESIC, sero="{} {}".format(*SERO),
         sinf=round(math.sin(f), 6), cosf=round(math.cos(f), 6), sklon_slunce=SKLON_SLUNCE, sklon_mesice=SKLON_MESICE))
-
-    mista, svetla, barvy = lampy()
-    s.nastav(unreal.get_default_object(bp.generated_class()), dict(
-        Cas=ZACATEK, OknaPodle=OKNA, VylohyPodle=VYLOHY, LDruh=[m[0] for m in mista], LMisto=[unreal.Vector(*[v * 100 for v in m[1]]) for m in mista],
-        LNatoceni=[unreal.Rotator(roll=0, pitch=m[2], yaw=m[3]) for m in mista], DKandel=[float(sv["kandel"]) for sv in svetla], DDosah=[sv["dosah"] * 100.0 for sv in svetla],
-        DUhel=[float(sv["uhel"]) for sv in svetla], DBarva=[unreal.LinearColor(*[(x / 255.0) ** 2.2 for x in b], 1) for b in barvy]))
-    zapis("Veřejné osvětlení: {} lamp, {} druhů.".format(len(mista), len(svetla)))
-    return s.uloz(bp), len(mista)
+    unreal.BlueprintEditorLibrary.remove_unused_variables(bp)          # dřív si místa lamp pamatovala obloha
+    s.nastav(unreal.get_default_object(bp.generated_class()), dict(Cas=ZACATEK, OknaPodle=OKNA, VylohyPodle=VYLOHY))
+    return s.uloz(bp), lampa
 
 
-def do_mapy(bp, pocet):
-    herci = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+def postav_lampy(nazev, lampa, druhy):
+    """V otevřené úrovni čtverce vymění světla lamp za nová. Vrátí jejich počet."""
+    herci, nahoda = unreal.get_editor_subsystem(unreal.EditorActorSubsystem), random.Random(nazev)
+    stare = [h for h in herci.get_all_level_actors() if h.get_class().get_path_name().startswith(CIL + "/")]
+    if stare:
+        herci.destroy_actors(stare)
+    mista = lampy(nazev, druhy)
+    for i, (sv, misto, natoceni) in enumerate(mista):
+        h = herci.spawn_actor_from_class(lampa.generated_class(), misto, natoceni)
+        if not h:
+            raise s.Chyba("Do čtverce {} se nepodařilo dát světla lamp.".format(nazev))
+        dil = h.get_component_by_class(unreal.SpotLightComponent)
+        dil.set_intensity(float(sv["kandel"]))
+        dil.set_light_color(unreal.LinearColor(*[(x / 255.0) ** 2.2 for x in sv["barva"]], 1), True)
+        dil.set_attenuation_radius(sv["dosah"] * 100.0)
+        dil.set_outer_cone_angle(float(sv["uhel"]))
+        dil.set_inner_cone_angle(sv["uhel"] * 0.4)
+        h.set_editor_property("Prah", nahoda.uniform(0.0, 0.97))        # aby se lampy večer nerozsvěcely po ulicích jako domino
+        h.set_actor_label("Svetlo lampy {}".format(i))
+        h.set_folder_path("GrandTour/Svetlo/Lampy")
+        h.set_editor_property("tags", [ZNACKA])
+    return len(mista)
+
+
+def do_mapy(bp, lampa):
+    herci, druhy, vse, pocet = unreal.get_editor_subsystem(unreal.EditorActorSubsystem), druhy_lamp(), ctverce.seznam(), 0
+    for nazev in vse[1:]:
+        s.otevri_mapu(ctverce.uroven(nazev))
+        pocet += postav_lampy(nazev, lampa, druhy)
+        s.uloz_mapu()
     s.otevri_mapu()
-    for h in herci.get_all_level_actors():
-        if h.get_class().get_path_name().startswith(CIL + "/"):
-            herci.destroy_actor(h)
+    pocet += postav_lampy(vse[0], lampa, druhy)
+    zapis("Veřejné osvětlení: {} lamp v {} čtvercích, {} druhů.".format(pocet, len(vse), len(druhy)))
     if not any(isinstance(h, unreal.DirectionalLight) for h in herci.get_all_level_actors()):
         raise s.Chyba("V mapě není slunce. Nejdřív spusť importuj.py.")
     h = herci.spawn_actor_from_class(bp.generated_class(), unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
-    if not h or len(h.get_editor_property("LMisto")) != pocet:
-        raise s.Chyba("Den a noc se nepodařilo dát do mapy i s místy lamp.")
+    if not h:
+        raise s.Chyba("Den a noc se nepodařilo dát do mapy.")
     h.set_actor_label(JMENO_V_MAPE)
     h.set_folder_path("GrandTour/Svetlo")
     s.uloz_mapu()

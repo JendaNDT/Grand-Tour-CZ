@@ -148,7 +148,97 @@ def _stani(uhel):
     return f
 
 
-SYMBOLY = {"KOLO": _kolo, "CHODEC": _chodec, "OA": _auto, "NA": _nakladni, "BUS": _bus, "TBUS": _trolejbus, "TRAM": _tramvaj, "MOTORKA": _motorka,
+def _traktor(p, b, pod):
+    p.mnohouhelnik([(.08, .16), (.46, .16), (.50, .44), (.90, .44), (.90, .68), (.08, .68)], b)
+    p.mnohouhelnik([(.14, .22), (.40, .22), (.43, .44), (.14, .44)], pod)
+    p.cara([(.74, .44), (.74, .24)], .05, b)
+    for x, y, r in ((.27, .68, .22), (.80, .76, .13)):
+        p.kruh((x, y), r + .03, pod)
+        p.kruh((x, y), r, b)
+        p.kruh((x, y), r * .4, pod)
+
+
+def _jelen(p, b, _):
+    p.mnohouhelnik([(.10, .52), (.20, .42), (.52, .44), (.66, .30), (.68, .20), (.84, .26), (.90, .32), (.78, .34), (.70, .56), (.56, .64), (.30, .62), (.16, .62)], b)
+    for cara in ([(.60, .60), (.76, .66), (.92, .60)], [(.62, .58), (.72, .76), (.86, .78)], [(.18, .58), (.10, .74), (.02, .90)], [(.24, .60), (.22, .76), (.14, .92)]):
+        p.cara(cara, .045, b)
+    for cara in ([(.70, .22), (.62, .10), (.64, .0)], [(.63, .11), (.54, .08)], [(.72, .22), (.76, .10), (.86, .04)], [(.76, .11), (.74, .02)]):
+        p.cara(cara, .03, b)
+
+
+def _kun(p, b, _):
+    p.mnohouhelnik([(.12, .44), (.56, .42), (.70, .24), (.80, .22), (.96, .36), (.92, .44), (.80, .40), (.72, .60), (.56, .66), (.26, .64), (.14, .62)], b)
+    for cara in ([(.64, .60), (.72, .76), (.70, .95)], [(.58, .60), (.50, .78), (.56, .95)], [(.20, .58), (.24, .78), (.18, .95)], [(.26, .60), (.34, .78), (.30, .95)], [(.13, .46), (.04, .58), (.05, .74)]):
+        p.cara(cara, .06, b)
+    p.kruh((.44, .07), .065, b)
+    p.cara([(.42, .17), (.40, .42)], .12, b)
+    p.cara([(.42, .42), (.52, .60)], .07, b)
+    p.cara([(.44, .20), (.64, .32)], .05, b)
+
+
+def _postel(p, b, _):
+    p.cara([(.06, .26), (.06, .80)], .06, b)
+    p.cara([(.94, .54), (.94, .80)], .06, b)
+    p.obdelnik(.06, .56, .94, .68, b)
+    p.kruh((.20, .45), .075, b)
+    p.mnohouhelnik([(.31, .40), (.84, .44), (.90, .54), (.31, .54)], b)
+
+
+def _nemocnice(p, b, pod):
+    _postel(p, b, pod)
+    _krizek(p, CERVENA, pod, .62, .20, .16)
+
+
+def _krizek(p, b, _, x=.5, y=.5, r=.36):
+    p.obdelnik(x - r, y - r / 3, x + r, y + r / 3, b)
+    p.obdelnik(x - r / 3, y - r, x + r / 3, y + r, b)
+
+
+def _cerpadlo(p, b, pod):
+    p.obdelnik(.20, .12, .62, .90, b)
+    p.obdelnik(.27, .20, .55, .42, pod)
+    p.cara([(.62, .30), (.76, .40), (.76, .74), (.86, .74), (.86, .34), (.74, .22)], .05, b)
+
+
+def _klic(p, b, pod):
+    p.cara([(.30, .74), (.68, .32)], .13, b)
+    for (x, y), s in (((.74, .25), (.86, .12)), ((.24, .80), (.13, .92))):
+        p.kruh((x, y), .15, b)
+        p.cara([(x, y), s], .11, pod)
+
+
+def _pribor(p, b, _):
+    for x in (.22, .30, .38):
+        p.cara([(x, .10), (x, .34)], .035, b)
+    p.cara([(.22, .34), (.38, .34)], .05, b)
+    p.cara([(.30, .34), (.30, .90)], .07, b)
+    p.mnohouhelnik([(.64, .08), (.76, .18), (.76, .52), (.64, .52)], b)
+    p.cara([(.70, .50), (.70, .90)], .07, b)
+
+
+def _salek(p, b, _):
+    p.mnohouhelnik([(.18, .40), (.68, .40), (.62, .78), (.24, .78)], b)
+    p.kruznice((.72, .54), .11, .05, b)
+    p.cara([(.12, .88), (.76, .88)], .05, b)
+    for x in (.34, .50):
+        p.cara([(x, .30), (x + .04, .21), (x, .12)], .035, b)
+
+
+def _privez(p, b, pod):
+    p.mnohouhelnik([(.08, .30), (.16, .24), (.78, .24), (.86, .36), (.86, .68), (.08, .68)], b)
+    p.mnohouhelnik([(.18, .34), (.44, .34), (.44, .50), (.18, .50)], pod)
+    p.cara([(.84, .66), (.98, .66)], .05, b)
+    p.kruh((.44, .70), .13, pod)
+    p.kruh((.44, .70), .10, b)
+
+
+def _stan(p, b, pod):
+    p.mnohouhelnik([(.50, .16), (.94, .84), (.06, .84)], b)
+    p.mnohouhelnik([(.50, .46), (.66, .84), (.34, .84)], pod)
+
+
+SYMBOLY = {"TRAKTOR": _traktor, "ZVĚŘ": _jelen, "KŮŇ": _kun, "POSTEL": _postel, "NEMOCNICE": _nemocnice, "KŘÍŽEK": lambda p, b, pod: _krizek(p, CERVENA, pod), "ČERPADLO": _cerpadlo,
+           "KLÍČ": _klic, "PŘÍBOR": _pribor, "ŠÁLEK": _salek, "PŘÍVĚS": _privez, "STAN": _stan, "KOLO": _kolo, "CHODEC": _chodec, "OA": _auto, "NA": _nakladni, "BUS": _bus, "TBUS": _trolejbus, "TRAM": _tramvaj, "MOTORKA": _motorka,
            "01": _vozik, "PIVOVAR": _pivo, "ŠIPKA ROVNĚ": _rovne, "KOLMÉ STÁNÍ": _stani(0), "ŠIKMÉ STÁNÍ": _stani(35), "PODÉLNÉ STÁNÍ": _stani(90)}
 
 
@@ -161,6 +251,9 @@ class Platno:
         self.sirka, self.vyska, self.hustota = sirka, vyska, hustota
         self.o = Image.new("RGB", (max(round(sirka * hustota), 4) * VZOREK, max(round(vyska * hustota), 4) * VZOREK), barva)
         self.d, self.m, self.x0, self.y0, self.k = ImageDraw.Draw(self.o), hustota * VZOREK, 0.0, 0.0, 1.0
+
+    def __getstate__(self):
+        return {k: v for k, v in self.__dict__.items() if k not in ("o", "d")}        # hotová značka je už ve společném obrázku
 
     def _b(self, bod):
         return ((self.x0 + bod[0] * self.k) * self.m, (self.y0 + bod[1] * self.k) * self.m)
@@ -286,7 +379,16 @@ class Znacka(Platno):
             return [(.02, 0), (w - .02, 0), (w, .03), (w / 2 + .02, h), (w / 2 - .02, h), (0, .03)]
         if self.tvar == "kosoctverec":
             return [(w / 2, 0), (w, h / 2), (w / 2, h), (0, h / 2)]
+        if self.tvar == "kriz":                                             # dvě zkřížená ramena, každé je samostatný obdélník
+            a, b = .11 * w, .19 * h
+            return [(a, 0), (w, h - b), (w - a, h), (0, b), (w - a, 0), (w, b), (a, h), (0, h - b)]
         return [(0, 0), (w, 0), (w, h), (0, h)]
+
+    def trojuhelniky(self):
+        if self.tvar == "kriz":
+            return np.array([(0, 1, 2), (0, 2, 3), (4, 5, 6), (4, 6, 7)])
+        n = len(self.obrys())
+        return np.column_stack([np.zeros(n - 2, int), np.arange(1, n - 1), np.arange(2, n)])
 
     def obrazek(self):
         return self.o.resize((self.o.width // VZOREK, self.o.height // VZOREK), Image.LANCZOS)
@@ -672,6 +774,384 @@ def _delka(text):
     return z
 
 
+def _navest(w, h, *kam, barva=MODRA):
+    """Návěst před křižovatkou: kudy se jede. Co je na skutečné tabuli napsané, data neříkají, proto je bez názvů."""
+    z = _deska(w, h, barva, hustota=HUSTOTA_TABULI)
+    x, t = w / 2, .085
+    if "rovne" in kam:
+        _sipka(z, (x, h - .15), (x, .14), t, BILA)
+    else:
+        z.cara([(x, h - .18), (x, h * .5)], t, BILA)
+    for k in kam:
+        if k != "rovne":
+            q = 1 if k == "vpravo" else -1
+            _sipka(z, (x, h * .5), (x + q * (w / 2 - .14), h * .5), t, BILA)
+    return z
+
+
+def _jen_sipka(barva, pismo, smer, kolo=False):
+    """Směrová tabulka, u které data město nebo ulici neříkají."""
+    z = _deska(.62, .28, barva, pismo)
+    x = .47 if smer != "vlevo" else .15
+    kam = {"rovne": (0, -1), "vlevo": (-1, 0), "vpravo": (1, 0)}.get(smer)
+    if kam:
+        _sipka(z, (x - kam[0] * .09, .14 - kam[1] * .09), (x + kam[0] * .09, .14 + kam[1] * .09), .045, pismo)
+    if kolo:
+        z.symbol("KOLO", .06 if smer != "vlevo" else .31, .015, .25, pismo, barva)
+    return z
+
+
+def _uzsi(z):
+    z.cara([(.33, .55), (.33, .42), (.36, .34), (.36, .27)], .03, CERNA)
+    z.cara([(.47, .55), (.47, .42), (.44, .34), (.44, .27)], .03, CERNA)
+
+
+def _hrby(z):
+    z.mnohouhelnik([(.22, .56), (.24, .52), (.30, .47), (.36, .50), (.40, .53), (.44, .50), (.50, .47), (.56, .52), (.58, .56)], CERNA)
+
+
+def _zatacka(z):
+    z.cara([(.37, .56), (.37, .44), (.42, .38)], .05, CERNA)
+    _sipka(z, (.41, .39), (.47, .28), .05, CERNA)
+
+
+def _svetla(z):
+    z.obdelnik(.35, .26, .45, .58, CERNA)
+    for y, b in ((.31, CERVENA), (.42, ZLUTA), (.53, ZELENA)):
+        z.kruh((.40, y), .038, b)
+
+
+def _deti(z):
+    z.symbol("CHODEC", .25, .33, .22, CERNA, BILA)
+    z.symbol("CHODEC", .37, .29, .26, CERNA, BILA)
+
+
+def _pred_prechodem(z):
+    z.symbol("CHODEC", .28, .26, .24, CERNA, BILA)
+    for i in range(5):
+        z.obdelnik(.24 + i * .068, .53, .275 + i * .068, .575, CERNA)
+
+
+def _protijedouci(muze):
+    """P7: přednost mají protijedoucí, P8: přednost před protijedoucími."""
+    z = _deska(.50, .50) if muze else _zakaz()
+    s = .25 if muze else D / 2
+    _sipka(z, (s + .08, s + .16), (s + .08, s - .16), .06, BILA if muze else CERVENA)
+    _sipka(z, (s - .08, s - .16), (s - .08, s + .16), .06, CERVENA if muze else CERNA)
+    return z
+
+
+def _predjizdeni():
+    z = _zakaz()
+    z.symbol("OA", .10, .19, .21, CERVENA, BILA)
+    z.symbol("OA", .30, .19, .21, CERNA, BILA)
+    return z
+
+
+def _prejezd_kol():
+    z = _deska(.50, .50)
+    z.mnohouhelnik([(.25, .05), (.46, .43), (.04, .43)], BILA)
+    z.symbol("KOLO", .145, .17, .21, CERNA, BILA)
+    return z
+
+
+def _sluzba(symbol=None, napis=None, text=None):
+    """Služby u silnice: bílý čtverec se symbolem, pod ním případně text."""
+    z = _deska(.50, .70)
+    z.obdelnik(.055, .055, .445, .445, BILA)
+    if symbol:
+        for i, s in enumerate(symbol):
+            v = .32 if len(symbol) == 1 else .19
+            z.symbol(s, .25 - v / 2, .25 - v / 2 + (i - (len(symbol) - 1) / 2) * .18, v, CERNA, BILA)
+    if napis:
+        z.text(.07, .07, .43, .43, napis, CERNA, .30 if len(napis) == 1 else .13)
+    if text:
+        z.text(.03, .47, .47, .67, text, BILA, .10, MODRA)
+    return z
+
+
+def _skrtni(z, barva=CERVENA):
+    """Konec platnosti: šikmý pruh přes celou tabuli."""
+    z.cara([(.05, z.vyska - .05), (z.sirka - .05, .05)], .05, barva)
+    return z
+
+
+def _obec(text, konec=False):
+    z = _deska(max(1.0, .30 + .13 * len(text)), .50 if len(text) < 12 else .60, BILA, CERNA, hustota=HUSTOTA_TABULI)
+    z.text(.07, .06, z.sirka - .07, z.vyska - .06, text, CERNA, .24)
+    return _skrtni(z) if konec else z
+
+
+def _konec(kresba=None):
+    """Kulatá značka, která něco ruší: bez červeného kraje, šedá, s černými pruhy."""
+    z = Znacka("kruh", D, D, CERNA)
+    z.kruh((D / 2, D / 2), D / 2 - .010, BILA)
+    if kresba:
+        kresba(z)
+    for q in (-.05, -.025, 0, .025, .05):
+        z.cara([(.13 + q, D - .13 + q), (D - .13 + q, .13 + q)], .010, CERNA)
+    return z
+
+
+def _otaceni():
+    z = _zakaz()
+    z.cara([(.37, .44), (.37, .25)], .05, CERNA)
+    z.oblouk((.30, .25), .07, 180, 360, .05, CERNA)
+    _sipka(z, (.23, .24), (.23, .45), .05, CERNA)
+    z.cara([(.13, .13), (D - .13, D - .13)], .045, CERVENA)
+    return z
+
+
+def _sirka_vozidla(text):
+    z = _zakaz(text=text)
+    z.mnohouhelnik([(.08, .25), (.08, .35), (.13, .30)], CERNA)
+    z.mnohouhelnik([(D - .08, .25), (D - .08, .35), (D - .13, .30)], CERNA)
+    return z
+
+
+def _voda_a_naklad():
+    z = _zakaz(["NA"])
+    for y in (.42, .46):
+        z.cara([(.17 + .026 * i, y + (.010 if i % 2 else -.010)) for i in range(11)], .020, MODRA)
+    return z
+
+
+def _zastav(text):
+    z = _zakaz()
+    z.obdelnik(.09, .285, D - .09, .315, CERNA)
+    horni, _, dolni = text.partition(" ")
+    z.text(.13, .13, D - .13, .28, horni, CERNA, .11)
+    z.text(.13, .32, D - .13, .47, dolni, CERNA, .11)
+    return z
+
+
+def _dvojita_zatacka(vpravo):
+    q = 1 if vpravo else -1
+    return lambda z: (z.cara([(.40, .58), (.40, .50), (.40 + q * .07, .44), (.40 + q * .07, .40), (.40, .34)], .045, CERNA), _sipka(z, (.40 + q * .01, .35), (.40 - q * .02, .22), .045, CERNA))
+
+
+def _kruhovy_objezd(z):
+    for u in (0, 120, 240):
+        z.oblouk((.40, .44), .10, u + 10, u + 88, .035, CERNA)
+        a = math.radians(u + 88)
+        b = np.array([.40 + .10 * math.cos(a), .44 + .10 * math.sin(a)])
+        _sipka(z, b, b + .062 * np.array([-math.sin(a + .3), math.cos(a + .3)]), .032, CERNA, 2.8)
+
+
+def _smyk(z):
+    z.symbol("OA", .30, .24, .20, CERNA, BILA)
+    for x in (.34, .43):
+        z.cara([(x, .42), (x + .035, .46), (x - .02, .51), (x + .02, .57)], .018, CERNA)
+
+
+def _vitr(z):
+    z.cara([(.27, .58), (.27, .28)], .022, CERNA)
+    z.mnohouhelnik([(.28, .27), (.54, .33), (.54, .39), (.28, .41)], CERNA)
+    for x in (.36, .45):
+        z.obdelnik(x, .26, x + .025, .42, BILA)
+
+
+def _kameni(z):
+    z.obdelnik(.20, .555, .60, .575, CERNA)
+    for x, y, r in ((.29, .52, .030), (.36, .50, .045), (.45, .52, .032), (.51, .525, .025), (.41, .42, .034), (.33, .43, .022)):
+        z.kruh((x, y), r, CERNA)
+
+
+def _krajnice(z):
+    z.symbol("OA", .27, .26, .24, CERNA, BILA)
+    z.obdelnik(.20, .535, .42, .575, CERNA)
+    for i in range(5):
+        z.kruh((.45 + .035 * i, .555 + (.008 if i % 2 else -.006)), .013, CERNA)
+
+
+def _zavory(z):
+    for x in (.27, .35, .43, .51):
+        z.obdelnik(x, .36, x + .025, .57, CERNA)
+    for y in (.41, .50):
+        z.obdelnik(.235, y, .565, y + .022, CERNA)
+
+
+def _lokomotiva(z):
+    z.obdelnik(.25, .40, .47, .50, CERNA)
+    z.obdelnik(.44, .32, .55, .50, CERNA)
+    z.obdelnik(.47, .35, .52, .41, BILA)
+    z.mnohouhelnik([(.28, .31), (.34, .31), (.325, .40), (.295, .40)], CERNA)
+    for x, r in ((.29, .030), (.37, .030), (.49, .038)):
+        z.kruh((x, .53), r, CERNA)
+
+
+def _navestni_deska(pruhu):
+    z = _deska(.30, 1.0, BILA, CERNA)
+    for i in range(pruhu):
+        y = .32 + .20 * i
+        z.mnohouhelnik([(.012, y + .14), (.288, y), (.288, y + .09), (.012, y + .23)], CERVENA)
+    return z
+
+
+def _ondrejsky_kriz():
+    z = Znacka("kriz", 1.10, .60, CERVENA)
+    w, h = z.sirka, z.vyska
+    for (x0, y0), (x1, y1) in (((.06, .057), (w - .06, h - .057)), ((w - .06, .057), (.06, h - .057))):
+        z.cara([(x0 + (x1 - x0) * .14, y0 + (y1 - y0) * .14), (x1 - (x1 - x0) * .14, y1 - (y1 - y0) * .14)], .062, BILA)
+    return z
+
+
+def _vedlejsi_silnice(z):
+    _sipka(z, (.40, .59), (.40, .24), .062, CERNA, 2.2)
+    z.obdelnik(.27, .435, .53, .465, CERNA)
+
+
+def _prednost_tramvaji():
+    z = _prednost()
+    z.symbol("TRAM", .285, .09, .23, CERNA, BILA)
+    return z
+
+
+def _sipky_desky(vlevo):
+    z = Znacka("obdelnik", .25, 1.0, CERVENA)
+    for i in range(3):
+        y, x = .17 + .33 * i, lambda q: .125 + (-q if vlevo else q)                         # noqa: E731
+        z.mnohouhelnik([(x(-.085), y - .11), (x(-.02), y - .11), (x(.085), y), (x(-.02), y + .11), (x(-.085), y + .11), (x(.02), y)], BILA)
+    return z
+
+
+def _pruhy(*kam):
+    """Uspořádání jízdních pruhů: každý pruh jedna šipka."""
+    z = _deska(.16 + .24 * len(kam), .75)
+    for i, k in enumerate(kam):
+        x = .20 + .24 * i
+        _sipka(z, *(((x, .66), (x, .10)) if k else ((x, .10), (x, .66))), .055, BILA)
+        if i:
+            for y in (.10, .32, .54):
+                z.obdelnik(x - .125, y, x - .115, y + .12, BILA)
+    return z
+
+
+def _pocet_pruhu(pribyva):
+    z = _deska(.75, .75)
+    _sipka(z, (.24, .66), (.24, .10), .06, BILA)
+    if pribyva:
+        z.cara([(.24, .58), (.24, .50), (.50, .36)], .06, BILA)
+        _sipka(z, (.50, .38), (.50, .10), .06, BILA)
+    else:
+        z.cara([(.52, .66), (.52, .46), (.28, .30)], .06, BILA)
+    return z
+
+
+def _vyhrazeny_pruh():
+    z = _deska(.75, .75)
+    z.symbol("BUS", .37, .10, .28, BILA, MODRA)
+    _sipka(z, (.51, .66), (.51, .40), .05, BILA)
+    _sipka(z, (.19, .66), (.19, .10), .06, BILA)
+    for y in (.10, .32, .54):
+        z.obdelnik(.335, y, .345, y + .12, BILA)
+    return z
+
+
+def _omezeni_v_pruhu():
+    z = _pruhy(1, 1)
+    z.vloz(_zakaz(), .33, .28, .22)
+    return z
+
+
+def _podel_tramvaje():
+    z = _deska(.50, .50)
+    z.symbol("TRAM", .20, .07, .28, BILA, MODRA)
+    z.cara([(.33, .44), (.14, .44), (.10, .38)], .035, BILA)
+    _sipka(z, (.10, .40), (.10, .08), .035, BILA)
+    return z
+
+
+def _z_tramvajoveho_pasu():
+    z = _deska(.50, .50)
+    z.symbol("BUS", .08, .06, .24, BILA, MODRA)
+    z.cara([(.16, .44), (.16, .38), (.30, .30)], .035, BILA)
+    _sipka(z, (.29, .305), (.43, .22), .035, BILA)
+    return z
+
+
+def _okruh():
+    z = _deska(.50, .50)
+    z.kruznice((.25, .25), .15, .04, BILA)
+    z.kruh((.25, .25), .05, BILA)
+    return z
+
+
+def _jednosmerny_provoz():
+    z = _deska(.75, .30)
+    _sipka(z, (.08, .15), (.67, .15), .07, BILA)
+    return z
+
+
+def _mereni_rychlosti(text=None):
+    z = _deska(.75, .75)
+    z.obdelnik(.21, .10, .47, .27, BILA)
+    z.mnohouhelnik([(.48, .16), (.58, .11), (.58, .26), (.48, .21)], BILA)
+    z.kruh((.30, .185), .045, MODRA)
+    z.cara([(.33, .28), (.26, .38)], .022, BILA)
+    z.cara([(.35, .28), (.42, .38)], .022, BILA)
+    z.text(.04, .41, .71, .71, text or "MĚŘENÍ RYCHLOSTI", BILA, .11, MODRA)
+    return z
+
+
+def _dalnice():
+    z = _deska(.75, .75, ZELENA)
+    z.mnohouhelnik([(.31, .15), (.36, .15), (.33, .62), (.17, .62)], BILA)
+    z.mnohouhelnik([(.39, .15), (.44, .15), (.58, .62), (.42, .62)], BILA)
+    z.obdelnik(.14, .28, .61, .35, BILA)
+    return z
+
+
+def _pro_motorova():
+    z = _deska(.75, .75)
+    z.mnohouhelnik([(.22, .20), (.53, .20), (.60, .38), (.62, .42), (.62, .58), (.13, .58), (.13, .42), (.15, .38)], BILA)
+    z.mnohouhelnik([(.25, .24), (.50, .24), (.55, .37), (.20, .37)], MODRA)
+    for x in (.21, .54):
+        z.kruh((x, .47), .035, MODRA)
+        z.obdelnik(x - .045, .56, x + .045, .65, BILA)
+    return z
+
+
+def _sdilena():
+    z = _deska(.75, .75)
+    z.symbol("CHODEC", .08, .08, .32, BILA, MODRA)
+    z.symbol("KOLO", .38, .10, .30, BILA, MODRA)
+    z.symbol("OA", .23, .38, .32, BILA, MODRA)
+    return z
+
+
+def _dve_krizovatky(z):
+    z.cara([(.25, .46), (.25, .04)], .055, CERNA)
+    z.cara([(.07, .33), (.25, .33)], .022, CERNA)
+    z.cara([(.25, .16), (.43, .16)], .022, CERNA)
+
+
+def _dest(z):
+    for x, y, r in ((.18, .11, .05), (.25, .08, .06), (.32, .11, .05)):
+        z.kruh((x, y), r, CERNA)
+    z.obdelnik(.18, .10, .32, .16, CERNA)
+    for x in (.18, .25, .32):
+        z.cara([(x, .19), (x - .02, .26)], .014, CERNA)
+
+
+def _poplatek(mytne, plati):
+    def f(z):
+        if mytne:
+            z.symbol("NA", .06, .02, .24, CERNA, BILA)
+        else:
+            z.obdelnik(.09, .06, .25, .24, CERNA)
+            z.text(.10, .07, .24, .23, "D", BILA, .12, CERNA)
+        z.text(.30, .05, .46, .25, "Kč", CERNA, .12)
+        if not plati:
+            z.cara([(.06, .27), (.44, .03)], .025, CERVENA)
+    return f
+
+
+def _kolo_jednim_smerem(z):
+    z.symbol("KOLO", .06, .02, .26, CERNA, BILA)
+    _sipka(z, (.40, .26), (.40, .05), .03, CERNA)
+
+
 SMER = {"a": "rovne", "b": "vlevo", "c": "vpravo"}
 
 
@@ -703,7 +1183,39 @@ def nakresli(kod, text=None):
         "E8a": lambda: _dodatkova(kresba=_usek(True, False), h=.30), "E8b": lambda: _dodatkova(kresba=_usek(True, True), h=.30),
         "E8c": lambda: _dodatkova(kresba=_usek(False, True), h=.30),
         "E12a": lambda: _dodatkova(kresba=_kolo_obousmerne, h=.30), "E12b": lambda: _dodatkova(kresba=_kolo_obousmerne, h=.30),
-        "Z3": _vodici, "Z4a": lambda: _smerovaci(False), "Z4b": lambda: _smerovaci(True), "Z4c": lambda: _smerovaci(True),
+        "A1a": lambda: _vystraha(_zatacka), "A6a": lambda: _vystraha(_uzsi), "A6b": lambda: _vystraha(_uzsi), "A7a": lambda: _vystraha(_hrby), "A7b": lambda: _vystraha(_hrby),
+        "A10": lambda: _vystraha(_svetla), "A11": lambda: _vystraha(_pred_prechodem), "A12a": lambda: _vystraha(lambda z: z.symbol("CHODEC", .27, .28, .27, CERNA, BILA)),
+        "A12b": lambda: _vystraha(_deti), "A22": lambda: _vystraha(lambda z: z.text(.25, .22, .55, .62, "!", CERNA, .36)),
+        "A25": lambda: _vystraha(lambda z: z.symbol("TRAM", .27, .28, .27, CERNA, BILA)),
+        "B21a": _predjizdeni, "P7": lambda: _protijedouci(False), "P8": lambda: _protijedouci(True), "IP7": _prejezd_kol,
+        "IS6b": lambda: _navest(1.5, 1.2, "rovne", "vpravo"), "IS6e": lambda: _navest(1.8, 1.4, "vlevo", "rovne"), "IS6f": lambda: _navest(1.8, 1.4, "rovne", "vpravo"),
+        "IS6g": lambda: _navest(1.8, 1.4, "rovne"), "IS7a": lambda: _navest(1.5, 1.2, "vpravo"),
+        **{f"IS9{x}": lambda: _navest(1.6, 1.4, "vlevo", "rovne", "vpravo") for x in "abcde"},
+        "Z3": _vodici, "Z4e": lambda: _sipky_desky(False), "Z4a": lambda: _smerovaci(False), "Z4b": lambda: _smerovaci(True), "Z4c": lambda: _smerovaci(True),
+        "Z4d": lambda: _sipky_desky(True), "Z5a": lambda: _smerovaci(False), "Z5b": lambda: _smerovaci(True),
+        "A1b": lambda: _vystraha(lambda z: (z.cara([(.43, .56), (.43, .44), (.38, .38)], .05, CERNA), _sipka(z, (.39, .39), (.33, .28), .05, CERNA))),
+        "A2a": lambda: _vystraha(_dvojita_zatacka(True)), "A2b": lambda: _vystraha(_dvojita_zatacka(False)),
+        "A3": lambda: _vystraha(lambda z: (z.cara([(.32, .34), (.48, .54)], .05, CERNA), z.cara([(.48, .34), (.32, .54)], .05, CERNA))),
+        "A4": lambda: _vystraha(_kruhovy_objezd), "A8": lambda: _vystraha(_smyk), "A14": lambda: _vystraha(lambda z: z.symbol("ZVĚŘ", .25, .27, .30, CERNA, BILA)),
+        "A16": lambda: _vystraha(_vitr), "A18": lambda: _vystraha(_kameni), "A28": lambda: _vystraha(_krajnice), "A29": lambda: _vystraha(_zavory), "A30": lambda: _vystraha(_lokomotiva),
+        "A31a": lambda: _navestni_deska(3), "A31b": lambda: _navestni_deska(2), "A31c": lambda: _navestni_deska(1), "A32a": _ondrejsky_kriz, "A32b": _ondrejsky_kriz,
+        "B5": lambda: _zakaz(["BUS"]), "B6": lambda: _zakaz(["TRAKTOR"]), "B7": lambda: _zakaz(["MOTORKA"]), "B19": _voda_a_naklad, "B25": _otaceni, "B26": _konec,
+        "B31": lambda: _zakaz(["KŮŇ"]),
+        "C3a": lambda: _prikaz(lambda z: _sipka(z, (.11, D / 2), (D - .11, D / 2), .085, BILA)), "C3b": lambda: _prikaz(lambda z: _sipka(z, (D - .11, D / 2), (.11, D / 2), .085, BILA)),
+        "C7b": lambda: _prikaz(_stezka("CHODEC"), True), "P1": lambda: _vystraha(_vedlejsi_silnice), "P5": _prednost_tramvaji,
+        "IP1": _okruh, "IP1a": _okruh, "IP4a": _jednosmerny_provoz, "IP11f": lambda: _parkoviste(_symbol_dole("KOLMÉ STÁNÍ")), "IP13d": lambda: _parkoviste(text="P+R"),
+        "IP16": lambda: _pruhy(0, 1, 1), "IP17": lambda: _pruhy(0, 1, 1), "IP18a": lambda: _pocet_pruhu(True), "IP18b": lambda: _pocet_pruhu(False),
+        "IP20a": _vyhrazeny_pruh, "IP20b": lambda: _skrtni(_vyhrazeny_pruh()), "IP21": _omezeni_v_pruhu, "IP23b": _podel_tramvaje, "IP23c": _z_tramvajoveho_pasu,
+        "IP31a": lambda: _mereni_rychlosti(t), "IP31b": lambda: _skrtni(_mereni_rychlosti(t)),
+        "IZ1a": _dalnice, "IZ1b": lambda: _skrtni(_dalnice()), "IZ2a": _pro_motorova, "IZ2b": lambda: _skrtni(_pro_motorova()), "IZ10a": _sdilena, "IZ10b": lambda: _skrtni(_sdilena()),
+        "IJ1": lambda: _sluzba(napis="POLICIE", text=t), "IJ2": lambda: _sluzba(["NEMOCNICE"], text=t), "IJ3": lambda: _sluzba(["KŘÍŽEK"], text=t), "IJ5": lambda: _sluzba(napis="i", text=t),
+        "IJ7": lambda: _sluzba(["ČERPADLO"], text="" if "{" in t else t), "IJ8": lambda: _sluzba(["KLÍČ"], text=t), "IJ9": lambda: _sluzba(napis="STK", text=t),
+        "IJ10": lambda: _sluzba(["POSTEL"], text=t), "IJ11a": lambda: _sluzba(["PŘÍBOR"], text=t), "IJ11b": lambda: _sluzba(["ŠÁLEK"], text=t), "IJ12": lambda: _sluzba(napis="WC", text=t),
+        "IJ14b": lambda: _sluzba(["PŘÍVĚS"], text=t), "IJ14c": lambda: _sluzba(["STAN", "PŘÍVĚS"], text=t),
+        "E2d": lambda: _dodatkova(kresba=_dve_krizovatky, h=.50), "E6": lambda: _dodatkova(kresba=_dest, h=.30),
+        "E11a": lambda: _dodatkova(kresba=_poplatek(False, False), h=.30), "E11b": lambda: _dodatkova(kresba=_poplatek(False, True), h=.30),
+        "E11c": lambda: _dodatkova(kresba=_poplatek(True, False), h=.30), "E11d": lambda: _dodatkova(kresba=_poplatek(True, True), h=.30),
+        "E12c": lambda: _dodatkova(kresba=_kolo_jednim_smerem, h=.30),
     }
     if kod in pevne:
         return pevne[kod]()
@@ -722,12 +1234,34 @@ def nakresli(kod, text=None):
         return _parkoviste(text=t or None, vyska=.70 if t else .50)
     if kod == "IP12":
         return _parkoviste(text=t or "RÉSERVÉ")
+    if kod in ("IZ4a", "IZ4b") and t:
+        return _obec(t, kod == "IZ4b")
+    if kod == "B12" and (vozidla := [s for s in (k.strip().upper() for k in re.findall(r"\{([^}]*)\}", t)) if s in SYMBOLY]):
+        return _zakaz(vozidla[:2])
+    if kod == "B15" and t:
+        return _sirka_vozidla(t)
+    if kod == "B20b" and t:
+        return _konec(lambda z: z.text(.11, .18, D - .11, .42, t, SEDA, .24))
+    if kod == "B27" and t:
+        return _zastav(t)
+    if kod == "C14a" and t:
+        return _prikaz(lambda z: z.text(.09, .15, D - .09, D - .15, t.upper(), BILA, .09, MODRA))
     if kod in ("IZ8a", "IZ8b") and t:
         return _zona("ZÓNA", re.sub(r"^ZÓNA\s*", "", t), kod == "IZ8b")
     if kod in ("IZ6a", "IZ6b"):
         return _pesi(t, kod == "IZ6b")
     if kod in ("IS16b", "IS17") and t:
         return _cislo_silnice(t, MODRA if kod == "IS16b" else ZELENA)
+    if kod == "A5a" and t:
+        return _vystraha(lambda z: (z.mnohouhelnik([(.25, .58), (.55, .58), (.55, .47)], CERNA), z.text(.27, .30, .53, .46, t, CERNA, .12)))
+    if kod in ("IP5", "IP22", "E3b") and t:
+        return {"IP5": lambda: _tabule(t, MODRA, BILA), "IP22": lambda: _tabule(t, BILA, CERNA), "E3b": lambda: _dodatkova(t)}[kod]()
+    if kod == "ZPI2" and t:
+        return _tabule(t, MODRA, BILA)
+    if not t and re.fullmatch(r"IS(1|3|4)[abc]", kod):
+        return _jen_sipka(*{"1": (ZELENA, BILA), "3": (MODRA, BILA), "4": (BILA, CERNA)}[kod[2]], SMER[kod[-1]])
+    if not t and re.fullmatch(r"IS(19|21)[abcd]|IS20", kod):
+        return _jen_sipka(ZLUTA, CERNA, SMER.get(kod[-1]), kolo=True)
     if t and re.fullmatch(r"IS(1|3|4)[abc]", kod):
         return _tabule(t, *{"1": (ZELENA, BILA), "3": (MODRA, BILA), "4": (BILA, CERNA)}[kod[2]], SMER[kod[-1]])
     if t and kod == "IS5":
@@ -736,11 +1270,18 @@ def nakresli(kod, text=None):
         return _tabule(t, ZLUTA, CERNA, SMER.get(kod[-1]), kolo=True)
     if t and kod == "IS15a":
         return _tabule(t.upper(), MODRA, BILA)
-    if t and kod == "IS24b":
+    if t and kod in ("IS23", "IS24b", "IS24c"):
         return _tabule(t, HNEDA, BILA)
+    if re.fullmatch(r"IS2[a-f]", kod):
+        smer = SMER[chr((ord(kod[-1]) - ord("a")) % 3 + ord("a"))]
+        return _tabule(t, MODRA, BILA, smer) if t else _jen_sipka(MODRA, BILA, smer)
+    if t and kod == "IS8b":
+        return _tabule(t, MODRA, BILA)
+    if t and kod in ("IS14", "IS22d"):
+        return _tabule(t, BILA, CERNA)
     if kod in ("E8d", "E8e"):
         return _dodatkova(t) if t else _dodatkova(kresba=_usek(False, False, True), h=.17)
-    if t and kod in ("E1", "E3a", "E4", "E5", "E9", "E13"):
+    if t and kod in ("E1", "E3a", "E4", "E5", "E9", "E13", "E14"):
         return _dodatkova(t)
     return None
 
@@ -756,15 +1297,18 @@ def poskladej(klice):
     hotove = {k: z for k in sorted(klice, key=lambda k: (k[0], k[1] or "")) if (z := nakresli(*k))}
     obr = {k: np.asarray(z.obrazek()) for k, z in hotove.items()}
     poradi = sorted(obr, key=lambda k: (-obr[k].shape[0], -obr[k].shape[1], k[0], k[1] or ""))
-    x, y, radek, mista = SEDY_CTVEREC + 2 * OKRAJ, 0, SEDY_CTVEREC, {}
-    for k in poradi:
-        h, w = (v + 2 * OKRAJ for v in obr[k].shape[:2])
-        if x + w > SIRKA_OBRAZKU:
-            x, y, radek = 0, y + radek, 0
-        mista[k] = (x + OKRAJ, y + OKRAJ)
-        x, radek = x + w, max(radek, h)
-    vyska = 2 ** math.ceil(math.log2(max(y + radek, 256)))
-    platno = np.full((vyska, SIRKA_OBRAZKU, 3), SEDA, "uint8")
+    for sirka in (SIRKA_OBRAZKU, 2 * SIRKA_OBRAZKU):                 # vyšší než 2 × 4096 už být nemá, Unreal takový obrázek neumí načítat po částech
+        x, y, radek, mista = SEDY_CTVEREC + 2 * OKRAJ, 0, SEDY_CTVEREC, {}
+        for k in poradi:
+            h, w = (v + 2 * OKRAJ for v in obr[k].shape[:2])
+            if x + w > sirka:
+                x, y, radek = 0, y + radek, 0
+            mista[k] = (x + OKRAJ, y + OKRAJ)
+            x, radek = x + w, max(radek, h)
+        vyska = 2 ** math.ceil(math.log2(max(y + radek, 256)))
+        if vyska <= 2 * SIRKA_OBRAZKU:
+            break
+    platno = np.full((vyska, sirka, 3), SEDA, "uint8")
     for k, (x, y) in mista.items():
         h, w = obr[k].shape[:2]
         platno[y - OKRAJ:y + h + OKRAJ, x - OKRAJ:x + w + OKRAJ] = np.pad(obr[k], ((OKRAJ, OKRAJ), (OKRAJ, OKRAJ), (0, 0)), "edge")
@@ -775,7 +1319,7 @@ def poskladej(klice):
 
 SLOUPEK, MEZERA = 0.030, 0.02            # poloměr sloupku a mezera mezi značkami nad sebou
 SPODEK = 2.2                             # nejnižší hrana značky nad chodníkem
-NIZKE = ("Z3", "Z4a", "Z4b", "Z4c")      # stojí u země
+NIZKE = ("Z3", "Z4a", "Z4b", "Z4c", "Z4d", "Z4e", "Z5a", "Z5b")      # stojí u země
 
 
 def _valec(x, y, z0, z1, r, stran, uv):
@@ -820,7 +1364,7 @@ def sloupek(x, y, z, celem, predni, zadni, umisteni, rozmer, stoji=None):
                 misto = np.array([x, y]) + c * dal + np.outer(o[:, 0] - znacka.sirka / 2, vpravo(c))
                 body = np.column_stack([misto, z + h - o[:, 1]])
                 uv = np.column_stack([(px + o[:, 0] / znacka.sirka * w) / W, (py + o[:, 1] / znacka.vyska * v) / H]) if strana == 1 else np.tile(seda, (n, 1))
-                troj = np.column_stack([np.zeros(n - 2, int), np.arange(1, n - 1), np.arange(2, n)])
+                troj = znacka.trojuhelniky()
                 casti.append((body, np.tile([*(c * strana), 0], (n, 1)), uv, troj))
             h -= znacka.vyska + MEZERA
     return casti + [_valec(x + n[0], y + n[1], z - 0.10, z + vrch - 0.03, SLOUPEK, 8, seda) for n in (nohy(celem, predni + zadni, umisteni) if stoji is None else stoji)]
@@ -834,9 +1378,12 @@ if __name__ == "__main__":
               ("IZ8a", 'ZÓNA {B20a "30"} {B4} {E5 "3,5t"} {E13 "9.00 - 17.00"}'), ("IZ8b", 'ZÓNA {B20a "30"} {B4} {E5 "3,5t"} {E13 "9.00 - 17.00"}'), ("IS1b", "PRAHA"), ("IS3b", "PÍSEK 87, KLATOVY 44"),
               ("IS4c", "CENTRUM"), ("IS5", "STADION"), ("IS15a", "RADBUZA"), ("IS16b", "26"), ("IS17", "E 49"), ("IS19c", "35; MANĚTÍN 38, LEDCE 12"), ("IS21a", "(35) (37)"), ("IS24b", "Pivovar"),
               ("E1", "7x"), ("E2b", None), ("E7b", None), ("E8a", None), ("E8b", None), ("E8c", None), ("E8d", None), ("E9", "{NA} 12 m"), ("E12a", None),
-              ("E13", "Po - So 07 - 20 hod. S PLATNÝM PARKOVACÍM OPRÁVNĚNÍM ZÓNA A"), ("E13", "MIMO MHD, ZÁKLADNÍ SLOŽKY IZS A {KOLO}"), ("E13", "{kolmé stání}"), ("Z3", None), ("Z4b", None)]
+              ("E13", "Po - So 07 - 20 hod. S PLATNÝM PARKOVACÍM OPRÁVNĚNÍM ZÓNA A"), ("E13", "MIMO MHD, ZÁKLADNÍ SLOŽKY IZS A {KOLO}"), ("E13", "{kolmé stání}"), ("Z3", None), ("Z4b", None)] + [(k, None) for k in """A1b A2a A2b A3 A4 A8 A14 A16 A18 A28 A29 A30 A31a A31b A31c A32a B5 B6 B7 B19 B25 B26 B31 C3a C3b C7b P1 P5
+              IP1 IP4a IP11f IP13d IP16 IP18a IP18b IP20a IP20b IP21 IP23b IP23c IP31a IP31b IZ1a IZ1b IZ2a IZ2b IZ10a IZ10b IJ1 IJ2 IJ3 IJ5 IJ7 IJ8 IJ9 IJ10 IJ11a IJ11b IJ12 IJ14b IJ14c
+              E2d E6 E11a E11b E11c E11d E12c Z4d Z4e Z5a""".split()] + [("IZ4a", "PLZEŇ"), ("IZ4b", "PLZEŇ KŘIMICE"), ("B12", "{NA} {BUS}"), ("B15", "2,2 m"), ("B20b", "70"), ("B27", "STOP KONTROLA"),
+              ("C14a", "Cyklisto brzdi, stopka"), ("IS2e", "27; KLATOVY, PŘEŠTICE, {E11d}"), ("IS14", "Okres Plzeň - město"), ("IS24c", "ÚŘAD PRÁCE"), ("E14", "TRANZIT"), ("IJ5", "200 m")]
     obrazky = [nakresli(*k).obrazek() for k in ukazka]
-    cil, x, y, radek = Image.new("RGB", (2400, 1700), (112, 118, 122)), 12, 12, 0
+    cil, x, y, radek = Image.new("RGB", (2400, 3400), (112, 118, 122)), 12, 12, 0
     for znacka, o in zip((nakresli(*k) for k in ukazka), obrazky):
         if x + o.width > 2390:
             x, y, radek = 12, y + radek + 12, 0

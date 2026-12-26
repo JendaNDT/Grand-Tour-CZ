@@ -1,0 +1,32 @@
+{
+  "nasypy": [
+    {
+      "nazev": "Pivoňková u ulice K Sinoru",
+      "duvod": "Ulice klesá od křižovatky a širší silnice, na kterou navazuje, ji na prvních metrech drží nahoře. Klesání pak vyšlo na kousku prudší, než jaké ve městě je. Násep do 25 cm ho rozloží, výšky jsou odhad.",
+      "body": [
+        [
+          219.5,
+          -120.8,
+          25.02
+        ],
+        [
+          226.2,
+          -115.6,
+          24.62
+        ],
+        [
+          236.0,
+          -112.0,
+          24.58
+        ],
+        [
+          250.0,
+          -106.8,
+          24.6
+        ]
+      ],
+      "vlevo": 3.0,
+      "vpravo": 3.0
+    }
+  ]
+}

@@ -15,12 +15,16 @@ def _b64(pole):
     return base64.b64encode(np.ascontiguousarray(pole).tobytes()).decode()
 
 
-def _trojuhelniky(pilot, objekty):
+def _trojuhelniky(pilot, objekty, jen_uvnitr=False):
+    """jen_uvnitr: dlouhé zdi a mosty se u hranice čtverce useknou."""
     casti, zacatky, celkem = [], [], 0
     for o in objekty:
         x, y = pilot.mistni(o.body[:, 0], o.body[:, 1])
         b = np.column_stack([x, o.body[:, 2] - pilot.vyska_pocatku_m, y])
         t = o.trojuhelniky
+        if jen_uvnitr:
+            t = t[np.abs(b[t][:, :, [0, 2]]).min(1).max(1) < pilot.velikost_m / 2]
+            b = np.clip(b, -pilot.velikost_m * 0.8, pilot.velikost_m * 0.8)
         zacatky.append([celkem, len(o.steny), len(t)])
         celkem += len(t)
         casti.append(b[t].reshape(-1, 3))
@@ -33,7 +37,7 @@ def _trojuhelniky(pilot, objekty):
 def uloz(pilot, teren, budovy, ostatni, linie, plochy, popis, mosty):
     vysky = np.rint((teren[::KROK_TERENU, ::KROK_TERENU] - pilot.vyska_pocatku_m) * 100).astype("<i2")
     b, bz = _trojuhelniky(pilot, budovy)
-    o, _ = _trojuhelniky(pilot, ostatni)
+    o, _ = _trojuhelniky(pilot, ostatni, jen_uvnitr=True)
 
     def body(g):
         x, y = pilot.mistni(*np.asarray(g.coords).T[:2])

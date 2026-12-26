@@ -1,0 +1,16 @@
+{
+  "smery": {
+    "duvod": "Regensburská má pro každý směr vlastní pás a mapa zatím vede jen ten západní. Šipky na něm vedou všechny k jihu, na východním k severu. Směr (0 = východ, 90 = jih).",
+    "seznam": [
+      [-420, 470, 115]
+    ]
+  },
+  "srovnat": [
+    {
+      "duvod": "Roh ulice Za Humny a Vejprnické je v terénu z modelu ČÚZK zasypaný svahem o víc než metr. Na snímku je tam rovná vozovka.",
+      "body": [
+        [141.3, -317.6, 26]
+      ]
+    }
+  ]
+}

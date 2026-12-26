@@ -1,11 +1,12 @@
 """Silnice, ulice, cesty, koleje, voda a zeleň ze ZABAGED (ČÚZK)."""
 import numpy as np
+from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import linemerge, unary_union
 
 from .nastaveni import SUROVA
 from .souradnice import jtsk_na_utm, ramecek_jtsk
-from .stahovani import stahni_vrstvu
+from .stahovani import stahni_vrstvu, uloz_json
 
 SLUZBA = "https://ags.cuzk.gov.cz/arcgis/rest/services/ZABAGED_POLOHOPIS/MapServer"
 # druh: (číslo vrstvy, odhad šířky v metrech). ZABAGED má jen osu, šířku podle čar upřesní sirky.py.
@@ -13,7 +14,10 @@ LINIE = {"silnice": (79, 9.0), "silnice_neevidovana": (80, 6.0), "ulice": (84, 6
          "pesina": (82, 1.5), "tramvaj": (71, 2.6), "zeleznice": (75, 3.0), "vlecka": (76, 3.0),
          "lavka": (67, 2.5), "most": (73, 8.0)}
 PLOCHY = {"voda": 132, "zelen": 134, "les": 142, "sad": 135, "trava": 139, "budova_zabaged": 99, "parkoviste": 123, "kolejiste": 122}
+DILEK_M = 2000              # strana dílku, po kterém se stahuje
 NAMESTI = 53                # bod, kterým ZABAGED označuje náměstí
+JEZ = 22                    # přehradní hráze a jezy
+STOJATE = {"1", "2", "3", "6"}      # druhy vodních ploch: přehrada, rybník, zatopený lom a koupaliště
 SMERY = {1: 1, 2: -1}       # jednosměrná silnice: ve směru čáry, nebo proti němu; jinak obousměrná
 
 
@@ -26,16 +30,52 @@ def _na_utm(body):
     return np.column_stack(jtsk_na_utm(b[:, 0], b[:, 1]))
 
 
+def _dilky(pilot):
+    """Čísla dílků, na které okno sahá."""
+    x0, y0, x1, y1 = ramecek_jtsk(pilot)
+    return [(i, j) for i in range(x0 // DILEK_M, -(-x1 // DILEK_M)) for j in range(y0 // DILEK_M, -(-y1 // DILEK_M))]
+
+
+def _soubor(druh, i, j):
+    return SUROVA / "cuzk" / f"zabaged_{druh}_{i}_{j}.json"
+
+
+def _rozsah(prvek):
+    """(nejmenší x a y, největší x a y) prvku."""
+    g = prvek["geometry"]
+    b = np.array([[g["x"], g["y"]]] if "x" in g else [q[:2] for c in g.get("paths") or g["rings"] for q in c], float)
+    return b.min(0), b.max(0)
+
+
 def _stahni(pilot, druh, cislo):
-    return stahni_vrstvu(SLUZBA, cislo, ramecek_jtsk(pilot), SUROVA / pilot.nazev / f"zabaged_{druh}.json")
+    """Prvky vrstvy, které zasahují do okna. Stahují se po dílcích společných celé mapě, prvek na hraně dvou dílků se vezme jednou."""
+    x0, y0, x1, y1 = ramecek_jtsk(pilot)
+    prvky = {}
+    for i, j in _dilky(pilot):
+        for p in stahni_vrstvu(SLUZBA, cislo, [v * DILEK_M for v in (i, j, i + 1, j + 1)], _soubor(druh, i, j)):
+            od, do = _rozsah(p)
+            if (od <= (x1, y1)).all() and (do >= (x0, y0)).all():
+                prvky[p["attributes"]["OBJECTID"]] = p
+    return [prvky[k] for k in sorted(prvky)]
 
 
-def stahni_vse(pilot):
-    for druh, (cislo, _) in LINIE.items():
-        _stahni(pilot, druh, cislo)
-    for druh, cislo in PLOCHY.items():
-        _stahni(pilot, druh, cislo)
-    _stahni(pilot, "namesti", NAMESTI)
+def stahni_vse(okna):
+    """Stáhne všechny vrstvy pro celou mapu. Když chybí hodně dílků, vezme vrstvu jedním výběrem pro celé území a na dílky ji rozdělí
+    až doma: místo tisíců dotazů jich stačí pár set."""
+    dilky = sorted({d for p in okna for d in _dilky(p)})
+    for druh, cislo in [(d, c) for d, (c, _) in LINIE.items()] + list(PLOCHY.items()) + [("namesti", NAMESTI), ("jez", JEZ)]:
+        chybi = [d for d in dilky if not _soubor(druh, *d).exists()]
+        if len(chybi) <= 4:
+            for i, j in chybi:
+                stahni_vrstvu(SLUZBA, cislo, [v * DILEK_M for v in (i, j, i + 1, j + 1)], _soubor(druh, i, j))
+            continue
+        i, j = zip(*chybi)
+        prvky = stahni_vrstvu(SLUZBA, cislo, [v * DILEK_M for v in (min(i), min(j), max(i) + 1, max(j) + 1)])
+        r = np.array([np.concatenate(_rozsah(p)) for p in prvky], float).reshape(-1, 4) / DILEK_M
+        for a, b in chybi:
+            uvnitr = (r[:, 0] <= a + 1) & (r[:, 2] >= a) & (r[:, 1] <= b + 1) & (r[:, 3] >= b)
+            uloz_json(_soubor(druh, a, b), [prvky[k] for k in np.flatnonzero(uvnitr)])
+        print(f"   ZABAGED {druh}: {len(prvky)} prvků", flush=True)
 
 
 def nacti_namesti(pilot):
@@ -44,15 +84,20 @@ def nacti_namesti(pilot):
     return [pilot.mistni(*_na_utm([(q["geometry"]["x"], q["geometry"]["y"])])[0]) for q in prvky]
 
 
-def nacti_linie(pilot):
+def nacti_jezy(pilot):
+    """Čáry jezů a hrází v místních metrech."""
+    return [LineString(np.column_stack(pilot.mistni(*_na_utm(cara).T))) for prvek in _stahni(pilot, "jez", JEZ) for cara in prvek["geometry"]["paths"]]
+
+
+def vsechny_linie(pilot):
+    """Celé čáry, které zasahují do okna. Ořezává je a podle technické mapy srovnává osy.py."""
     ctverec, vysledek = _ctverec(pilot), []
     for druh, (cislo, sirka) in LINIE.items():
         for prvek in _stahni(pilot, druh, cislo):
             a = prvek["attributes"]
             for cara in prvek["geometry"]["paths"]:
-                rez = LineString(_na_utm(cara)).intersection(ctverec)
-                for g in getattr(rez, "geoms", [rez]):
-                    if g.geom_type == "LineString" and g.length > 0.5:
+                for g in [LineString(_na_utm(cara))]:
+                    if g.length > 0.5 and g.intersects(ctverec):
                         vysledek.append(dict(
                             druh=druh, sirka=sirka, geometrie=g,
                             nazev=(a.get("nazev") or a.get("jmeno") or "").strip(),
@@ -84,11 +129,12 @@ def _sluc_zdvojene(linie, blizko=0.5, spolecne=2.0):
     """
     cesty = [l for l in linie if l["druh"] in ("silnice", "silnice_neevidovana", "cesta", "pesina", "lavka")]
     ulice = [l for l in linie if l["druh"] == "ulice"]
-    vysledek = [l for l in linie if l not in cesty and l not in ulice]
-    prekryte = {}
+    vysledek = [l for l in linie if l["druh"] not in ("silnice", "silnice_neevidovana", "cesta", "pesina", "lavka", "ulice")]
+    prekryte, strom = {}, STRtree([c["geometrie"] for c in cesty])
     for u in ulice:
         zbytek = u["geometrie"]
-        for i, c in enumerate(cesty):
+        for i in np.sort(strom.query(u["geometrie"], predicate="dwithin", distance=blizko)):
+            c = cesty[i]
             pas = c["geometrie"].buffer(blizko)
             if not pas.intersects(zbytek):
                 continue
@@ -108,7 +154,6 @@ def _sluc_zdvojene(linie, blizko=0.5, spolecne=2.0):
 
 def zdvojena_delka(linie, blizko=0.4):
     """Kolik metrů vozovek vede souběžně přes jinou vozovku (samotná křížení se nepočítají)."""
-    from shapely import STRtree
     cary = [l["geometrie"] for l in linie if l["druh"] in ("silnice", "silnice_neevidovana", "ulice", "cesta")]
     strom, delka = STRtree(cary), 0.0
     for i, g in enumerate(cary):
@@ -127,10 +172,12 @@ def nacti_plochy(pilot):
             vnejsi = [Polygon(_na_utm(k)).exterior.is_ccw is False for k in prvek["geometry"]["rings"] if len(k) > 3]
             plne = unary_union([k for k, v in zip(kruhy, vnejsi) if v])
             diry = unary_union([k for k, v in zip(kruhy, vnejsi) if not v])
-            rez = plne.difference(diry).intersection(ctverec)
+            celek = plne.difference(diry)
+            rez = celek.intersection(ctverec)
+            stoji = dict(rybnik=celek) if druh == "voda" and str(prvek["attributes"].get("typ_vp_k")) in STOJATE else {}
             for g in getattr(rez, "geoms", [rez]):
                 if g.geom_type == "Polygon" and g.area > 1:
                     a = prvek["attributes"]
                     vysledek.append(dict(druh=druh, geometrie=g, nazev=(a.get("jmeno") or "").strip(),
-                                         podtyp=str(a.get("druhbud") or a.get("typ_pudy_p") or "").strip()))
+                                         podtyp=str(a.get("druhbud") or a.get("typ_pudy_p") or "").strip(), **stoji))
     return vysledek

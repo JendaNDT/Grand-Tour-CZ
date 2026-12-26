@@ -13,7 +13,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import substring, unary_union
 
 from . import parkovani, povrchy, vodorovne, vozovky
-from .povrchy import POVRCHY, STRED_MESTA, V_ROVINE, _plochy, _uzavri, mistni
+from .povrchy import POVRCHY, V_ROVINE, _plochy, _uzavri, mistni
 
 BILA, ZLUTA, SPARA, OCEL = (208, 207, 201), (205, 160, 38), (52, 51, 49), (150, 146, 140)
 MATERIALY = ("asfalt", "cara", "kov", "kostky", "koleje")
@@ -27,6 +27,7 @@ V_KRIZOVATCE = 20.0                      # blíž u křižovatky má přerušova
 ROZCHOD = 1.435
 OSY_KOLEJI = 4.9                         # vzdálenost sousedních kolejí na nádraží
 KOLEJOVE_POLE = 2.9                      # šířka pásu se štěrkem a pražci
+SKLON_KOLEJE = 0.07                      # prudší už není trať, ale svah vedle ní: tam souběžné koleje ve skutečnosti nevedou
 VZOR_NAMESTI = 5.2
 
 # Šipky V9a, jak je Plzeň maluje: obrysy z dat města otočené dříkem vpřed, body (vpřed, vpravo) od středu v metrech.
@@ -196,7 +197,7 @@ class Znaceni:
             if g is None:
                 skupiny.append(g := dict(kod=kod, q=q, v=v, u=u, useky=[]))
             g["useky"].append(sorted(((a - g["q"]) @ g["u"], (b - g["q"]) @ g["u"])))
-        pruhy, okoli = [], []
+        pruhy, okoli, platne = [], [], []
         for g in skupiny:
             q, u, v = g["q"], g["u"], g["v"]
             pres = np.array([-u[1], u[0]])
@@ -204,6 +205,10 @@ class Znaceni:
             vpravo, vlevo = _prurez(self.silnice, q, u)
             od, do = min(k[0] for k in g["useky"]), max(k[1] for k in g["useky"])
             od, do = (-vlevo if od - 1.5 < -vlevo else od), (vpravo if do + 1.5 > vpravo else do)       # od obrubníku k obrubníku
+            if do - od < 1.2:                                          # čára leží jen na okraji vozovky, přejít se po ní nedá
+                self.prechodu_mimo += 1
+                continue
+            platne.append(g)
             useky = [(od, do)]
             if len(g["useky"]) > 1 and vpravo + vlevo > max(k[1] for k in g["useky"]) - min(k[0] for k in g["useky"]) - 1.5:
                 hrany = sorted(g["useky"])                             # na užší vozovce místo na ostrůvek není a přechod vede vcelku
@@ -219,13 +224,15 @@ class Znaceni:
             g["useky"] = [(q + u * od, q + u * do)]
         self.plochy_prechodu = unary_union(okoli) if okoli else Polygon()
         self._z_dat(pruhy, okoli=0.0)
-        self._cesty_pres(skupiny)
+        self._cesty_pres(platne)
 
     @staticmethod
     def _zebra(q, u, v, a, b):
         """Pruhy přechodu, který vede z bodu q směrem u od a do b, pruhy jsou rovnoběžné se směrem jízdy v."""
         kolmo = abs(u[0] * v[1] - u[1] * v[0])
         s = np.arange(a + PREKOP * 1.1, b - PREKOP * 1.1 + 1e-6, 2 * PREKOP / kolmo)
+        if not len(s):                                             # kratší než jediný pruh
+            return []
         s += (b - PREKOP * 1.1 - s[-1]) / 2
         return list(_obdelnik(q + u * s[:, None], np.tile(v, (len(s), 1)), PRECHOD / kolmo, PREKOP))
 
@@ -526,15 +533,15 @@ class Znaceni:
     # ------------------------------------------------------------ koleje
 
     def _koleje(self, linie):
-        p, start = self.pilot, Point(self.pilot.start_x, self.pilot.start_y)
+        p = self.pilot
         self.tramvaje = 0.0
         for l in linie:
             if l["druh"] != "tramvaj":
                 continue
             g = _vyhlad(mistni(p, l["geometrie"]))
             s, b, smer = vozovky._body_podel(l["geometrie"], 1.0)
-            most = np.isfinite(vozovky.vyska_na_moste(self.mosty, b, smer))
-            osy = [g.offset_curve(z * 1.55) for z in (1, -1)] if g.centroid.distance(start) > STRED_MESTA else [g]
+            most = np.isfinite(vozovky.vyska_na_moste(self.mosty, b, smer, cislo=l["cislo_cary"]))
+            osy = [g.offset_curve(z * 1.55) for z in (1, -1)] if not l["jedna_kolej"] else [g]
             for osa in osy:
                 if osa.geom_type != "LineString" or osa.is_empty:
                     continue
@@ -563,9 +570,36 @@ class Znaceni:
                 kusy = osa.intersection(kde)
                 for kus in getattr(kusy, "geoms", [kusy]):
                     if kus.geom_type == "LineString" and kus.length > 30:
-                        kus = kus.simplify(0.02).segmentize(24)
-                        self.kolejnice.append(kus)
-                        self.tvary.append(("koleje", _pas(kus, KOLEJOVE_POLE), POVRCHY["kolejiste"][1], kus, False))
+                        self.kolejnice.append(kus.simplify(0.02))
+
+    def usad_koleje(self, zem):
+        """Rozdělí koleje na kusy po zemi a po mostech. Kde by na zemi prudce klesaly (svah vedle trati, podjezd bez mostu), kolej není."""
+        kusy, nula = [], self.pilot.vyska_pocatku_m
+        for osa in self.kolejnice:
+            s = np.append(np.arange(0, osa.length - 0.5, 1.0), osa.length)
+            b, v = _bod(osa, s)
+            most = vozovky.vyska_na_moste(self.mosty, np.column_stack(self.pilot.z_mistnich(*b.T)), v * [1, -1]) - nula
+            z = zem.vyska(*b.T)
+            most[~(most > z - 0.3)] = np.nan
+            nahore = np.isfinite(most)
+            prudce = np.zeros(len(s), bool)
+            for i in np.nonzero((np.abs(z[6:] - z[:-6]) > 6 * SKLON_KOLEJE) & ~nahore[6:] & ~nahore[:-6])[0]:
+                prudce[i:i + 7] = True
+            for na_moste, maska in ((False, ~nahore & ~prudce), (True, nahore)):
+                for od, do in _rozsahy(maska, s, 1.0):
+                    if do - od > 15 or na_moste and do - od > 2:
+                        kus = substring(osa, od, do)
+                        kusy.append((kus.segmentize(24), LineString(np.column_stack([s, most])[nahore]) if na_moste and nahore.sum() > 1 else None, od))
+                        self.tvary.append(("koleje", _pas(kus, KOLEJOVE_POLE), POVRCHY["kolejiste"][1], kus, na_moste))
+        self.kolejnice = kusy
+
+    def bez_koleji(self, porost):
+        """Stromy, které nestojí v kolejích. Souběžné koleje na nádražích ZABAGED nezná, hledání stromů o nich proto neví."""
+        if not self.kolejnice or not porost:
+            return porost
+        koleje = shapely.STRtree([k[0] for k in self.kolejnice])
+        v_koleji = set(koleje.query(shapely.points([[s["x"], s["y"]] for s in porost]), predicate="dwithin", distance=KOLEJOVE_POLE / 2 + 0.3)[0])
+        return [s for i, s in enumerate(porost) if i not in v_koleji]
 
     # ------------------------------------------------------------ náměstí
 
@@ -605,16 +639,19 @@ class Znaceni:
         return zem.troj[vyber], zem.z[vyber]
 
     def bloky(self, zem, bloku):
-        """Položí všechno na hotovou zem a mosty. Vrátí {název bloku: [(materiál, body, normály, uv, trojúhelníky, barvy)]}."""
+        """Položí všechno na hotovou zem a mosty, jen to, co patří tomuhle čtverci. Vrátí {název bloku: [(materiál, body, normály, uv, trojúhelníky, barvy)]}."""
         from .zem import mostovka, poloz
         vysky_mostu = [mostovka(self.pilot, m) for m in self.mosty]
-        plochy_ = {False: (zem.troj, zem.z), True: tuple(np.concatenate(v) for v in zip(*vysky_mostu))}
+        plochy_ = {False: (zem.troj, zem.z), True: tuple(np.concatenate(v) for v in zip(*vysky_mostu)) if vysky_mostu else (np.zeros((0, 3, 2)), np.zeros((0, 3)))}
+        pul = self.pilot.jadro_m / 2
+        jadro = shapely.box(-pul, -pul, pul, pul)
         konce = self._zem_na_mostech(zem)
         casti = {}
         self.vyrobeno = {}
         for na_moste in (False, True):
             for material in MATERIALY:
-                vyber = [t for t in self.tvary if t[0] == material and t[4] == na_moste]
+                vyber = [(t[0], c, *t[2:]) for t in self.tvary if t[0] == material and t[4] == na_moste
+                         for c in ([t[1]] if jadro.contains(t[1]) else _plochy(t[1].intersection(jadro), 1e-4))]
                 if not vyber:
                     continue
                 nad = NAD_ZEMI[material] + (0.006 if na_moste and material != "asfalt" else 0)
@@ -639,12 +676,13 @@ class Znaceni:
                     u = np.array([v[3] for v in vyber], float)[c]
                     uv = np.column_stack([b[:, 0] * np.cos(u) + b[:, 1] * np.sin(u), -b[:, 0] * np.sin(u) + b[:, 1] * np.cos(u)])
                 casti.setdefault(material, []).append((b, np.tile([0.0, 0, 1], (len(b), 1)) if na_moste else None, uv, t, barvy))
-        for kus in self.kolejnice:
+        for osa, profil, od in self.kolejnice:
             for z in (1, -1):
-                hrana = kus.segmentize(6.0).offset_curve(z * (ROZCHOD / 2 + 0.035))
-                for c in getattr(hrana, "geoms", [hrana]):
-                    if c.length > 1:
-                        casti.setdefault("kov", []).append(_model_kolejnice(np.asarray(c.coords), zem))
+                for c in shapely.get_parts(osa.offset_curve(z * (ROZCHOD / 2 + 0.035)).intersection(jadro)):
+                    if c.geom_type == "LineString" and c.length > 1:
+                        c = shapely.get_coordinates(c.segmentize(2.0))          # až po odsunutí: to by body na rovince zase vynechalo
+                        h = zem.vyska(*c.T) if profil is None else np.interp(od + shapely.line_locate_point(osa, shapely.points(c)), *shapely.get_coordinates(profil).T)
+                        casti.setdefault("kov", []).append(_model_kolejnice(*_bez_zbytecnych(c, h)))
         return _do_bloku(casti, zem, bloku)
 
 
@@ -669,12 +707,30 @@ def _rozsahy(maska, s, meritko):
         yield (0.0 if a == 0 else (s[a - 1] + s[a]) / 2) * meritko, (s[-1] if b == len(s) else (s[b - 1] + s[b]) / 2) * meritko
 
 
-def _model_kolejnice(c, zem, vyska=0.13, sire=0.07):
-    """Kolejnice jako nízký hranol bez spodku."""
+def _bez_zbytecnych(c, h, tolerance=0.02):
+    """Vynechá body čáry, bez kterých se její poloha ani výška nezmění o víc než `tolerance` metrů."""
+    b, nech, hledej = np.column_stack([c, h]), np.zeros(len(c), bool), [(0, len(c) - 1)]
+    nech[[0, -1]] = True
+    while hledej:
+        i, j = hledej.pop()
+        if j - i < 2:
+            continue
+        u = b[j] - b[i]
+        t = np.clip((b[i + 1:j] - b[i]) @ u / max(u @ u, 1e-12), 0, 1)
+        vedle = np.linalg.norm(b[i + 1:j] - b[i] - t[:, None] * u, axis=1)
+        k = int(vedle.argmax())
+        if vedle[k] > tolerance:
+            nech[i + 1 + k] = True
+            hledej += [(i, i + 1 + k), (i + 1 + k, j)]
+    return c[nech], h[nech]
+
+
+def _model_kolejnice(c, h, vyska=0.13, sire=0.07):
+    """Kolejnice jako nízký hranol bez spodku. `c`: body v půdorysu, `h`: jejich výšky."""
     s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c, axis=0).T))])
     v = np.gradient(c, axis=0)
     v /= np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
-    q, h, m = np.column_stack([-v[:, 1], v[:, 0]]), zem.vyska(*c.T), len(c)
+    q, m = np.column_stack([-v[:, 1], v[:, 0]]), len(c)
     body, normaly, uv, troj = [], [], [], []
     for k, (a, dole, b, nahore, n) in enumerate(((-1, 0.0, -1, vyska, (-1, 0)), (-1, vyska, 1, vyska, (0, 1)), (1, vyska, 1, 0.0, (1, 0)))):
         for strana, h1 in ((a, dole), (b, nahore)):
@@ -701,7 +757,8 @@ def _do_bloku(casti, zem, bloku):
         t[opacne] = t[opacne][:, ::-1]
         t = t[:, ::-1]                                  # po přehození os na glTF se strany obrátí
         stred = b[t].mean(1)
-        r, s = (np.clip(((stred[:, k] + zem.pul) / (2 * zem.pul / bloku)).astype(int), 0, bloku - 1) for k in (1, 0))
+        pul = zem.pilot.jadro_m / 2
+        r, s = (np.clip(((stred[:, k] + pul) / (2 * pul / bloku)).astype(int), 0, bloku - 1) for k in (1, 0))
         for kam in np.unique(r * 10 + s):
             c = t[r * 10 + s == kam]
             pouzite, nove = np.unique(c, return_inverse=True)

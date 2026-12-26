@@ -13,6 +13,7 @@ Všechno klikáš jen jednou. Umět programovat nepotřebuješ.
 1. Stáhni [ZIP s projektem](https://github.com/JendaNDT/Grand-Tour-CZ/archive/refs/heads/claude/eager-galileo-6nbfaf.zip).
 2. Rozbal ho do krátké cesty bez háčků a čárek, například `C:\GrandTour`.
 3. Složky `do_unrealu` a `vystup` musí zůstat vedle sebe. Skript si podle toho najde data.
+4. V ZIPu je hotové jen centrum. Zbytek města vyrobí příkaz `python priprav_mapu.py`, postup je v `README.md` (nebo řekni Claudovi, ať to udělá). Na Jendově počítači už hotové jsou.
 
 ## 3. Založ projekt
 
@@ -31,7 +32,7 @@ Všechno klikáš jen jednou. Umět programovat nepotřebuješ.
 1. V menu **Tools** vyber **Execute Python Script…** Pokud tam není, podívej se do menu **File**.
 2. Otevři soubor `importuj.py` ze složky `do_unrealu`.
 3. Pokud se Unreal zeptá na uložení rozdělané práce, ulož ji.
-4. Počkej, až se objeví okno s výsledkem. Editor mezitím může vypadat zamrzle.
+4. Počkej, až se objeví okno s výsledkem. Celá Plzeň má 171 čtverců a každý trvá minutu až dvě, v otevřeném editoru to je na celou noc a paměť při tom může dojít. Rychlejší je zavřený editor a příkaz `python do_unrealu/importuj_soubezne.py CESTA\GrandTourCZ.uproject --dalsi doprava,noc,interiery,niceni`: pustí tři neviditelné editory najednou (nebo to řekni Claudovi). Při dalším spuštění se čtverce, které se nezměnily, přeskočí.
 
 ## 6. Přidej postavu, auto, provoz, noc, dveře a ničení
 
@@ -39,7 +40,7 @@ Když okno hlásí **Mapa je hotová**, spusť stejným způsobem (**Tools > Exe
 
 1. `hrac.py` přidá postavu, ovládání a ukazatel rychlosti.
 2. `auto.py` přidá auto.
-3. `doprava.py` přidá jedoucí auta, chodce a semafory. Trvá asi minutu a půl.
+3. `doprava.py` přidá jedoucí auta, chodce a semafory. Trvá několik minut.
 4. `noc.py` přidá střídání dne a noci a rozsvítí lampy.
 5. `interiery.py` přidá katedrále dveře, které se otevírají, a světla uvnitř.
 6. `niceni.py` připraví okna, lavice, sochy a dveře katedrály tak, aby se daly rozbít. Poprvé to trvá asi čtyři minuty a editor při tom vypadá zamrzle.
@@ -50,7 +51,9 @@ Když okno hlásí **Mapa je hotová**, spusť stejným způsobem (**Tools > Exe
 
 Klikni nahoře na zelený trojúhelník (**Play**). Stojíš na náměstí Republiky, koukáš na katedrálu sv. Bartoloměje a pět metrů před tebou stojí červená Radbuza. Hodiny na věži ukazují čas ve hře a po setmění je katedrála nasvícená. Dá se do ní vejít hlavním vchodem pod věží i oběma předsíněmi ze stran, dveře se otevřou samy, když k nim dojdeš. Všechno uvnitř, okna i dveře se dají rozbít kostkou nebo autem a ze zdí po nárazu odletí kámen. S novým spuštěním hry je všechno zase celé. Hru ukončíš klávesou **Esc**.
 
-Po ulicích jezdí auta a chodí lidé. Když se autu postavíš do cesty, zastaví a po chvíli zatroubí. Na šesti křižovatkách jsou semafory a auta i lidé na nich čekají na zelenou, tebe za jízdu na červenou nikdo nepotrestá. Do aut i do lidí se dá narazit.
+Po ulicích jezdí auta a chodí lidé. Když se autu postavíš do cesty, zastaví a po chvíli zatroubí. Na 93 křižovatkách jsou semafory a auta i lidé na nich čekají na zelenou, tebe za jízdu na červenou nikdo nepotrestá. Do aut i do lidí se dá narazit.
+
+Mapa pokrývá celou Plzeň v hranicích města, od Malesic a Křimic po Koterov a od Bolevce po Litice a Černice. Čtverce kolem tebe se načítají samy, když se k nim blížíš, a do té doby na jejich místě stojí zjednodušené domy. Za hranicí města zem končí a není tam zábrana.
 
 Hra začíná ve tři čtvrtě na čtyři odpoledne a celý den trvá 48 minut. Po západu slunce se rozsvítí lampy, okna a světla aut, Radbuza si rozsvítí sama. Když se ti nechce čekat, podrž **N**: hodina uteče za dvě vteřiny a vpravo nahoře uvidíš, kolik je.
 

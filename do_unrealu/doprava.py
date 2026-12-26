@@ -1,13 +1,14 @@
 """Rozjede v Unreal Engine 5.9 dopravu a chodce: jezdící auta, lidi na chodnících, semafory a správce, který je řídí.
 
 Spouští se uvnitř editoru stejně jako importuj.py, a to až po importuj.py, hrac.py a auto.py. Potřebuje:
-- vystup/<mapa>/provoz.json s jízdními pruhy a trasami chodců, který zapíše priprav_mapu.py,
+- vystup/<mapa>/provoz.json a provoz.bin s jízdními pruhy a trasami chodců, který zapíše priprav_mapu.py,
 - modely semaforů ve vystup/ulice/semafory.glb z ulice/semafory.py (vyrobí je i priprav_mapu.py),
 - modely lidí ve vystup/postava/chodci z postava/chodci.py a zvuky ve vystup/auta/zvuky z auta/zvuky.py,
 - modely aut, které do projektu dal importuj.py (jsou to stejná auta, jaká v ulicích parkují).
 Jak se auta a lidé chovají, je napsané v provoz/logika.py. Tenhle skript to přeloží do Blueprintu BP_Provoz a přidá, co jde
 udělat jen v Unrealu: postavit modely na správná místa, zahrát zvuky a po nárazu zapnout fyziku. Dá se pouštět opakovaně.
 """
+import bisect
 import importlib
 import json
 import os
@@ -25,14 +26,17 @@ for _slozka in (_TADY, KOREN):
         sys.path.insert(0, _slozka)
 import preklad  # noqa: E402
 import stavebnice as s  # noqa: E402
-from provoz import vychozi  # noqa: E402
+from provoz import data as data_provozu, vychozi  # noqa: E402
 
-for _modul in (s, preklad, vychozi):        # editor si jinak pamatuje verzi z minulého spuštění
+for _modul in (s, preklad, vychozi, data_provozu):        # editor si jinak pamatuje verzi z minulého spuštění
     importlib.reload(_modul)
 
 VYSTUP = os.path.join(KOREN, "vystup")
 CIL = s.HRA + "/Provoz"
 JMENO_V_MAPE = "Provoz"
+DLOUHY_SEZNAM = 20000       # delší seznamy (body pruhů a tras) patří do DA_Provoz_*: Blueprint by si je ukládal i jako text a měl by stovky MB
+KUS_SEZNAMU = 600000        # tolik položek každého seznamu má jeden DA_Provoz_*, soubory pak mají nejvýš desítky MB
+NEJVETSI_SOUBOR = 95e6      # GitHub bere nejvýš 100 MB
 zapis = s.Zprava("doprava", os.path.join(_TADY, "posledni_doprava.txt"))
 
 AUT, LIDI = 45, 40                          # kolik jich je v ulicích kolem hráče najednou
@@ -182,8 +186,9 @@ def semafory(vzhled):
         modely[jmeno] = s.bez_nanite(mam[jmeno])                 # sklíčka jsou tenká a sloupků je pár desítek
         s.zkontroluj_rozmery(modely[jmeno], [x * 100 for x in p["od"] + p["do"]], zapis)
     bp = s.blueprint(CIL, "BP_Semafor", unreal.StaticMeshActor)
-    s.promenne(bp, Skupina="Integer")
-    unreal.BlueprintEditorLibrary.set_blueprint_variable_instance_editable(bp, "Skupina", True)
+    s.promenne(bp, Skupina="Integer", Poradi="Integer")
+    for jmeno in ("Skupina", "Poradi"):
+        unreal.BlueprintEditorLibrary.set_blueprint_variable_instance_editable(bp, jmeno, True)
     telo = unreal.get_default_object(bp.generated_class()).get_component_by_class(unreal.StaticMeshComponent)
     s.nastav(telo, dict(mobility=unreal.ComponentMobility.STATIC, static_mesh=modely["semafor_auta"]))
     kolize(telo, "BlockAll")
@@ -349,6 +354,9 @@ VIDI = """
 
 SPRAVCE = """
 (event `self.ReceiveBeginPlay`
+  (for k (range (`KismetArrayLibrary.Array_Length` (`self.Data`)))
+    (bind kus (`|GetArrayItem` (`self.Data`) k))
+    %(slozeni)s)
   (bind (a _nic) (cast `WheeledVehiclePawn` (`GameplayStatics.GetActorOfClass` "%(radbuza)s") :!pure true))
   (set `self.Vuz` a)
   (for i (range (`KismetArrayLibrary.Array_Length` (`self.AStav`)))
@@ -366,9 +374,10 @@ SPRAVCE = """
     (`KismetArrayLibrary.Array_Add` (`self.Lide`) y)
     (`self.zmenCloveka` i 0))
   (bind stoji (`GameplayStatics.GetAllActorsOfClass` "%(semafor)s"))
+  (`KismetArrayLibrary.Array_Resize` (`self.Semafory`) (`KismetArrayLibrary.Array_Length` stoji))
   (for i (range (`KismetArrayLibrary.Array_Length` stoji))
     (bind (z _je3) (cast `%(semafor_bp)s` (`|GetArrayItem` stoji i) :!pure true))
-    (`KismetArrayLibrary.Array_Add` (`self.Semafory`) z)))
+    (`KismetArrayLibrary.Array_Set` (`self.Semafory`) (`%(semafor_bp)s.Poradi` z) z false)))
 
 (event `self.ReceiveTick` (params (DeltaSeconds))
   (`self.prectiHrace`)
@@ -448,10 +457,12 @@ SPRAVCE = """
 (fn `ukazSemafory`
   (if (`self.SZmena`)
     (set `self.SZmena` false)
-    (for i (range (`KismetArrayLibrary.Array_Length` (`self.Semafory`)))
-      (bind z %(Semafory)s)
-      (`PrimitiveComponent.SetCustomPrimitiveDataFloat` (`StaticMeshActor.StaticMeshComponent` z) 0
-        (`%(M)sConv_IntToDouble` (`|GetArrayItem` (`self.SStav`) (`%(semafor_bp)s.Skupina` z)))))))
+    (for g (range (`KismetArrayLibrary.Array_Length` (`self.SStav`)))
+      (if (!= %(SStav_g)s %(SVidel_g)s)
+        %(svidel)s
+        (for i (range %(SloupkyN_g)s)
+          (`PrimitiveComponent.SetCustomPrimitiveDataFloat` (`StaticMeshActor.StaticMeshComponent` (`|GetArrayItem` (`self.Semafory`) (+ %(SloupkyOd_g)s i))) 0
+            (`%(M)sConv_IntToDouble` %(SStav_g)s)))))))
 
 (fn `zmenCloveka` (params (I :type Integer) (Stav :type Integer)) (locals (Meritko :type Float))
   (bind clovek %(lide_i)s)
@@ -480,6 +491,35 @@ SPRAVCE = """
 """
 
 
+def seznamy_na_kusy(dlouhe, typy):
+    """Dlouhé seznamy uloží po kusech do DA_Provoz_*. Vrátí jejich Blueprint a kusy v pořadí, ve kterém na sebe navazují."""
+    slozka, D = CIL + "/Data", unreal.BlueprintEditorLibrary
+    bp = s.blueprint(CIL, "BP_ProvozData", unreal.PrimaryDataAsset)
+    s.promenne(bp, **{j: preklad.druh_pinu(typy[j]) for j in dlouhe})
+    for jmeno in dlouhe:
+        D.set_blueprint_variable_instance_editable(bp, jmeno, True)
+    D.compile_blueprint(bp)
+    s.uloz(bp)
+    mam = {str(v.get_editor_property("name")) for v in s.T.list_variables(bp, unreal.BlueprintVariableScope.MEMBER)}
+    kusy, pocet = [], -(-max(len(h) for h in dlouhe.values()) // KUS_SEZNAMU)
+    for i in range(pocet):
+        kus = s.asset(slozka, "DA_Provoz_{:02d}".format(i + 1), bp.generated_class(), s.nastav(unreal.DataAssetFactory(), dict(data_asset_class=bp.generated_class())))
+        for jmeno in mam:
+            kus.set_editor_property(jmeno, dlouhe[jmeno][i * KUS_SEZNAMU:(i + 1) * KUS_SEZNAMU] if jmeno in dlouhe else [])
+        kusy.append(s.uloz(kus))
+    obsah = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir())
+    velikosti = [os.path.getsize(obsah + k.get_path_name().split(".")[0].replace("/Game/", "") + ".uasset") for k in kusy]
+    if sum(velikosti) < sum(len(h) * (24 if typy[j] == "Vector[]" else 4 if typy[j] == "int[]" else 1) for j, h in dlouhe.items()):
+        raise s.Chyba("Trasy provozu se neuložily celé.")
+    if max(velikosti) > NEJVETSI_SOUBOR:
+        raise s.Chyba("Soubor s trasami má {:.0f} MB, zmenši KUS_SEZNAMU.".format(max(velikosti) / 1e6))
+    for cesta in s.L.list_assets(slozka, recursive=False):          # kusy, které zbyly z větší mapy
+        if cesta.split(".")[0].split("/")[-1] not in [k.get_name() for k in kusy]:
+            s.L.delete_asset(cesta.split(".")[0])
+    zapis("Trasy provozu: {} seznamů v {} souborech, největší má {:.0f} MB.".format(len(dlouhe), pocet, max(velikosti) / 1e6))
+    return bp, kusy
+
+
 def spravce(auto_bp, chodec_bp, semafor_bp, lidi, zvuk, laku, spz):
     """BP_Provoz: přeložená logika, data mapy a funkce, které výsledek ukážou."""
     with open(os.path.join(KOREN, "provoz", "logika.py"), encoding="utf-8") as f:
@@ -489,12 +529,21 @@ def spravce(auto_bp, chodec_bp, semafor_bp, lidi, zvuk, laku, spz):
         logika, hlavicky = program.zapis(), program.hlavicky()
     except preklad.ChybaPrekladu as chyba:
         raise s.Chyba(str(chyba))
+    data = data_mapy()
+    hodnoty = vychozi.hodnoty(program.promenne, data, AUT, LIDI)
+    data_bp, kusy = seznamy_na_kusy({j: h for j, h in hodnoty.items() if program.promenne[j].endswith("[]") and len(h) > DLOUHY_SEZNAM}, program.promenne)
+    dlouhe = [j for j, h in hodnoty.items() if program.promenne[j].endswith("[]") and len(h) > DLOUHY_SEZNAM]
     bp = s.blueprint(CIL, "BP_Provoz", unreal.Actor)
     cesta = lambda b: b.get_path_name().split(".")[0]
     druhy = {j: preklad.druh_pinu(d) for j, d in program.promenne.items()}
-    druhy.update(Auta="Array of {} Object Reference".format(cesta(auto_bp)), Lide="Array of {} Object Reference".format(cesta(chodec_bp)),
+    ukazuje = dict(Auta="Array of {} Object Reference".format(cesta(auto_bp)), Lide="Array of {} Object Reference".format(cesta(chodec_bp)),
                  Semafory="Array of {} Object Reference".format(cesta(semafor_bp)), AVidel="Array of Integer", CVidel="Array of Integer", ModelyAut="Array of StaticMesh Object Reference",
-                 ModelyLidi="Array of SkeletalMesh Object Reference", Vuz="WheeledVehiclePawn Object Reference")
+                 ModelyLidi="Array of SkeletalMesh Object Reference", Data="Array of {} Object Reference".format(cesta(data_bp)),
+                 SVidel="Array of Integer", SloupkyOd="Array of Integer", SloupkyN="Array of Integer", Vuz="WheeledVehiclePawn Object Reference")
+    stejne = {j.lower() for j in druhy} & {j.lower() for j in ukazuje}         # Blueprint nerozlišuje velikost písmen
+    if stejne:
+        raise s.Chyba("Proměnná {} je v provoz/logika.py i ve správci provozu, jedna se musí přejmenovat.".format(", ".join(sorted(stejne))))
+    druhy.update(ukazuje)
     s.promenne(bp, **druhy)
     vlastni = {"vidi": '(params (b :type "Vector Structure")) (returns (Vysledek :type Boolean))', "prectiHrace": "(params)", "ukazAuta": "(params)", "ukazLidi": "(params)",
                "ukazSemafory": "(params)",
@@ -515,50 +564,58 @@ def spravce(auto_bp, chodec_bp, semafor_bp, lidi, zvuk, laku, spz):
                    auto_i=_cti("Auta", I), asmer_i=_cti("ASmer", I), av_i=_cti("AV", I), apos_i=_cti("APos", I), lide_i=_cti("Lide", I), cvidel_i=_cti("CVidel", I),
                    crychlost_i=_cti("CRychlost", I), avidel=_zapis("AVidel", "(`local.Stav`)", I), cvidel=_zapis("CVidel", "(`local.Stav`)", I),
                    apos_zpet=_zapis("APos", "(`Actor.K2_GetActorLocation` auto)"),
-                   cpos_zpet=_zapis("CPos", "(`SceneComponent.GetSocketLocation` (`{}.Telo` clovek) \"panev\")".format(cesta(chodec_bp))))
+                   slozeni="\n    ".join("(`KismetArrayLibrary.Array_Append` (`self.{0}`) (`{1}.{0}` kus))".format(j, cesta(data_bp)) for j in dlouhe),
+                   svidel=_zapis("SVidel", _cti("SStav", "g"), "g"), **{p + "_g": _cti(p, "g") for p in ("SStav", "SVidel", "SloupkyOd", "SloupkyN")})
+    doplnky.update(cpos_zpet=_zapis("CPos", "(`SceneComponent.GetSocketLocation` (`{}.Telo` clovek) \"panev\")".format(cesta(chodec_bp))))
     s.zapis_text(bp, logika + VIDI % doplnky)
     s.zapis_text(bp, SPRAVCE % doplnky)
 
-    data = data_mapy()
+    unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     vychozi_ = unreal.get_default_object(bp.generated_class())
-    vektor = lambda v: unreal.Vector(*v)
-    for jmeno, h in vychozi.hodnoty(program.promenne, data, AUT, LIDI).items():
+    vektor = lambda v: v if isinstance(v, unreal.Vector) else unreal.Vector(*v)
+    for jmeno, h in hodnoty.items():
         typ = program.promenne[jmeno]
-        vychozi_.set_editor_property(jmeno, [vektor(v) for v in h] if typ == "Vector[]" else vektor(h) if typ == "Vector" else h)
-    s.nastav(vychozi_, dict(AVidel=[0] * AUT, CVidel=[0] * LIDI, ModelyLidi=lidi,
+        vychozi_.set_editor_property(jmeno, [] if jmeno in dlouhe else [vektor(v) for v in h] if typ == "Vector[]" else vektor(h) if typ == "Vector" else h)
+    skupin, sloupky = len(data["SCyklus"]), [x["skupina"] for x in _sloupky(data)]
+    s.nastav(vychozi_, dict(AVidel=[0] * AUT, CVidel=[0] * LIDI, ModelyLidi=lidi, Data=kusy, SVidel=[0] * skupin,
+                            SloupkyOd=[bisect.bisect_left(sloupky, g) for g in range(skupin)], SloupkyN=[sloupky.count(g) for g in range(skupin)],
                             ModelyAut=[model_auta(j) for j in MODELY_AUT]))
     zapis("Správce provozu: {} funkcí, {} úseků silnic, {} přechodů, {} tras pro pěší, {} skupin světel.".format(
         len(chci), len(data["UOd"]), len(data["POd"]), len(data["TOd"]), len(data["SCyklus"])))
-    return s.uloz(bp)
+    return s.uloz(bp), data
+
+
+def _sloupky(data):
+    """Sloupky semaforů seřazené podle skupiny světel: BP_Provoz pak přepíná jen ty, kterých se změna týká."""
+    return sorted(data["Semafory"], key=lambda x: x["skupina"])
 
 
 def data_mapy():
-    cesta = os.path.join(VYSTUP, s.MAPA.split("/")[-1], "provoz.json")
-    if not os.path.exists(cesta):
-        raise s.Chyba("Chybí soubor {}. Vyrobí ho priprav_mapu.py.".format(cesta))
-    with open(cesta, encoding="utf-8") as f:
-        return json.load(f)
+    slozka = os.path.join(VYSTUP, s.MAPA.split("/")[-1])
+    if not os.path.exists(os.path.join(slozka, "provoz.json")):
+        raise s.Chyba("Ve složce {} chybí provoz.json. Vyrobí ho priprav_mapu.py.".format(slozka))
+    return data_provozu.nacti(slozka, unreal.Vector)
 
 
 # ---------------------------------------------------------------- mapa
 
-def do_mapy(bp, semafor_bp, modely):
+def do_mapy(bp, data, semafor_bp, modely):
     herci = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     s.otevri_mapu()
     for h in herci.get_all_level_actors():
         if h.get_class().get_path_name().startswith(CIL + "/"):
             herci.destroy_actor(h)
     h = herci.spawn_actor_from_class(bp.generated_class(), unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
-    if not h or len(h.get_editor_property("TBody")) < 1000:
-        raise s.Chyba("Správce provozu se nepodařilo dát do mapy i s daty.")
+    if not h:
+        raise s.Chyba("Správce provozu se nepodařilo dát do mapy.")
     h.set_actor_label(JMENO_V_MAPE)
     h.set_folder_path("GrandTour/Provoz")
-    for i, x in enumerate(data_mapy()["Semafory"], 1):
+    for i, x in enumerate(_sloupky(data), 1):
         h = herci.spawn_actor_from_class(semafor_bp.generated_class(), unreal.Vector(*x["misto"]), unreal.Rotator(roll=0, pitch=0, yaw=x["smer"]))
         if not h:
             raise s.Chyba("Semafor {} se nepodařilo postavit.".format(i))
         h.static_mesh_component.set_static_mesh(modely[x["model"]])
-        h.set_editor_property("Skupina", x["skupina"])
+        s.nastav(h, dict(Skupina=x["skupina"], Poradi=i - 1))
         h.set_actor_label("Semafor {}".format(i))
         h.set_folder_path("GrandTour/Provoz/Semafory")
     zapis("Semafory: {} sloupků se světly.".format(i))
@@ -574,7 +631,8 @@ def hlavni():
     auto_bp, _ = auto(materialy_aut(vzhled.LAKY, vzhled.vyber_spz), zvuk)
     lidi = lide()
     semafor_bp, modely = semafory(vzhled)
-    do_mapy(spravce(auto_bp, chodec(lidi[0]), semafor_bp, lidi, zvuk, len(vzhled.LAKY), vzhled.SPZ_V_OBRAZKU[0] * vzhled.SPZ_V_OBRAZKU[1]), semafor_bp, modely)
+    bp, data = spravce(auto_bp, chodec(lidi[0]), semafor_bp, lidi, zvuk, len(vzhled.LAKY), vzhled.SPZ_V_OBRAZKU[0] * vzhled.SPZ_V_OBRAZKU[1])
+    do_mapy(bp, data, semafor_bp, modely)
 
 
 zapis.spust(hlavni, "Doprava, chodci a semafory jsou hotové.", "Dopravu, chodce a semafory se nepodařilo dokončit.")

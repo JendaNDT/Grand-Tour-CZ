@@ -1,0 +1,37 @@
+{
+  "nasypy": [
+    {
+      "nazev": "Ke Kostelu u Chotíkovské",
+      "duvod": "Ulice klesá od křižovatky a širší silnice, na kterou navazuje, ji na prvních metrech drží nahoře. Klesání pak vyšlo na kousku prudší, než jaké ve městě je. Násep do 25 cm ho rozloží, výšky jsou odhad.",
+      "body": [
+        [
+          263.9,
+          -119.7,
+          31.1
+        ],
+        [
+          263.5,
+          -113.7,
+          30.55
+        ],
+        [
+          262.9,
+          -107.7,
+          29.95
+        ],
+        [
+          262.4,
+          -101.8,
+          29.35
+        ],
+        [
+          262.6,
+          -97.8,
+          28.92
+        ]
+      ],
+      "vlevo": 2.5,
+      "vpravo": 2.5
+    }
+  ]
+}

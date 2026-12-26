@@ -1,0 +1,18 @@
+{
+  "srovnat": [
+    {
+      "duvod": "Silnice tu na kousku vyšla prudší, než jaká ve městě je: míchají se v ní výšky dvou ulic, které se rozcházejí, nebo okraj svahu. Stoupání se rozloží do okolí, ulice se posune nejvýš o pár desítek centimetrů.",
+      "body": [
+        [31.4, -442.3, 10],
+        [-230.8, 33, 9],
+        [-230.3, 30.6, 10]
+      ]
+    },
+    {
+      "duvod": "Nad sebou tu vedou dvě ulice a výškopis je u jejich rozdvojení slévá do prudkého svahu. Stoupání se rozloží, zem se posune nejvýš o půl metru.",
+      "body": [
+        [-282.7, -108.5, 9]
+      ]
+    }
+  ]
+}

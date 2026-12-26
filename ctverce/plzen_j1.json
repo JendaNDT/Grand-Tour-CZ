@@ -1,0 +1,67 @@
+{
+  "desky": [
+    {
+      "nazev": "smyčka u hlavního nádraží",
+      "duvod": "Na snímku jde o vyvýšenou smyčku s opěrnou zdí, ve výškopisu je pod ní zem o sedm metrů níž.",
+      "druh": "nad",
+      "body": [
+        [143.3, -334.4, 15.2],
+        [143.5, -331.5],
+        [143.8, -328.6],
+        [145.1, -325.9],
+        [146.7, -323.5],
+        [148.6, -321.3],
+        [151.0, -319.6],
+        [153.7, -318.5],
+        [156.6, -318.0],
+        [159.5, -318.3],
+        [162.3, -319.3],
+        [164.8, -320.8],
+        [166.9, -322.9],
+        [168.6, -325.3],
+        [169.6, -328.0],
+        [170.2, -330.9],
+        [170.4, -333.8],
+        [170.0, -336.7],
+        [168.9, -339.4, 15.15]
+      ],
+      "sirka": 5.5
+    }
+  ],
+  "nasypy": [
+    {
+      "nazev": "spodní rampa u hlavního nádraží",
+      "duvod": "Výškopis tu má svislou zeď, rampa na snímku stoupá plynule. Sklon je odhad.",
+      "body": [
+        [154.7, -349.6, 15.15],
+        [149.3, -351.4, 14.65],
+        [147.2, -356.4, 14.2],
+        [148.4, -362.0, 13.7],
+        [151.6, -366.7, 13.2],
+        [155.9, -370.6, 12.7],
+        [160.8, -373.7, 12.3]
+      ],
+      "vlevo": 4.2,
+      "vpravo": 4.2
+    }
+  ],
+  "smery": {
+    "duvod": "Viadukt U Trati jsou dvě jednosměrky vedle sebe: na severním stojí všechny značky čelem k východu, na jižním k západu a u jeho konce je „Provoz v obou směrech“. Směr (0 = východ, 90 = jih). Severní ulice podél trati má značky taky jen čelem k východu a šikmé čáry na snímku ČÚZK tomu odpovídají.",
+    "seznam": [
+      [-155, -243, 161.5],
+      [-155, -232, 341.5],
+      [70, -324, 161.5],
+      [-41, -282.5, 170],
+      [-37, -274, 340]
+    ]
+  },
+  "vynechat": [
+    {
+      "duvod": "Lampa a značka na viaduktu U Trati by stály v jízdním pruhu, viadukt v modelu města je užší než ve skutečnosti.",
+      "body": [
+        [200.6, -344.7],
+        [196.3, -343.9]
+      ]
+    }
+  ]
+}

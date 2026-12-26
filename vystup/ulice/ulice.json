@@ -166,6 +166,32 @@
     "sklon": -90
    }
   },
+  "lampa_stropni": {
+   "od": [
+    -0.62,
+    -0.08,
+    -0.106
+   ],
+   "do": [
+    0.62,
+    0.08,
+    0.0
+   ],
+   "trojuhelniku": 48,
+   "kolize": [],
+   "svetlo": {
+    "misto": [
+     0,
+     0,
+     -0.14
+    ],
+    "zarovka": "ledka",
+    "kandel": 150,
+    "uhel": 79,
+    "dosah": 15,
+    "sklon": -90
+   }
+  },
   "lampa_nastenna": {
    "od": [
     0.0,

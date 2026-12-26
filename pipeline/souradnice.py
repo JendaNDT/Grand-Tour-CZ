@@ -2,6 +2,7 @@
 
 Běžný převod má chybu až metr. S korekční mřížkou ČÚZK je to 3,5 cm.
 """
+import threading
 from functools import lru_cache
 
 import numpy as np
@@ -15,16 +16,27 @@ from .stahovani import stahni
 MRIZKA = "cz_cuzk_table_-y-x_3_v1710.tif"
 
 
+_vlakno, _zamek = threading.local(), threading.Lock()
+
+
 @lru_cache(maxsize=1)
-def _prevodniky():
+def _mrizka():
     slozka = SUROVA / "proj"
     stahni(f"https://cdn.proj.org/{MRIZKA}", slozka / MRIZKA)
     pyproj.datadir.append_data_dir(str(slozka))
-    cesko = AreaOfInterest(12.0, 48.5, 18.9, 51.1)
-    presny = TransformerGroup(5514, 4258, always_xy=True, area_of_interest=cesko).transformers[0]
-    if presny.accuracy > 0.05:
-        raise RuntimeError(f"Přesný převod není k dispozici (nabídnutá přesnost {presny.accuracy} m).")
-    return presny, Transformer.from_crs(4258, 25833, always_xy=True)
+
+
+def _prevodniky():
+    """Každé vlákno má vlastní: když se o jeden podělí víc vláken, knihovna PROJ spadne i s celým Pythonem."""
+    if not hasattr(_vlakno, "dvojice"):
+        with _zamek:
+            _mrizka()
+            cesko = AreaOfInterest(12.0, 48.5, 18.9, 51.1)
+            presny = TransformerGroup(5514, 4258, always_xy=True, area_of_interest=cesko).transformers[0]
+            if presny.accuracy > 0.05:
+                raise RuntimeError(f"Přesný převod není k dispozici (nabídnutá přesnost {presny.accuracy} m).")
+            _vlakno.dvojice = presny, Transformer.from_crs(4258, 25833, always_xy=True)
+    return _vlakno.dvojice
 
 
 def _over(vysledek):

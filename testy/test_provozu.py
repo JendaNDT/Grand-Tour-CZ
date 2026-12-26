@@ -1,13 +1,14 @@
 """Zkouška dopravy a chodců bez Unrealu: pustí provoz/logika.py na skutečné síti ulic a hledá srážky, zácpy a jízdu na červenou.
 
-python testy/test_provozu.py [--soubor vystup/plzen_centrum/provoz.json] [--minut 6] [--aut 45] [--chodcu 60] [--seminko 1]
+python testy/test_provozu.py [--slozka vystup/plzen_centrum] [--minut 6] [--aut 45] [--chodcu 60] [--seminko 1]
 S --semafory přijde hráč na začátku k jedné z řízených křižovatek (kterou, určí semínko) a zůstane u ní, takže se provoz sejde kolem ní.
 
 Hráč se při tom prochází, chvíli stojí na silnici a chvíli jezdí autem, takže se vyzkouší i zastavování před ním.
 S --bourat místo toho pořád naráží do aut, aby se vyzkoušelo, že si s tím provoz poradí.
+S --kde X,Y se pohybuje kolem jiného místa mapy (metry od středu), třeba na hranici dvou čtverců. S --projizdka přeletí celou mapu
+rychlostí auta, takže se vyzkouší, že se provoz kolem něj přidává a uklízí i na hranicích čtverců.
 """
 import argparse
-import json
 import math
 import sys
 from collections import Counter
@@ -15,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from provoz import jazyk  # noqa: E402
+from provoz import data as data_provozu, jazyk  # noqa: E402
 from provoz.jazyk import Vector  # noqa: E402
 from provoz.logika import Provoz  # noqa: E402
 from provoz.vychozi import hodnoty  # noqa: E402
@@ -28,9 +29,9 @@ class Zkouska(Provoz):
     def __init__(self, data, aut, chodcu):
         typy = {j: t.strip("\"'") for j, t in Provoz.__annotations__.items()}
         for jmeno, h in hodnoty(typy, data, aut, chodcu).items():
-            if typy[jmeno] == "Vector[]":
+            if typy[jmeno] == "Vector[]" and isinstance(h, list):          # dlouhé seznamy bodů vektory skládají samy
                 h = [Vector(*v) for v in h]
-            setattr(self, jmeno, Vector(*h) if typy[jmeno] == "Vector" else list(h) if typy[jmeno].endswith("[]") else h)
+            setattr(self, jmeno, Vector(*h) if typy[jmeno] == "Vector" else list(h) if isinstance(h, list) else h)
 
     def vidi(self, b):
         return False
@@ -55,10 +56,10 @@ def prekryv(a, b, pul=(212.0, 84.0)):
     return True
 
 
-def bezi(data, minut, aut, chodcu, seminko, hrac=True, podrobne=False, bourat=False, u_semaforu=False):
+def bezi(data, minut, aut, chodcu, seminko, hrac=True, podrobne=False, bourat=False, u_semaforu=False, kde=(0, 0), projizdka=False):
     jazyk.generator.seed(seminko)
     p = Zkouska(data, aut, chodcu)
-    blizke = [t for t in range(len(p.TN)) if math.hypot(p.TBody[p.TOd[t]].x, p.TBody[p.TOd[t]].y) < 38000]      # hráč chodí po středu mapy
+    blizke = [t for t in range(len(p.TN)) if math.hypot(p.TBody[p.TOd[t]].x - kde[0] * 100, p.TBody[p.TOd[t]].y - kde[1] * 100) < 38000]      # hráč chodí po středu mapy
     p.trasa_hrace = blizke[seminko * 37 % len(blizke)]
     start = p.HracPos = p.TBody[p.TOd[p.trasa_hrace]]
     if u_semaforu:
@@ -79,6 +80,8 @@ def bezi(data, minut, aut, chodcu, seminko, hrac=True, podrobne=False, bourat=Fa
             p.HracPos = krizovatka
         if bourat:
             _bourej(p, k)
+        elif projizdka:
+            _projizdka(p, k)
         elif hrac:
             _hrac(p, faze, k)
         pred = p.AStav[:]
@@ -116,14 +119,17 @@ class Semafory:
         self.nejdelsi = max(p.SCyklus, default=0.0)
         self.auto_za, self.chodec_na = [None] * len(p.AStav), [-1] * len(p.CStav)
         self.stoji, self.ceka = {}, {}                           # auto: (úsek, místo, od kdy); chodec: (přechod, od kdy)
-        self.na_cervenou, self.zasekle, self.stavy = {}, {}, {}
+        self.na_cervenou, self.zasekle, self.stavy, self.nestridaji = {}, {}, {}, {}
         self.projelo, self.preslo, self.cekalo = Counter(), Counter(), Counter()
         self.zelena = {}                                         # kdy skupina naposled svítila zeleně
         self.stopcary, self.pred_carou, self.za_carou = dict(stopcary), {}, {}
 
     def krok(self, p, cas):
-        for g, stav in enumerate(p.SStav):
-            self.stavy.setdefault(g, set()).add(stav)
+        pobliz = self.pobliz(p)
+        for g in set(self.stavy) - pobliz:                       # hráč odešel: dál se skupina nepřepíná a příště se počítá znovu
+            self._stridani(p, g, self.stavy.pop(g))
+        for g in pobliz:
+            self.stavy.setdefault(g, Counter())[p.SStav[g]] += 1
         for a in range(len(p.AStav)):
             u = p.AUsek[a]
             if p.AStav[a] != 1:
@@ -172,6 +178,16 @@ class Semafory:
                 self.zelena[g] = cas
 
     @staticmethod
+    def pobliz(p):
+        """Skupiny světel v políčku, kde je hráč, a v těch sousedních: jen tam se světla musí střídat, dál žádný provoz není."""
+        ven = []
+        for i in range(9):
+            m = p.policko(p.HracPos.x + (i % 3 - 1) * p.Mriz, p.HracPos.y + (i // 3 - 1) * p.Mriz)
+            if m >= 0:
+                ven += p.MSemafor[p.MSemaforOd[m]:p.MSemaforOd[m] + p.MSemaforN[m]]
+        return set(ven)
+
+    @staticmethod
     def zatarasen(p, prechod):
         """Stojí na přechodu auto?"""
         for a in range(len(p.AStav)):
@@ -187,9 +203,13 @@ class Semafory:
         ven = [f"auto {a} stojí v {t * 20}. s na stopčáře, pruh {u}, {-d:.1f} m za jejím začátkem" for (a, u, t), d in self.za_carou.items()]
         ven += [f"na červenou {x[0]} {x[1]}: {popis}" for x, popis in self.na_cervenou.items()] + [f"zaseklo se {x[0]} {x[1]}: {popis}" for x, popis in self.zasekle.items()]
         for g, stavy in self.stavy.items():
-            if stavy != ({1, 3} if p.SChodci[g] else {1, 2, 3, 4}):
-                ven.append(f"skupina {g} se nestřídá, ukázala jen {sorted(stavy)}")
-        return ven
+            self._stridani(p, g, stavy)
+        return ven + [f"skupina {g} se nestřídá, ukázala jen {stavy}" for g, stavy in self.nestridaji.items()]
+
+    def _stridani(self, p, g, stavy):
+        """Za nepřerušený pobyt delší než cyklus musí skupina ukázat všechna světla."""
+        if sum(stavy.values()) * KROK > 1.2 * p.SCyklus[g] and set(stavy) != ({1, 3} if p.SChodci[g] else {1, 2, 3, 4}):
+            self.nestridaji[g] = sorted(stavy)
 
 
 def _hrac(p, faze, k):
@@ -217,6 +237,18 @@ def _hrac(p, faze, k):
             p.VuzVel, p.HracPos = p.VuzSmer * v, b
     if not p.HracRidi:
         p.VuzPos, p.VuzVel = Vector(p.HracPos.x, p.HracPos.y, p.HracPos.z + 5000), Vector()
+
+
+def _projizdka(p, k):
+    """Hráč letí nad mapou rychlostí 50 km/h od jednoho kraje k druhému a zase zpátky, pokaždé jinudy. Nikomu nepřekáží."""
+    if k == 0:
+        p.cil = p.HracPos
+    if jazyk.delka2d(p.HracPos - p.cil) < 2000:
+        s, r = jazyk.generator.random(), jazyk.generator.random()
+        p.cil = Vector(p.MrizX + s * p.MrizS * p.Mriz, p.MrizY + r * p.MrizR * p.Mriz, 9000.0)
+    v = jazyk.smer2d(p.cil - p.HracPos) * 1390.0
+    p.HracPos, p.HracVel = Vector(p.HracPos.x + v.x * KROK, p.HracPos.y + v.y * KROK, 9000.0), v
+    p.VuzPos = Vector(p.HracPos.x, p.HracPos.y, 14000.0)
 
 
 def _bourej(p, k):
@@ -284,7 +316,7 @@ def _hlidej(p, k, dvojice, sraz_chodec, uvizla):
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("--soubor", type=Path, default=Path(__file__).resolve().parents[1] / "vystup" / "plzen_centrum" / "provoz.json")
+    a.add_argument("--slozka", type=Path, default=Path(__file__).resolve().parents[1] / "vystup" / "plzen_centrum", help="kde je provoz.json a provoz.bin")
     a.add_argument("--minut", type=float, default=6)
     a.add_argument("--aut", type=int, default=45)
     a.add_argument("--chodcu", type=int, default=60)
@@ -292,8 +324,11 @@ def main():
     a.add_argument("--bez-hrace", action="store_true")
     a.add_argument("--bourat", action="store_true")
     a.add_argument("--semafory", action="store_true")
+    a.add_argument("--projizdka", action="store_true")
+    a.add_argument("--kde", default="0,0")
     v = a.parse_args()
-    cisla, auta, chodci, uvizla, p, semafory = bezi(json.loads(v.soubor.read_text(encoding="utf-8")), v.minut, v.aut, v.chodcu, v.seminko, not v.bez_hrace, True, v.bourat, v.semafory)
+    cisla, auta, chodci, uvizla, p, semafory = bezi(data_provozu.nacti(v.slozka, Vector), v.minut, v.aut, v.chodcu, v.seminko, not v.bez_hrace, True, v.bourat, v.semafory,
+                                                         tuple(float(x) for x in v.kde.split(",")), v.projizdka)
     print(f"Zkouška provozu, {v.minut:g} min:", ", ".join(f"{k} {x}" for k, x in cisla.items()))
     print(f"Srážky aut: {auta}, srážky s chodci: {chodci}, auta stojící přes minutu: {uvizla}")
     rady = zkontroluj_rady(p)

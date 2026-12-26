@@ -6,9 +6,11 @@ Kde projekt je a co následuje, najdeš v [PROJECT_STATUS.md](PROJECT_STATUS.md)
 
 ## Co už tu je
 
-Nástroj, který z veřejných dat připraví jeden čtverec mapy (1008 × 1008 m) pro Unreal. Terén přitom srovná pod silnicemi a napojí na mosty, aby se po něm dalo jezdit. Pilotní čtverec je centrum Plzně od náměstí Republiky po Prazdroj.
+Nástroj, který z veřejných dat připraví mapu pro Unreal. Terén přitom srovná pod silnicemi a napojí na mosty, aby se po něm dalo jezdit. Mapa se skládá ze čtverců 1008 × 1008 m, které na sebe navazují beze švů. Dnes jich je 171 a pokrývají celou Plzeň v hranicích města. Které čtverce mapa má, říká `mapa.json`. V repozitáři jsou hotová data jen pro centrum, ostatní vyrobí skript.
 
-| Soubor ve `vystup/plzen_centrum/` | Co obsahuje |
+Každý čtverec má ve složce `vystup/` svou složku. Centrum je `plzen_centrum`, ostatní se jmenují podle světové strany a pořadí: `plzen_v1` leží jeden čtverec na východ, `plzen_z1_j1` jeden na západ a jeden na jih.
+
+| Soubor ve složce čtverce | Co obsahuje |
 |---|---|
 | `teren_x0_y0.png` | výšková mapa pro ruční založení terénu typu Landscape, 1009 × 1009 bodů po 1 m |
 | `teren.glb` | zem rozřezaná podle povrchů: vozovky, chodníky s obrubníky, dlažba, tráva, voda, 16 bloků |
@@ -19,9 +21,9 @@ Nástroj, který z veřejných dat připraví jeden čtverec mapy (1008 × 1008 
 | `stromy.json` | poloha, druh, výška a šířka koruny každého stromu a keře |
 | `znacky.glb` | dopravní značky a tabule podle dat města, i s nápisy |
 | `vybaveni.json` | poloha a natočení každé lampy, lavičky, koše a zaparkovaného auta |
-| `provoz.json` | jízdní pruhy, průjezdy křižovatkami, přednosti, přechody a trasy chodců |
+| `provoz.json`, `provoz.bin` | jen v centru: jízdní pruhy, průjezdy křižovatkami, přednosti, přechody a trasy chodců celé mapy; dlouhé seznamy jsou v druhém souboru a čte je `provoz/data.py` |
+| `dalka.glb`, `dalka.png` | zjednodušený čtverec, který je vidět z dálky, než se načte podrobný |
 | `unreal_import.json` | očekávané rozměry a výšky, podle kterých import kontroluje sám sebe |
-| `silnice_x0_y0.json` | silnice, ulice s názvy, koleje, cesty, voda a zeleň; na mostech vedou ve výšce mostovky |
 | `ortofoto_x0_y0.jpg` | letecký snímek, podle kterého se pozná tráva a štěrk (ve hře vidět není) |
 | `popis_dlazdice.json` | souhrn a výsledky kontrol |
 
@@ -79,7 +81,7 @@ Kde je vozovka, park, voda, parkoviště nebo koleje, říká ZABAGED, trávu a 
 
 Přechody, stopčáry, dělicí a krajní čáry, šikmé pruhy, žluté čáry, parkovací stání a část šipek jsou z otevřených dat města Plzně. Co v datech chybí, je doplněné ručně podle leteckého snímku ČÚZK (v `pilot.json`): pět přechodů, směr a druh zbylých šipek, řady stání na devíti parkovištích, pět jednosměrných úseků, jeden kruhový objezd, jeden dělicí ostrůvek a kus chodníku. Kde město čáru nevede, ve hře není.
 
-Šířky vozovek jsou skutečné tam, kde je dokazují čáry, přechody, šipky a vyznačená stání z dat města nebo letecký snímek ČÚZK (`pipeline/sirky.py`). Ulice bez značení, hlavně v historickém centru, mají šířku odhadnutou podle typu ulice. Odhad jsou i místa k parkování u obrubníku bez čar a druhy dlažby.
+Šířky vozovek v centru jsou skutečné tam, kde je dokazují čáry, přechody, šipky a vyznačená stání z dat města nebo letecký snímek ČÚZK (`pipeline/sirky.py`). Ulice bez značení, hlavně v historickém centru, mají šířku odhadnutou podle typu ulice. Kolem centra jsou hrany vozovek a chodníků zaměřené, bere je z Digitální technické mapy Plzeňského kraje `pipeline/technicka_mapa.py`. Odhad jsou i místa k parkování u obrubníku bez čar a druhy dlažby.
 
 ## Lampy, značky, lavičky a zaparkovaná auta
 
@@ -95,7 +97,7 @@ blender --background --factory-startup --python ulice/auta.py
 
 Po ulicích jezdí auta a chodí lidé. Kudy, počítá příprava mapy (`pipeline/doprava.py` a `pipeline/chodci.py`) ze silnic, značek, čar na vozovce a chodníků. Pruhy, přednosti a trasy chodců jsou proto odhad, ale auta zastavují před skutečnými stopčárami a kde to šířka vozovky dovolí, drží se mezi skutečnými čarami.
 
-Šest křižovatek má semafory pro auta a pro chodce. Že tam ve skutečnosti jsou, je z otevřených dat Plzně (dopravní detektory s číslem křižovatky). Odhad jsou časy zelené a červené, místa sloupků a to, které přechody mají vlastní světla. Modely vyrobí `python ulice/semafory.py`, příprava mapy ho pouští sama.
+Semafory pro auta a pro chodce má 93 křižovatek. Že tam ve skutečnosti jsou, je z otevřených dat Plzně (dopravní detektory s číslem křižovatky). Odhad jsou časy zelené a červené, místa sloupků a to, které přechody mají vlastní světla. Modely vyrobí `python ulice/semafory.py`, příprava mapy ho pouští sama.
 
 Jak se auta a lidé chovají, je v jediném souboru `provoz/logika.py`. Do Unrealu ho převede skript `do_unrealu/doprava.py`, který se spouští po `auto.py`. Stejný soubor se dá vyzkoušet i bez Unrealu:
 
@@ -104,7 +106,7 @@ python testy/test_provozu.py --minut 3
 python testy/test_provozu.py --minut 3 --semafory --seminko 0
 ```
 
-Druhý příkaz postaví hráče k jedné z křižovatek se semafory, číslo 0 až 5 vybírá kterou. Zkouška hlídá i to, že nikdo nejede ani nejde na červenou, že auta zastaví před skutečnou stopčárou a že se nic nezasekne.
+Druhý příkaz postaví hráče k jedné z křižovatek se semafory, číslo vybírá kterou (od nuly). Zkouška hlídá i to, že nikdo nejede ani nejde na červenou, že auta zastaví před skutečnou stopčárou a že se nic nezasekne.
 
 Osm různých chodců vyrobí Blender z hráčovy postavy, hotové soubory jsou ve `vystup/postava/chodci/`:
 
@@ -142,7 +144,9 @@ Pak stačí jeden příkaz:
 python priprav_mapu.py
 ```
 
-Skript data stáhne, převede, zkontroluje a obnoví náhled. Na konci vypíše u každé kontroly OK, nebo CHYBA. Co už jednou stáhl, podruhé nestahuje. Umístění čtverce se mění v `pilot.json`; budovy se zatím umí načíst jen pro Plzeň.
+Skript data stáhne, převede, zkontroluje a obnoví náhled centra. Několik čtverců počítá zároveň. Celé město (171 čtverců) trvá na Jendově počítači asi hodinu a čtvrt a je k tomu potřeba asi 40 GB volné paměti a 90 GB na disku. Na konci vypíše u každé kontroly OK, nebo CHYBA. Co už jednou stáhl, podruhé nestahuje. Další čtverec se přidá do `mapa.json`, ruční opravy centra jsou v `pilot.json` a ostatních čtverců ve složce `ctverce/`. Budovy se zatím umí načíst jen pro Plzeň.
+
+Když se měnila jen část přípravy, stačí `python priprav_mapu.py --od druha` (značení, zem, domy, lampy), nebo `--od provoz` (doprava a chodci).
 
 Importní skript se dá zkontrolovat i bez Unrealu:
 
@@ -153,6 +157,7 @@ python testy/test_importu.py
 ## Zdroje dat
 
 - Terén (DMR 5G), povrch (DMP OK), ortofoto a ZABAGED: © ČÚZK, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.cs). Terén je pod silnicemi, u mostů a v řekách upravený.
+- Hrany vozovek, chodníků a dalších ploch mimo centrum: Digitální technická mapa Plzeňského kraje, veřejná část vydaná jako otevřená data v [Digitální mapě veřejné správy](https://cuzk.gov.cz/dmvs), stav k 30. 11. 2026. Ve hře jsou upravené.
 - 3D model budov 2024: [město Plzeň, otevřená data](https://opendata.plzen.eu/public/opendata/detail/238)
 - Lampy, dopravní značky a semafory: [světelná místa](https://opendata.plzen.eu/public/opendata/detail/130) a [svislé dopravní značení](https://opendata.plzen.eu/public/opendata/detail/6), křižovatky se semafory: [dopravní detektory](https://opendata.plzen.eu/public/opendata/detail/162), město Plzeň, otevřená data. Město upozorňuje, že u silnic I. až III. třídy nemusí být značky aktuální.
 - Přechody, stopčáry a další čáry na silnicích: [vodorovné dopravní značení](https://opendata.plzen.eu/public/opendata/detail/258), město Plzeň, otevřená data.

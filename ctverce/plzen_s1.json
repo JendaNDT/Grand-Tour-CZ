@@ -1,0 +1,21 @@
+{
+  "desky": [
+    {
+      "nazev": "vjezd na střešní parkoviště u Karlovarské",
+      "duvod": "Spodní cesta vede těsně u opěry, zem na síti po dvou metrech by se u ní propadla.",
+      "druh": "pres",
+      "body": [
+        [
+          -470.2,
+          403.7,
+          11.26
+        ],
+        [
+          -463.5,
+          405.1
+        ]
+      ],
+      "sirka": 7.4
+    }
+  ]
+}

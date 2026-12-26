@@ -1,0 +1,11 @@
+{
+  "smery": {
+    "duvod": "Viadukt má pro každý směr vlastní vozovku a mapa směr neuvádí. Šipky na východní vedou všechny k severu, po západní jezdí na snímku ČÚZK auta k jihu. Směr (0 = východ, 90 = jih).",
+    "seznam": [
+      [-402, 187, 261],
+      [-420, 107, 244],
+      [-409, 187, 76],
+      [-428, 122, 75]
+    ]
+  }
+}

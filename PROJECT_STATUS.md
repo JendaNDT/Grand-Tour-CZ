@@ -1,19 +1,35 @@
 # Grand Tour CZ – Project Status
-*Naposled aktualizováno: 25. 12. 2026*
+*Naposled aktualizováno: 26. 12. 2026*
 
 ## 🎯 Co to je
 Hra ve stylu GTA ve skutečné České republice, postavená z otevřených geodat.
 Stack: Unreal Engine 5.9 + Unreal MCP + Claude Code, příprava dat v Pythonu, vlastní modely skriptem v Blenderu 5.3.
 
 ## ⏭️ Příští krok
+**Projet se po celé Plzni a říct, co nesedí.** Mapa má teď celé město v jeho hranicích, 171 čtverců. Nejvíc pomůže, když projedeš ulice, které dobře znáš, a u chyby řekneš název ulice nebo křižovatky: kde auta jezdí jinak, než smějí, kde chybí nebo přebývá semafor, kde je silnice moc prudká a kde něco stojí v cestě. Pracuje se jen na téhle mapě, další území přijde možná časem jako DLC (Jendovo rozhodnutí z 26. 12. 2026).
 **Vyzkoušet ničení v katedrále a říct, co nesedí:** levým tlačítkem myši (na ovladači pravou spouští) postava hodí dlažební kostkou, autem se dá prorazit vchod a projet lavicemi. Zajímá nás, jestli se věci nerozbíjejí moc snadno nebo moc těžko, jestli je úlomků akorát a jak to zní. Pořád čeká i názor na katedrálu samotnou (barva kamene, okna, věž, noční nasvícení, světlo a šero uvnitř, vitráže, oltáře, sochy). Další stavby v pořadí: radnice s Císařským domem, františkánský kostel s klášterem, hlavní nádraží, brána Prazdroje, Západočeské muzeum a Pivovarské muzeum.
 Pořád platí i starší prosba: **projet se a projít mezi auty a lidmi a říct, co nesedí** (moc nebo málo aut a lidí, moc opatrní nebo moc drzí řidiči, kudy lidé chodí, jestli semafory stojí a střídají se tak, jak to znáš, a jestli čáry a přechody sedí s tím, co znáš z ulice). **A projet se večer:** klávesou N se posouvá čas, po setmění řekni, jestli není moc tma nebo moc světlo, jestli lampy mají barvu, jakou znáš, a jestli den dlouhý 48 minut vyhovuje. Pořád čeká i názor na ulice s lampami a značkami, nastupování, zvuk motoru, jízdu a novou zem. Jízdu Radbuzy doladit podle Jendova pocitu, čísla pro motor, brzdy, přilnavost a kameru jsou nahoře v `do_unrealu/auto.py`.
 Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,33 TB volno) v projektu `GrandTourCZ` (Blueprint, bez obsahu šablon), mapa `/Game/GrandTour/Mapy/plzen_centrum`. Výsledek posledního importu je v `do_unrealu/posledni_import.txt`.
 
 ## ✅ Hotovo
 - Příprava mapy jedním příkazem (`python priprav_mapu.py`): stažení, převod, kontrola, náhled
-- Pilotní čtverec 1008 × 1008 m: terén, 829 budov, 234 mostů, zdí a dalších staveb, 18,6 km silnic a ulic s názvy
-- 49 automatických kontrol, všechny v pořádku (budovy sedí na 11 cm vodorovně a 9 cm výškově)
+- **Celá Plzeň (26. 12. 2026):** 171 čtverců, 174 km², celé město v jeho hranicích a k tomu kousky okolí v krajních čtvercích. 63 157 budov, 998 km ulic, 929 975 stromů, 114 303 keřů, 23 542 lamp, 19 775 sloupků se značkami, 10 281 laviček, 22 466 zaparkovaných aut, 54 286 vyznačených stání, 1 003 přechodů a 658 stopčar. Centrum zůstalo se všemi ručními opravami, semafory, katedrálou i ničením, ostatních 170 čtverců se připravuje stejným příkazem
+- Čtverce na sebe navazují beze švu: na všech 309 hranicích je schod 0,0 cm a stejný povrch na obou stranách (změřeno v připravených datech). Hlídají to tři kontroly, provoz přes hranice další
+- Mimo centrum berou ulice hrany vozovek a chodníků z Digitální technické mapy Plzeňského kraje, takže šířky jsou skutečné, ne odhadnuté. Centrum si nechalo svoje pravidla a obojí se potkává podél ulic, ne napříč
+- Doprava jezdí po celém městě: 7 079 pruhů, 12 610 průjezdů křižovatkami, 1 082,1 km, 93 křižovatek se semafory (940 sloupků), 276 přechodů se světly. Chodci mají 8 917 okruhů. Zkoušky bez Unrealu po třech minutách provozu: 128 ze 128 v pořádku (každá křižovatka se semafory aspoň jednou, projížďky, bourání, běhy bez hráče a třináct čtvrtí), po šesti minutách taky 128 ze 128. Nikde se nic nesrazilo, nezaseklo a na červenou nikdo nejel ani nešel. Křižovatku, kterou rozděluje tramvaj nebo střední pás, řídí jeden plán světel pro obě půlky
+- Ve hře se čtverce načítají samy, když se k nim hráč blíží na 450 m, a mizí nad 600 m. V dálce místo nich stojí zjednodušený tvar celého čtverce, celé město dohromady má 39,9 milionu trojúhelníků (50 až 540 tisíc na čtverec)
+- Zkoušky celého města ve hře (kopie projektu, 26. 12. 2026): podél všech 309 hranic čtverců dopadlo 777 135 paprsků a zem nechyběla ani jednou. Auto projelo přes hranice 227 tras (36,7 km) a postava prošla 102 tras (8,1 km). Napoprvé mělo potíže 42 tras autem a jedna pěšky, většinou o zaparkované auto, sloupek nebo auto z provozu. Po opakování pomaleji a bez provozu zbyly čtyři: K Sinoru (x −4529, y 5782), Tisová (x 528, y 5543), 28. října (x 2049, y −3484) a x 5073, y −531. Ve všech zkušební řidič zkrátil oblouk o 0,5 až 1 m a zavadil o značku nebo lampu vedle silnice, v zemi ani na švu chyba není
+- Čtyři trasy autem se napoprvé propadly hned na startu. Zkouška tam auto přenesla skokem, když počítači docházela paměť, a při opakování s volnou pamětí projely všechny. Při běžné jízdě se čtverec načítá 450 m předem
+- Provoz ve hře na 16 místech města (26. 12. 2026): všude jezdilo 45 aut a chodilo 40 lidí, jen u jednoho místa v Božkově nejsou v okolí trasy pro pěší. Za minutu a čtvrt přejelo hranici čtverců až 77 aut, nikdo nebyl bez země pod sebou. Kola jsou v 99 % měření nejvýš 2,3 cm od vozovky, chodci nejvýš 12,7 cm (na obrubnících)
+- Centrum prošlo ve velké mapě znovu (26. 12. 2026): nastoupení, jízda, světla, vystoupení, večerní rozsvícení a ranní zhasnutí, deset dveří a 23 světel v katedrále, rozbití okna kostkou a proražení dveří autem
+- Dřívější zkoušky mapy 3 × 3 (26. 12. 2026): 96 z 99 tras autem a 69 z 69 pěšky přes hranice bez potíží, centrum prošlo znovu celé: nastoupení, jízda, světla, den a noc, dveře a světla v katedrále, rozbití okna kostkou a proražení dveří autem
+- Celé město je i ve skutečném projektu `GrandTourCZ` (26. 12. 2026, místní Git `0a8471c`, od téhož dne i na GitHubu: projekt v soukromém repozitáři, skripty a hotová data centra ve veřejném; ostatních 170 čtverců je jen v počítači). Čistá kopie převzatá přes Git a doplněná o čtverce prošla ve hře: nastoupení, jízda, světla, večer a ráno a pět čtvrtí od Křimic po Černice. Všech 10 732 souborů v projektu s ní souhlasí. V Jendově editoru se s ním zatím nehrálo
+- Plynulost celého města (neviditelný editor, 1920 × 1080, RTX 5080, bez jiné zátěže): při průletu rychlostí 100 km/h (pět tras přes celé město, tři z nich i v noci, dohromady 42,6 km, provoz zapnutý) trvá snímek v průměru 9,1 až 9,7 ms, tedy 103 až 110 snímků za sekundu, a 99 % snímků je do 13 až 17 ms. Ze 162 615 snímků jich bylo 239 delších než 30 ms, nejdelší 0,35 s hned při prvním průletu centrem, při opakování na stejném místě 0,10 s. Čtverec pod hráčem nechyběl ani jednou. Editor si bere nejvýš 20 GB paměti (při focení z výšky 28 GB) a grafická karta do 10,6 GB. Ve hře na 3 × 3 čtvercích to bylo 9,0 až 9,3 ms
+- Při importu se našly a opravily díry shora: model města má u některých domů a mostů vodorovné plochy otočené naruby (v každém čtverci 5 až 29 staveb), shora nebyly vidět a dalo se jimi propadnout
+- Zem v celém městě má obrázky povrchů ve správné velikosti (26. 12. 2026): Unreal jejich polohu ukládal zkráceně a pár kilometrů od náměstí se tráva a dlažba roztahovaly do pruhů, trochu to bylo znát už na mapě 3 × 3
+- Panelová sídliště (Bory, Skvrňany, Doubravka, Slovany, Lochotín, Bolevec, Košutka, Vinice) mají vlastní panelové fasády, vily a chalupy taky. Dálnice D5 má tunel Valík, mosty a protihlukové stěny
+- Původní čtverec v centru 1008 × 1008 m: terén, 829 budov, 234 mostů, zdí a dalších staveb, 18,6 km silnic a ulic s názvy
+- Automatické kontroly: 4 871 ve 171 čtvercích a 21 pro provoz, chodce a švy, všechny v pořádku se stejnými limity (v původním čtverci jich bylo 49: budovy sedí na 11 cm vodorovně a 9 cm výškově)
 - Terén srovnaný pro jízdu (24. 12. 2026, `pipeline/vozovky.py`): největší schod na vozovce klesl z 5,97 m na 14 cm, díry mezi břehem a mosty jsou zasypané, vozovky vyhlazené, silnice v datech vedou po mostech ve výšce mostovky
 - Nová mapa naimportovaná a vyzkoušená ve hře: postava přešla 120× konce mostů (tři stopy, oba směry) a přeběhla šest velkých mostů bez zaseknutí, ze 4610 bodů silnic a mostů změřených paprskem se jen jeden liší o víc než 5 cm (chodník u opěrné zdi, 12 cm)
 - 3D náhled v prohlížeči i na mobilu
@@ -55,7 +71,7 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Přes Rooseveltův most jezdí auta oběma směry. Vypadl kvůli tomu, že se v půdorysu kříží s ulicí pod sebou; doprava teď rozlišuje, co vede nad čím
 - Řidiči vidí červenou i za krátkým pruhem mezi dvěma křižovatkami. U K129 je takový pruh dlouhý jen 8 m a auto tam dřív občas zastavilo až metr a půl za čarou. Našla to zkouška bez Unrealu se semínkem 9. A koho chodec zastaví předkem až metr za čárou, ten už se na červenou nerozjede
 - Import do Unrealu po sobě uklidí modely bloků, které v nové mapě nejsou. Dřív skončil chybou, když ve čtverci 252 × 252 m nezbylo žádné značení
-- Zkoušky bez Unrealu po těchhle změnách: 43 kontrol a zkouška importu v pořádku, ze 128 běhů provozu po 3 minutách je 127 bez chyby (přes semafory 6 382 aut a 5 549 chodců, u čar zastavilo 3 826 aut, na červenou nikdo). V posledním (`--bez-hrace --seminko 8`) stálo jedno auto přes minutu ve frontě před přechodem, přes který šli lidé bez přestávky. Předchozí verze mapy měla ve stejně dlouhé zkoušce chyby tři
+- Zkoušky bez Unrealu po těchhle změnách: 43 kontrol a zkouška importu v pořádku, ze 128 běhů provozu po 3 minutách je 127 bez chyby (přes semafory 6 382 aut a 5 549 chodců, u čar zastavilo 3 826 aut, na červenou nikdo). V posledním (`--bez-hrace --seminko 8`) stálo jedno auto přes minutu ve frontě před přechodem, přes který šli lidé bez přestávky. Předchozí verze mapy měla ve stejně dlouhé zkoušce chyby tři. Od 26. 12. 2026 lidé po čtvrt minutě pustí auto, které před přechodem čeká, a zkouška prochází
 - Ve hře vyzkoušeno v kopii projektu (25. 12. 2026): import má 61 modelů s odchylkou 0,0 cm, přes Rooseveltův most projelo za 130 s 17 aut oběma směry a kola měla nejhůř 2 cm od vozovky. Postava přešla všech 150 zkoušených stání (z obou stran 75 míst) a 72 přechodů. U všech šesti křižovatek se semafory po 95 s nikdo nejel ani nešel na červenou, auta u skutečných čar zastavila 115krát. Nastoupení, jízda, brzdění a vystoupení fungují
 - Parkovací stání, šipky a provoz přes most jsou i ve skutečném projektu `GrandTourCZ` (25. 12. 2026, místní Git `f7f9ad4`): import přes MCP trval 88 s a `doprava.py` 62 s, 61 modelů, odchylka rozměrů 0,0 cm. Čistý klon z téhle zálohy prošel ve hře při 112 snímcích za sekundu: nastoupení, jízda, brzda i vystoupení, 12 z 12 stání pěšky, přes Rooseveltův most za 90 s 7 aut oběma směry, u K129 39 aut a 17 chodců přes semafory, nikdo na červenou. Přímo v otevřeném editoru zkouška neproběhla: s oknem na pozadí hra běží jen na 3 snímky za sekundu
 - Skutečné šířky vozovek (25. 12. 2026, `pipeline/sirky.py`): kde je dokazují krajní a dělicí čáry, přechody, stopčáry, šipky, vyznačená stání nebo letecký snímek ČÚZK, je vozovka široká podle nich, ne podle odhadu. Přibylo 9 343 m² asfaltu (ze 111 066 na 120 409). Krajní čáry leží na svém místě na 7 449 m místo 4 122 m, k obrubníku se jich muselo přitáhnout jen 134 m místo 2 478 m
@@ -94,7 +110,7 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Zkoušky nové země v kopii projektu (24. 12. 2026): import do čisté kopie za 55 s, 47 modelů, výšky ve 36 bodech sedí. Auto projelo mosty 12× z 12 bez nárazu a přejelo 48 z 48 obrubníků. Postava přešla všech 120 konců mostů a 278 z 280 obrubníků (zbylé dva jsou jedno místo tam a zpět, kde stojí zeď). Hra běží na 120 snímcích za sekundu
 - Nová zem je i ve skutečném projektu `GrandTourCZ` (24. 12. 2026): import přes MCP trval 57 s, 47 modelů, odchylka rozměrů i výšek 0,0 cm, uložená v místním Gitu (`ccafe78`). Kopie obnovená z téhle zálohy prošla ve hře: mosty 12× z 12 bez nárazu, chůze přes konce mostů a obrubníky 398 ze 400, nastoupení, jízda, brzda i vystoupení, 120 snímků za sekundu
 - Trasy městem: z 87 jich 80 dojede (šest z nich až samostatně, ve skupině se auta na společném startu zaklínila do sebe). Šest nedojede stejně jako před novou zemí. Navíc teď nedojela trasa 64: vede tak těsně kolem rohu domu, že o průjezdu rozhoduje pár centimetrů, a při zkoušce s různým odstupem se tam auto zaseklo na staré i nové mapě
-- Záloha projektu v Unrealu: místní Git ve složce `GrandTourCZ` (větev `hlavni`), obnova vyzkoušená (kopie obnovená ze zálohy s fasádami a stromy se spustila a auto v ní jezdí). Od 25. 12. 2026 je celý projekt i s historií také mimo počítač, v soukromém repozitáři `JendaNDT/GrandTourCZ` na GitHubu (první odeslání `05ab202`, 298 MB). Čerstvě stažená kopie souhlasila: stejný commit, 9 z 9 verzí, 375 souborů, `git fsck` bez chyby. Naposledy odesláno 25. 12. 2026 s nocí (`fa5f0e3`). Novější commity jsou jen na počítači, dokud Jenda neřekne, ať se pošlou
+- Záloha projektu v Unrealu: místní Git ve složce `GrandTourCZ` (větev `hlavni`), obnova vyzkoušená (kopie obnovená ze zálohy s fasádami a stromy se spustila a auto v ní jezdí). Od 25. 12. 2026 je celý projekt i s historií také mimo počítač, v soukromém repozitáři `JendaNDT/GrandTourCZ` na GitHubu (první odeslání `05ab202`, 298 MB). Čerstvě stažená kopie souhlasila: stejný commit, 9 z 9 verzí, 375 souborů, `git fsck` bez chyby. Naposledy odesláno 26. 12. 2026 s celou Plzní (`0a8471c`). Novější commity jsou jen na počítači, dokud Jenda neřekne, ať se pošlou
 - Import do Unrealu 5.9 (24. 12. 2026): prošel napoprvé za 38 s bez úprav skriptu, 32 modelů, odchylka rozměrů i výšek 0,0 cm
 - Vyzkoušeno ve spuštěné hře: chůze, skok a náraz do zdi katedrály; letecký snímek sedí s domy (kontrola pohledem shora)
 - Propojení Claude Code s editorem přes Unreal MCP: import šel spustit nástrojem `execute_python` v otevřeném editoru, bez úpravy `.uproject` (Python zapíná plugin All Toolsets). Skript musí začínat `await asyncio.sleep(0)`, jinak se zabalí do jedné vratné operace
@@ -119,12 +135,14 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Nastupovat i do zaparkovaných aut
 - Stébla trávy zblízka (teď je trávník jen obrázek)
 - Zvednuté chodníky na mostech
-- Skutečné šířky ulic bez značení, hlavně v historickém centru. Ze snímku ČÚZK jde poznat jen asi 16 % jejich krajů, chtělo by to jiný otevřený zdroj, například technickou mapu
-- Tramvaje, autobusy a jiná auta než Radbuza a její karoserie
+- Skutečné šířky ulic bez značení, hlavně v historickém centru. Ze snímku ČÚZK jde poznat jen asi 16 % jejich krajů, pomohla by Digitální technická mapa kraje, podle které jsou už udělané čtverce kolem centra. V centru by ale změnila hotové a odzkoušené ulice
+- Tramvaje, trolejbusy, autobusy a jiná auta než Radbuza a její karoserie. Koleje a zastávkové značky už na mapě jsou
 - Hustší provoz podle ulice a denní doby
 - Policie, mise, dabing, autorádia
-- Rozšíření na další čtverce a města
-- Panelové sídliště (v pilotním čtverci skoro není)
+- Plzeňský kraj jako možné DLC, viz „Zvětšování mapy“ (odložené, je k němu jen návrh)
+- Krajina za hranicí města: teď tam zem končí a v dálce je jen modrý pruh
+- Okna na úzkých výstupcích fasád (pod 1,9 m): dům s takhle členěnou stěnou má teď zeď bez oken (třeba x −936, y 20)
+- Lampy zavěšené na lanech nad ulicí (jen v devíti čtvercích kolem centra jich je v datech města asi 120)
 
 ## 🐛 Známé bugy
 - Rozbité věci v katedrále se samy neopraví, celé jsou zase až po novém spuštění hry. Postava při hodu nehýbe rukou, chodci na ničení nereagují a stavba sama spadnout nemůže
@@ -138,14 +156,14 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Jízdní pruhy, přednosti, jednosměrky a trasy chodců jsou odvozené z tvaru ulic a ze značek, na složitých křižovatkách nemusí odpovídat skutečnosti
 - V jedoucích autech není vidět řidič a řidiči neobjíždějí překážku, jen před ní stojí a troubí. Když hráč odjede, auto se časem uklidí
 - Sražení chodci se po chvíli uklidí a nikdo na nehodu nereaguje
-- Na okraji mapy auta mizí asi 4 m za krajem země
-- Přes přechod bez semaforu pouštějí auta chodce jednoho po druhém. Když jich jde souvislý proud, čeká fronta i přes minutu, na staré mapě stejně jako na nové (třeba x 416, y −25)
+- Na vnějším okraji mapy auta mizí asi 4 m za krajem země
+- Přes přechod bez semaforu pouštějí auta chodce jednoho po druhém. Když jich jde souvislý proud, čeká fronta asi čtvrt minuty, pak lidé auto pustí
 - Chybí 10,8 % značek (druhy, které skript neumí nakreslit, nebo pro ně není volné místo) a 1,8 % lamp. Zemní světla a lampy zavěšené na lanech jsou vynechané schválně
 - Natočení značek data neobsahují, počítá se ze směru jízdy: na složitých křižovatkách může některá koukat špatně. Město navíc upozorňuje, že u silnic I. až III. třídy nemusí být data aktuální
 - Dvě místa na zkušebních trasách pro chodce (zeď u x −217, y −463 a lávka x −417, y −320) vycházejí stejně jako před vybavením ulic
 - Dva podchody pro pěší (pod mostky x 70, y −75 a u Ukrajinské x 190, y 437) nemají v terénu průchod, v datech ČÚZK jsou zasypané
 - Konec mostu U Jána má v modelu města zvýšenou hranu, na vozovce je tam schod asi 10–14 cm
-- Dvě ulice vedou v datech skrz dům (x 100, y 36 a x −308, y 114), nejspíš průjezdy, které model města nemá; auto tam narazí do zdi
+- Průjezdy domem má model města většinou jako plnou zeď, v centru třeba na x 100, y 36 a x −308, y 114: hráč s autem tam narazí. Auta a chodci tamtudy od 26. 12. 2026 nechodí ani nejezdí, kvůli zdem v cestě z něj vypadlo 17 vedlejších uliček a dvorů. Otevřít průjezdy v modelu domů by šlo ručně
 - Nápověda „E: nastoupit / vystoupit“ je jen ladicí text vlevo nahoře
 - Při nasedání projde tělo místy 1–4 cm do dveří, prahu nebo stropu (měřeno po 0,1 s), z běžného pohledu to vidět není
 - Vnitřek auta je jednoduchý: sedačky, palubka a volant, budíky na palubce nejsou
@@ -157,16 +175,24 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - Asi 12 % vysoké zeleně nemá svůj strom (kontrola „Vysoká zeleň bez stromu“, limit 20 %)
 - Pořád je začátek května a měsíc je vždycky v úplňku. V noci jezdí stejně aut a chodí stejně lidí jako ve dne
 - Při nízkém slunci projde mezi domy naproti úzký proužek světla a kreslí na zeď tenkou čáru, nejspíš škvírou mezi sousedními domy
-- Oblast za okrajem mapy je v noci vidět jako prázdná obloha se září města
+- Oblast za hranicí města je v noci vidět jako prázdná obloha se září města, ve dne jako tmavě modrý pruh na obzoru
 - Unreal hru neposouvá, když je editor minimalizovaný: zkoušky přes MCP pak zůstanou viset
-- V dálce za městem je jen modrá obloha bez krajiny
 - 60 objektů se nedotýká země (například přístřešky nástupišť) – seznam je v `popis_dlazdice.json`, projít ručně
-- Zdi a mosty na okraji přesahují čtverec, nejdelší asi o 200 m – oříznout při napojování dalších čtverců
+- Stavba, která leží přes hranici čtverců, patří celá jednomu z nich: dlouhý most nebo zeď se proto ukáže podrobně, až když se načte ten její
 - Ulice bez značení a místa k parkování u obrubníku bez čar mají šířku odhadnutou podle typu ulice, ne změřenou. Na dvou vyznačených stáních (Na Poříčí a Denisovo nábřeží) auta při průjezdu zasahují přes čáru. Pět značek z dat města (přechody, stopčáry a šipky) leží na vjezdech a ve dvorech, kam v mapě žádná silnice nevede: jsou tam jen nakreslené a auta tam nejezdí. Jeden dělicí ostrůvek (Na Rychtářce u Tyršovy) vypadá na snímku jako asfalt a chodník v zatáčce Americké u Prokopovy vycházel jako vozovka, oba jsou proto zadané ručně (`ostruvky` v `pilot.json`)
 - Na severním parkovišti (x −470, y −403) se řady z dat města neshodují se snímkem ČÚZK: auta na něm stojí kolmo k nim a povrch je starý. Nejspíš se předělávalo až po vyfocení, ve hře jsou řady podle města
 - Dvě šipky u x −160, y 333 jsou na snímku pod stromem, jejich směr neznám, a proto ve hře nejsou
 - Kolejí na nádraží je víc než v datech: ZABAGED zná jednu osu, ostatní jsou doplněné souběžně po 4,9 m
-- Za okrajem čtverce není zem ani zábrana, z náměstí je to na západ jen asi 160 m
+- Za hranicí města není zem ani zábrana, auto i postava tam spadnou
+- Zjednodušený čtverec v dálce nemá lampy, značky ani auta a stromy v něm jsou hrubší. Přepnutí na podrobný je na 450 m vidět, když se na ně hráč dívá z výšky
+- U podjezdu U Prazdroje chybí v modelu města železniční most u nástupiště a kolem x 760, y 500 se technická mapa neshoduje s leteckým snímkem (křižovatka se nejspíš přestavovala)
+- Za hranicí města mapa končí rovným okrajem čtverců: město v ní je celé, z okolních obcí jen to, co se do krajních čtverců vešlo
+- Na 62 vedlejších ulicích a dvorech auta nejezdí: v cestě tam stojí dům nebo zeď z modelu města, nebo osa ulice vede mimo vozovku. Hráč tam vjet může
+- Dopravní ostrůvky přímo na ose ulice ve hře nejsou, auta by do nich najížděla
+- Které přechody mají světla a jak se na dělených ulicích spojují do jedné křižovatky, je odhad podle dopravních detektorů a vzdálenosti. Regensburská je v provozu jen směrem na jih
+- Mosty, které v modelu města chybí, mají jen jednoduché zábradlí. Asi na dvaceti místech je sklon ulice srovnaný ručně a dvě krátké rampy jsou doplněné, jejich výšky jsou odhad
+- Solární panely na loukách (třeba v Křimicích u Chebské) vypadají ve hře jako pruhy asfaltu, příprava mapy je na snímku nepozná`n- Pár aut, lamp a značek je vynechaných, protože by stály v jízdním pruhu nebo v trase chodců
+- Kde se smí parkovat u obrubníku bez značení, je pořád odhad, i mimo centrum
 - Unreal při importu hlásí u budov „nearly zero tangents“ (plochy s nulovou velikostí v datech města), na pohled to nevadí
 
 ## 🏗️ Klíčová rozhodnutí
@@ -187,6 +213,19 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - **Časy semaforů se počítají při přípravě mapy, hra je jen přehrává:** kontrola tak ještě před hrou ověří, že se nikdy nepotkají dva směry, které si překážejí. Proti sobě smí mít zelenou i odbočující auta, dají si přednost
 - **Projekt z Unrealu má vlastní soukromý repozitář:** v jeho historii jsou smazané soubory ze šablon Epicu a ty se veřejně šířit nemají. Veřejný `Grand-Tour-CZ` má skripty, data a vlastní modely
 - **Unreal 5.9:** Jenda ho má nainstalovaný, je to ostrá verze a Unreal MCP je v ní zapnutý rovnou. Ukázkové město City Sample PCG Epic připravil pro 5.8 a podpora 5.9 není potvrzená; kdyby nešlo otevřít, nainstaluje se 5.8 vedle jen na prohlížení
+- **Čtverce mají vlastní úrovně, které hra načítá sama, ne World Partition:** World Partition jde skriptem založit, ale velikost jeho mřížky a načítání se z Pythonu nastavit nedají. Takhle zůstalo centrum beze změny a čtverec jde připravit, naimportovat i vyměnit samostatně
+- **Provoz a chodci se počítají pro celou mapu najednou:** hranici čtverců vůbec neznají. Krátké seznamy jsou v `provoz.json`, dlouhé (miliony bodů tras) v `provoz.bin`, který je proti textu asi desetkrát menší
+- **Dlouhé seznamy tras jsou v několika datových assetech (`DA_Provoz_…`), ne v Blueprintu ani v mapě:** Blueprint si je ukládá i jako text a mapa by s nimi přerostla 100 MB, které GitHub u jednoho souboru dovolí
+- **Terén se tam, kde se od měření stavělo, bere z novějšího povrchu:** holý terén ČÚZK je v některých čtvrtích starší než dnešní haly, parkoviště a sjezdy a ulice by vedly metry pod zemí nebo nad ní. Letecké snímky (DMP OK) jsou novější, ale vidí i střechy a stromy, proto se z nich bere jen plocha, na kterou se dá plynule dojít ze známé země
+- **Mosty a nájezdy, které v modelu města chybí, se doplňují samy:** jednoduchá deska se zábradlím ve výšce podle terénu a technické mapy. Bez nich by silnice u řeky nebo nad tratí spadla dolů
+- **Dálniční tunel Valík je zadaný ručně:** žádná otevřená data neříkají, jak vypadá uvnitř. Portály a výšky jsou podle výškopisu, šířka a obklad jsou odhad
+- **Dvě ulice jsou vynechané ručně** (`zrusene_ulice` v `mapa.json`): na jedné dnes stojí prodejní hala, druhá je krátký vjezd na mezi, který by dělal schody v ulici pod ním
+- **Dělená ulice má na křižovatce jeden plán světel:** auta i lidé by jinak zůstávali stát mezi oběma půlkami. Přes ostrůvek užší než 4,5 m se přechází najednou, na zelenou se na něm nečeká
+- **Obrázky povrchů se ukládají v plné přesnosti:** zabere to o něco víc místa, ale jinak by se tráva a dlažba pár kilometrů od náměstí roztáhly do pruhů
+- **Import po čtyřech čtvercích a nejvýš ve třech editorech:** každý editor si bere 10 až 17 GB paměti a po pár čtvercích ji nevrací. Se čtyřmi by 64 GB nestačilo
+- **Hra zůstává u Plzně, další území až časem jako DLC:** rozhodl Jenda 26. 12. 2026. Nejdřív se dotáhne tahle mapa
+- **Kraj ne ve stejné podrobnosti jako město:** podle změřených čísel by se nevešel ani na disk, ani do rozumného času
+- **V Gitu je jen centrum, ostatních 170 čtverců ne:** kdykoli se dají vyrobit znovu, data přípravou mapy a kusy v Unrealu importem. V projektu mají 4,5 GB v 10 028 souborech (největší 7 MB), připravená data 7,2 GB (největší soubor 66 MB). GitHub by je po souborech vzal, ale každý nový import je změní skoro všechny a historie by rostla o gigabajty. Projekt obnovený ze zálohy proto má podrobné jen centrum, dokud se znovu nespustí `importuj_soubezne.py`. Rychlejší je zkopírovat složky `Content/GrandTour/Ctverce`, `Mapy/Ctverce` a `Dalka` na jiný disk
 - **Pilot 1 × 1 km v centru Plzně:** Plzeň má otevřený 3D model, čtverec má historii i průmysl a je dost malý na doladění
 - **Měřítko 1:1, souřadnice EPSG:25833, výšky Bpv 80–1680 m:** stejné pro celou ČR, aby na sebe další čtverce navazovaly
 - **Terén zatím jako 3D model, ne Landscape:** Landscape z Pythonu založit nejde ani v 5.9 (umí jen upravovat vrstvy hotového), model se importuje sám; k Landscape nebo Mesh Terrain se vrátíme při úpravách terénu
@@ -223,9 +262,21 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - **Zaparkovaná auta vznikají z Radbuzy:** jeden skript, čtyři karoserie, barvu a SPZ dostane každý kus až v Unrealu
 - **Stěny budov sahají 2 m pod zem:** tak je kreslí město schválně, neopravovat
 
+## 🗺️ Zvětšování mapy
+- **Hotovo (26. 12. 2026): celá Plzeň, 171 čtverců, 174 km².** Změřeno: stažená data 2,7 GB, pracovní soubory při výpočtu 75 GB, hotová data 7,2 GB, v projektu 4,5 GB. Příprava trvá asi hodinu a čtvrt (součet změřených kroků), import do Unrealu asi hodinu a dvacet minut se třemi editory naráz
+- **Plzeňský kraj je odložený, možná bude časem jako DLC. Je k němu jen návrh, nic se nestahuje ani nestaví.** Kraj má 7 646 km², tedy asi 7 500 čtverců. Kdyby byl celý tak podrobný jako město, vyšlo by to podle změřených čísel z Plzně (odhad) na 315 GB hotových dat, 195 GB v projektu, přes 3 TB pracovních souborů a skoro 60 hodin importu. Takhle to tedy nejde
+- **Navržený postup pro kraj:**
+  1. Krajina za hranicí města: zjednodušený terén s lesy, poli, vodou a hlavními silnicemi, nejdřív asi 10 km kolem Plzně. Město by přestalo končit hranou a obzor by nebyl prázdný
+  2. Silnice mezi městy: podrobný pás kolem hlavních tahů, aby se dalo dojet do dalších měst
+  3. Města a obce jedno po druhém: domy z půdorysů a výšek ČÚZK, silnice a chodníky z Digitální technické mapy kraje
+- **Co v kraji chybí proti Plzni:** 3D model budov (Zeměměřický úřad ho pro celou republiku chystá k začátku roku 2030), otevřená data o lampách, značkách, čarách a semaforech. Tam by se muselo doplňovat podle pravidel, ne podle skutečnosti
+- **Kolik by se stahovalo (odhad z několika listů):** terén 4,3 GB, technická mapa 1,3 GB. Povrch a letecký snímek mají pro celý kraj každý přes 100 GB, braly by se proto jen pro města a okolí silnic
+
 ## 📁 Stav souborů
 - `priprav_mapu.py` – hlavní skript
-- `pilot.json` – umístění čtverce a ručně doplněné nájezdy, povrchy, přechody, šipky, stání, směry a ostrůvky
+- `mapa.json` – které čtverce mapa má
+- `ctverce/` – ruční opravy čtverců mimo centrum, stejná pole jako v `pilot.json`
+- `pilot.json` – umístění centra a jeho ručně doplněné nájezdy, povrchy, přechody, šipky, stání, směry a ostrůvky
 - `pipeline/` – stahování, terén, hladina, povrchy, šířky vozovek, značení, budovy, fasády, stromy, silnice, srovnání vozovek, jízdní pruhy, trasy chodců, kontroly, náhled
 - `niceni/` – skripty na dlažební kostku, odlomky kamene a prach a na zvuky rozbíjení
 - `pamatky/` – skripty na významné stavby (zatím katedrála, zvlášť vnějšek, vnitřek a vybavení), jejich povrchy a seznam předloh s autory
@@ -233,7 +284,7 @@ Běží na Jendově počítači (Ryzen 9 9950X3D, RTX 5080 16 GB, 64 GB RAM, 1,3
 - `fasady/` – skripty na obrázky fasád a střech (první běží v Blenderu)
 - `stromy/` – skript na modely stromů
 - `ulice/` – skripty na lampy, lavičky, koše, značky, semafory a zaparkovaná auta (auta v Blenderu)
-- `vystup/` – hotová data pro Unreal (398 MB, z toho 189 MB památky, 44 MB budovy, 42 MB obrázky povrchů a 33 MB obrázky fasád)
+- `vystup/` – hotová data pro Unreal (7,2 GB: 171 čtverců po 16 až 159 MB, k tomu památky, obrázky povrchů a fasád). Složky čtverců mimo centrum nejsou v Gitu, vyrobí je `priprav_mapu.py`
 - `auta/` – skripty na model auta (Blender), na zvuky auta a na ciferník rychloměru
 - `postava/` – skripty na postavu, její kostru, pohyby a látky a na osm chodců (Blender)
 - `do_unrealu/` – import mapy, materiály a stromy, stavba hráče, auta, provozu, dne s nocí, dveří a světel uvnitř staveb a ničení, překladač pravidel do Blueprintu, společné nástroje a návod

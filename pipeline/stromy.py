@@ -45,10 +45,35 @@ def zakazana_mista(pilot, budovy, ostatni, linie, plochy, zem, n):
                  + cesty + vozovky + stani + [p["geometrie"] for p in plochy if p["druh"] == "voda"], n)
 
 
+def _dopln_les(hladka, vysoka, zakaz, r, c, h, polomer):
+    """V souvislém lese mají koruny stejnou výšku a vlastní vrchol jen některé. Do mezer, které mezi nalezenými stromy zbyly, přidá další."""
+    for _ in range(3):
+        pr, pc = np.nonzero(vysoka)
+        dal, ke = cKDTree(np.column_stack([c, r]) * KROK).query(np.column_stack([pc, pr]) * KROK)
+        mezera = np.zeros(vysoka.shape, bool)
+        mezera[pr, pc] = dal >= polomer[ke] + 1.5
+        hloubka = np.where(zakaz, 0, distance_transform_edt(mezera) * KROK)
+        nr, nc = np.nonzero((hloubka == maximum_filter(hloubka, 5)) & (hloubka >= 1.0))
+        if not len(nr):
+            break
+        poradi = np.argsort(-hloubka[nr, nc], kind="stable")
+        nr, nc = nr[poradi], nc[poradi]
+        nh, body = hladka[nr, nc], np.column_stack([nc, nr]) * KROK
+        strom, volny, vybrane = cKDTree(body), np.ones(len(nr), bool), []
+        for i in range(len(nr)):
+            if volny[i]:
+                vybrane.append(i)
+                volny[strom.query_ball_point(body[i], np.clip(1.3 + 0.17 * nh[i], 1.8, 5.2))] = False
+        nr, nc, nh = nr[vybrane], nc[vybrane], nh[vybrane]
+        r, c, h = np.append(r, nr), np.append(c, nc), np.append(h, nh)
+        polomer = np.append(polomer, np.clip(hloubka[nr, nc] + 1.0, 0.12 * nh + 0.3, 0.3 * nh + 0.6))
+    return r, c, h, polomer
+
+
 def najdi(pilot, teren, budovy, ostatni, linie, plochy, ortofoto, zem):
     n = int(pilot.velikost_m / KROK)
     e, s = T.mrizka(pilot, KROK, KROK / 2)
-    povrch, t = T.nacti_povrch_cely(pilot)
+    povrch, t = T.nacti_povrch(pilot)
     vyska = T._vzorkuj(povrch, t, e, s) - T.vyska_v(pilot, teren, e, s)
     # Domy a mosty mají svoje výšky, ty mezi stromy nepatří. Okraj střech povrch ČÚZK trochu rozmazává.
     stavby = _mapa(pilot, [_pudorys(o).buffer(1.2) for o in budovy] + [_pudorys(o).buffer(1.0) for o in ostatni if o.body[:, 2].max() - o.body[:, 2].min() > 1.0], n)
@@ -64,6 +89,8 @@ def najdi(pilot, teren, budovy, ostatni, linie, plochy, ortofoto, zem):
     poradi = np.argsort(-hladka[r, c])
     r, c = r[poradi], c[poradi]
     body, h = np.column_stack([c, r]) * KROK, hladka[r, c]
+    if not len(r):
+        return [], dict(pokryto=1.0, zahozeno=0, zakaz=None)
     strom, volny, vybrane = cKDTree(body), np.ones(len(r), bool), []
     for i in range(len(r)):
         if volny[i]:
@@ -86,14 +113,18 @@ def najdi(pilot, teren, budovy, ostatni, linie, plochy, ortofoto, zem):
     posun = dalka[r, c] * KROK
     r, c = rr[r, c], cc[r, c]
     necham = (posun < np.maximum(polomer, 1.5) + 0.5)
+    zahozeno, r, c, h, polomer = int((~necham).sum()), r[necham], c[necham], h[necham], polomer[necham]
+    vysoka = (hladka > NEJNIZSI_STROM) & (zelen > ZELEN)
+    if len(r) and pilot.kde != (0, 0):                                       # stromy v centru zůstávají, jak jsou
+        r, c, h, polomer = _dopln_les(hladka, vysoka, zakaz, r, c, h, polomer)
     vysledek, obsazeno = [], {}
-    for i in np.nonzero(necham)[0]:
+    for i in range(len(r)):
         klic = (int(r[i]), int(c[i]))
         if klic in obsazeno:
             continue
         obsazeno[klic] = True
         x, y = (c[i] + 0.5) * KROK - pilot.velikost_m / 2, (r[i] + 0.5) * KROK - pilot.velikost_m / 2
-        nahoda = np.random.default_rng(zlib.crc32(f"{x:.1f}/{y:.1f}".encode()))
+        nahoda = np.random.default_rng(zlib.crc32(f"{x + pilot.posun[0]:.1f}/{y + pilot.posun[1]:.1f}".encode()))
         stihlost = polomer[i] / h[i]
         if h[i] < NEJNIZSI_STROM:
             druh = "ker"
@@ -113,11 +144,12 @@ def najdi(pilot, teren, budovy, ostatni, linie, plochy, ortofoto, zem):
     pr, pc = np.nonzero(vysoka)
     dal, ke = koruny.query(np.column_stack([pc + .5, pr + .5]) * KROK)
     pokryto = float((dal < np.array([v["polomer"] for v in vysledek])[ke] + 1.5).mean())
-    return vysledek, dict(pokryto=pokryto, zahozeno=int((~necham).sum()), zakaz=zakaz)
+    return vysledek, dict(pokryto=pokryto, zahozeno=zahozeno, zakaz=zakaz)
 
 
 def uloz(pilot, stromy):
     cil = pilot.vystup / "stromy.json"
+    stromy = [s for s in stromy if pilot.v_jadru(s["x"], s["y"])]
     radky = ",\n".join(json.dumps([DRUHY.index(s["druh"]), s["x"], s["y"], s["z"], s["vyska"], s["polomer"], s["otoceni"]]) for s in stromy)
     cil.write_text('{"jednotky": "metry; X = východ, Y = jih, Z = výška nad počátkem",\n"sloupce": ["druh", "x", "y", "z", "vyska", "polomer koruny", "otoceni"],\n'
                    f'"druhy": {json.dumps(DRUHY)},\n"stromy": [\n{radky}\n]}}\n', encoding="utf-8")

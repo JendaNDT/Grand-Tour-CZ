@@ -22,7 +22,9 @@ SKLON = 57.0                                            # stupňů mezi šikmým
 NAVAZUJE, ULICKA = 1.4, 7.2                              # mezera k silnici, která se ještě vyasfaltuje, a šířka uličky mezi řadami ve dvoře
 VEDLE = 4.5                                             # jak daleko od konce čáry ještě může být stání pro vozíčkáře
 PRICKA = 0.5                                            # podélná stání: krátká čárka podél jízdního pruhu na konci příčky
+PATKA = 1.2                                             # tak krátká kolmá čárka na konci čáry je její patka
 V_DOME = 0.05                                           # větší část stání v půdorysu domu znamená, že tam stání není
+PRES = 0.12                                             # o tolik se smí dvě stání překrývat, víc znamená, že jedno z nich tam není
 
 
 @dataclass
@@ -34,6 +36,7 @@ class Rada:
     symboly: list = field(default_factory=list)         # (místo, směr) symbolu vozíčkáře
     vyhrazena: set = field(default_factory=set)         # pořadí vyhrazených stání
     podle_snimku: bool = False
+    strana: int = 1                                     # na které straně čáry stání leží, 1 = vlevo ve směru čáry
 
 
 def _vlevo(v):
@@ -49,7 +52,7 @@ def _rada(kod, a, b, pocet=None, hloubka=None, strana=1, cary=True, podle_snimku
         pocet = int(round(delka / ROZTEC[kod])) or int(delka > 0.8 * ROZTEC[kod])
     # Příčky šikmých stání míří od obrubníku k jízdnímu pruhu dozadu proti směru čáry.
     pricka = k_silnici * hloubka - (v * hloubka / np.tan(np.radians(SKLON)) if kod == SIKME else 0)
-    r = Rada(kod, (a, b, pricka), podle_snimku=podle_snimku)
+    r = Rada(kod, (a, b, pricka), podle_snimku=podle_snimku, strana=strana)
     kraje = a + v * np.linspace(0, delka, pocet + 1)[:, None] if pocet else a[None]
     for p, q in zip(kraje[:-1], kraje[1:]):
         celem = v if kod == PODELNE else -pricka / np.hypot(*pricka)
@@ -64,6 +67,52 @@ def _rada(kod, a, b, pocet=None, hloubka=None, strana=1, cary=True, podle_snimku
     return r
 
 
+def _obrysove(useky):
+    """Která z čar jsou přímo namalované příčky velkých stání, třeba pro autobusy: mají na konci kolmou patku."""
+    smer = [(q - p) / np.hypot(*(q - p)) for p, q in useky]
+    patky = [i for i, (p, q) in enumerate(useky) if np.hypot(*(q - p)) < PATKA]
+    ven = set()
+    for i, u in enumerate(useky):
+        for j in patky:
+            if i not in patky and abs(smer[i] @ smer[j]) < 0.3 and min(np.hypot(*(a - b)) for a in u for b in useky[j]) < 0.15:
+                ven |= {i, j}
+    return ven
+
+
+def _pres(rada, ostatni):
+    """Kolik metrů čtverečních stání řady leží ve stáních jiných řad."""
+    return sum(s[2].intersection(ostatni).area for s in rada.stani)
+
+
+def _prohod_sikme(vsechny, znacene):
+    """Uprostřed parkoviště, kde ulice blízko není, prozradí stranu šikmé řady sousední řady: stání nemůžou ležet přes sebe."""
+    for _ in range(4):
+        zmena = False
+        for n in znacene:
+            r = vsechny[n]
+            ostatni = unary_union([s[2] for m, q in enumerate(vsechny) if m != n for s in q.stani])
+            ted = _pres(r, ostatni)
+            if ted < 1.0:
+                continue
+            a, b, _ = r.zaklad
+            jinak = _rada(r.kod, a, b, strana=-1 if r.strana > 0 else 1)
+            if _pres(jinak, ostatni) < 0.3 * ted:
+                vsechny[n], zmena = jinak, True
+        if not zmena:
+            return
+
+
+def _bez_dvojitych(vsechny):
+    """Kde se dvě čáry z dat překrývají, platí stání té delší řady."""
+    hotova = []
+    for r in sorted(vsechny, key=lambda r: (r.podle_snimku, -np.hypot(*(r.zaklad[1] - r.zaklad[0])))):
+        strom, pred = shapely.STRtree(hotova), len(r.stani)
+        r.stani = [s for s in r.stani if not hotova or all(hotova[i].intersection(s[2]).area < PRES * s[2].area for i in strom.query(s[2]))]
+        if pred and not r.stani:
+            r.cary = []
+        hotova += [s[2] for s in r.stani]
+
+
 def _k_ulici(a, b, osy):
     """Na které straně čáry je blíž osa ulice."""
     v = (b - a) / np.hypot(*(b - a))
@@ -71,20 +120,47 @@ def _k_ulici(a, b, osy):
     return 1 if dal[1] <= dal[-1] else -1
 
 
+def _mimo_jizdu(vsechny, sikme, osy, dum):
+    """Kde by osa ulice vedla skrz šikmá stání, leží stání na druhé straně čáry, pokud tam není ani dům, ani jiná ulice."""
+    strom = shapely.STRtree(osy)
+
+    def v_ose(r):
+        uvnitr = unary_union([s[2] for s in r.stani]).buffer(-0.5)
+        return sum(osy[i].intersection(uvnitr).length for i in strom.query(uvnitr)) if not uvnitr.is_empty else 0.0
+
+    for n in sikme:
+        r = vsechny[n]
+        a, b, _ = r.zaklad
+        delka = np.hypot(*(b - a))
+        if not r.stani or v_ose(r) < 0.5 * delka:
+            continue
+        jinak = _rada(r.kod, a, b, strana=-1 if r.strana > 0 else 1)
+        if v_ose(jinak) < 0.1 * delka and all(s[2].intersection(dum).area < V_DOME * s[2].area for s in jinak.stani):
+            vsechny[n] = jinak
+
+
 def rady(pilot, znaceni, osy, domy):
     """Všechny řady uvnitř mapy. Stání, která podle náklonu střech na snímku nebo nepřesnosti dat vycházejí do domu, vypadnou."""
-    vsechny = []
+    vsechny, sikme = [], []
     for kod in (PODELNE, KOLME, SIKME):
-        for c in vodorovne.cary(znaceni, kod):
-            b = np.asarray(c.coords)
-            for p, q in zip(b[:-1], b[1:]):
-                if np.hypot(*(q - p)) > 0.3:
-                    vsechny.append(_rada(kod, p, q, strana=_k_ulici(p, q, osy) if kod == SIKME else 1))
+        useky = [(p, q) for c in vodorovne.cary(znaceni, kod) for b in [np.asarray(c.coords)] for p, q in zip(b[:-1], b[1:]) if np.hypot(*(q - p)) > 0.3]
+        obrysove = _obrysove(useky) if kod == SIKME else set()
+        for i, (p, q) in enumerate(useky):
+            if i in obrysove:                                          # auta tu neparkují, čára se jen namaluje
+                vsechny.append(Rada(kod, (p, q, _vlevo((q - p) / np.hypot(*(q - p))) * HLOUBKA[kod]), cary=[LineString([p, q])], podle_snimku=True))
+                continue
+            if kod == SIKME:
+                sikme.append(len(vsechny))
+            vsechny.append(_rada(kod, p, q, strana=_k_ulici(p, q, osy) if kod == SIKME else 1))
+    dum = unary_union(domy)
+    shapely.prepare(dum)
+    if osy:
+        _mimo_jizdu(vsechny, sikme, osy, dum)
+    _prohod_sikme(vsechny, sikme)
     for misto in pilot.stani:
         for r in misto["rady"]:
             vsechny.append(_rada(r.get("druh", KOLME), np.array(r["od"], float), np.array(r["do"], float), r["pocet"], r.get("hloubka"), cary=misto["cary"], podle_snimku=True))
-    dum = unary_union(domy)
-    shapely.prepare(dum)
+    _bez_dvojitych(vsechny)
     for r in vsechny:
         r.stani = [s for s in r.stani if s[2].intersection(dum).area < V_DOME * s[2].area]
         r.cary = [c for c in r.cary if not c.intersects(dum)]
@@ -121,6 +197,42 @@ def _pro_vozickare(vsechny, body):
                 r.vyhrazena.add(len(r.stani))
                 r.stani.append((stred, celem, obrys))
                 break
+
+
+def z_mapy(parkoviste, silnice, rady_, domy, u_silnice=1.5):
+    """Řady stání na parkovištích z technické mapy, kde město čáry nevede. Pruh u silnice má šířku jednoho stání, na větší ploše stojí auta podél
+    obou delších stran. Rozdělení na stání je odhad, proto se nemaluje."""
+    zname, dum, nove = plocha(rady_), unary_union(domy), []
+    shapely.prepare(silnice)
+    for g in shapely.get_parts(parkoviste):
+        if g.is_empty or g.area < 9 or g.intersection(zname).area > 5:
+            continue
+        r = np.asarray(g.minimum_rotated_rectangle.exterior.coords)[:4]
+        if np.hypot(*(r[1] - r[0])) < np.hypot(*(r[2] - r[1])):
+            r = np.roll(r, -1, 0)
+        delka, sirka = np.hypot(*(r[1] - r[0])), np.hypot(*(r[2] - r[1]))
+        if g.area < 0.72 * delka * sirka:
+            continue
+        hrany = [(r[0], r[1]), (r[2], r[3])]
+        dal = [silnice.distance(LineString(h)) for h in hrany]
+        if sirka < 7:
+            kod = PODELNE if 1.7 <= sirka < 3.2 else KOLME if 4.0 <= sirka else None
+            if kod is None or min(dal) > u_silnice:
+                continue
+            zadni = [hrany[int(dal[0] < dal[1])]]                      # stání začíná u hrany dál od silnice
+        elif sirka >= 10.5:
+            kod, zadni = KOLME, hrany if sirka >= 15 else [hrany[int(dal[0] < dal[1])]]
+        else:
+            continue
+        for a, b in zadni:
+            v = (b - a) / np.hypot(*(b - a))
+            strana = 1 if (r.mean(0) - a) @ _vlevo(v) > 0 else -1
+            a, b = a + v * 0.3, b - v * 0.3
+            rada = _rada(kod, a, b, hloubka=min(HLOUBKA[kod], sirka), strana=strana, cary=False, podle_snimku=True)
+            rada.stani = [s for s in rada.stani if s[2].intersection(g).area > 0.8 * s[2].area and s[2].intersection(dum).area < V_DOME * s[2].area]
+            if rada.stani:
+                nove.append(rada)
+    return nove
 
 
 def plocha(rady_):

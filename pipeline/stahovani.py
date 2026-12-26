@@ -36,10 +36,16 @@ def stahni(url, cil: Path, params=None, typ=None) -> Path:
     return cil
 
 
-def stahni_vrstvu(sluzba, vrstva, ramecek, cil: Path):
-    """Stáhne všechny prvky jedné vrstvy ArcGIS služby v zadaném rámečku (S-JTSK)."""
-    cil = Path(cil)
-    if cil.exists():
+def uloz_json(cil: Path, data):
+    cil.parent.mkdir(parents=True, exist_ok=True)
+    docasny = cil.with_name(cil.name + ".cast")
+    docasny.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    docasny.replace(cil)
+
+
+def stahni_vrstvu(sluzba, vrstva, ramecek, cil: Path | None = None):
+    """Stáhne všechny prvky jedné vrstvy ArcGIS služby v zadaném rámečku (S-JTSK). Bez `cil` je jen vrátí a na disk neuloží."""
+    if cil is not None and cil.exists():
         return json.loads(cil.read_text(encoding="utf-8"))
     prvky, posun = [], 0
     while True:
@@ -53,6 +59,6 @@ def stahni_vrstvu(sluzba, vrstva, ramecek, cil: Path):
         posun += len(r["features"])
         if not r.get("exceededTransferLimit") or not r["features"]:
             break
-    cil.parent.mkdir(parents=True, exist_ok=True)
-    cil.write_text(json.dumps(prvky, ensure_ascii=False), encoding="utf-8")
+    if cil is not None:
+        uloz_json(cil, prvky)
     return prvky

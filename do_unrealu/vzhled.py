@@ -6,6 +6,7 @@ import importlib
 import json
 import os
 import sys
+import time
 
 import unreal
 
@@ -41,8 +42,11 @@ def nastav(objekt, hodnoty):
 
 
 def uloz(objekt):
-    if not L.save_loaded_asset(objekt, only_if_is_dirty=False):
-        raise ChybaVzhledu("Nepodařilo se uložit " + objekt.get_path_name())
+    for _ in range(10):                          # při souběžném importu si soubor může zrovna číst jiný editor
+        if L.save_loaded_asset(objekt, only_if_is_dirty=False):
+            return
+        time.sleep(1)
+    raise ChybaVzhledu("Nepodařilo se uložit " + objekt.get_path_name())
 
 
 def nastroje():
@@ -451,8 +455,8 @@ def smaz_porost(svet):
                     unreal.InstancedFoliageActor.remove_all_instances(svet, t)
 
 
-def rozmisti_stromy(svet, soubor, typy, popis):
-    """Každému stromu dá změřenou výšku a šířku koruny. Vrátí počet a místa pro kontrolu."""
+def rozmisti_stromy(svet, soubor, typy, popis, posun=(0.0, 0.0)):
+    """Každému stromu dá změřenou výšku a šířku koruny. `posun`: kde leží střed čtverce (cm). Vrátí počet a místa pro kontrolu."""
     with open(soubor, encoding="utf-8") as f:
         data = json.load(f)
     podle_modelu, mista = {}, []
@@ -462,9 +466,9 @@ def rozmisti_stromy(svet, soubor, typy, popis):
         svisle = vyska / p["vyska"]
         sirka = min(max(polomer / p["polomer"], svisle * 0.6), svisle * 1.7)
         podle_modelu.setdefault(jmeno, []).append(unreal.Transform(
-            location=unreal.Vector(x * 100, y * 100, z * 100 - 6), rotation=unreal.Rotator(roll=0, pitch=0, yaw=otoceni),
+            location=unreal.Vector(x * 100 + posun[0], y * 100 + posun[1], z * 100 - 6), rotation=unreal.Rotator(roll=0, pitch=0, yaw=otoceni),
             scale=unreal.Vector(sirka, sirka, svisle)))
-        mista.append((x * 100, y * 100, z * 100))
+        mista.append((x * 100 + posun[0], y * 100 + posun[1], z * 100))
     for jmeno, transformace in sorted(podle_modelu.items()):
         unreal.InstancedFoliageActor.add_instances(svet, typy[jmeno], transformace)
     return len(mista), mista
@@ -589,18 +593,19 @@ def _typ_vybaveni(jmeno, model, prekazi):
     return t
 
 
-def rozmisti_vybaveni(svet, soubor, typy):
-    """Vrátí počet kusů a místa lamp a košů pro kontrolu, že stojí na zemi."""
+def rozmisti_vybaveni(svet, soubor, typy, posun=(0.0, 0.0)):
+    """Vrátí počet kusů a místa lamp a košů pro kontrolu, že stojí na zemi. Čtvrté číslo říká, že lampa stojí na mostě."""
     with open(soubor, encoding="utf-8") as f:
-        kusy = json.load(f)["kusy"]
+        data = json.load(f)
+    kusy, na_mostech = data["kusy"], {tuple(b) for b in data.get("na_mostech", ())}
     pocet, mista = 0, []
     for jmeno, seznam in sorted(kusy.items()):
         if jmeno not in typy:
             raise ChybaVzhledu("Pro vybavení {} chybí model.".format(jmeno))
         unreal.InstancedFoliageActor.add_instances(svet, typy[jmeno], [unreal.Transform(
-            location=unreal.Vector(x * 100, y * 100, z * 100), rotation=unreal.Rotator(roll=naklon, pitch=predklon, yaw=otoceni),
+            location=unreal.Vector(x * 100 + posun[0], y * 100 + posun[1], z * 100), rotation=unreal.Rotator(roll=naklon, pitch=predklon, yaw=otoceni),
             scale=unreal.Vector(1, 1, 1)) for x, y, z, otoceni, predklon, naklon in seznam])
         pocet += len(seznam)
-        if jmeno == "kos" or jmeno.startswith("lampa") and "nastenna" not in jmeno:
-            mista += [(x * 100, y * 100, z * 100) for x, y, z, *_ in seznam]
+        if jmeno == "kos" or jmeno.startswith("lampa") and not jmeno.startswith(("lampa_nastenna", "lampa_stropni")):
+            mista += [(x * 100 + posun[0], y * 100 + posun[1], z * 100, (x, y) in na_mostech) for x, y, z, *_ in seznam]
     return pocet, mista

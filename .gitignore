@@ -11,3 +11,7 @@ do_unrealu/posledni_doprava.txt
 do_unrealu/posledni_noc.txt
 do_unrealu/posledni_interiery.txt
 do_unrealu/posledni_niceni.txt
+do_unrealu/posledni_import_*.txt
+
+# Hotová data čtverců mimo centrum, vyrobí je priprav_mapu.py
+vystup/plzen_[jsvz]*/

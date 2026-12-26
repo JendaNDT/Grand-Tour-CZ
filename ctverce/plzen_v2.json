@@ -1,0 +1,8 @@
+{
+  "vedeni": {
+    "duvod": "Osa v mapě vede středem pruhů k severu. K jihu se jezdí vlevo od nich, jak ukazují šipky a snímek ČÚZK. Směr (0 = východ, 90 = jih).",
+    "seznam": [
+      [188.3, 66, 106]
+    ]
+  }
+}

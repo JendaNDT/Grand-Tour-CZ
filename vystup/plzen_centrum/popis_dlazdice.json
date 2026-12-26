@@ -1,6 +1,10 @@
 {
   "nazev": "plzen_centrum",
   "popis": "Centrum Plzně od náměstí Republiky po Plzeňský Prazdroj",
+  "ctverec": [
+    0,
+    0
+  ],
   "souradnicovy_system": "ETRS89 / UTM 33N (EPSG:25833), výšky Bpv",
   "roh_jihozapad": [
     382976,
@@ -9,15 +13,15 @@
   "velikost_m": 1008,
   "souhrn": {
     "budov": 829,
-    "mostu_a_zdi": 234,
+    "mostu_a_zdi": 361,
     "ulic_km": 18.6,
     "teren_od_m": 299.8,
-    "teren_do_m": 321.9,
-    "nejvyssi_budova_m": 100.7,
-    "zastaveno_procent": 24.0,
-    "objektu_nad_zemi": 60,
-    "stromu": 1284,
-    "keru": 413,
+    "teren_do_m": 324.8,
+    "nejvyssi_budova_m": 60.4,
+    "zastaveno_procent": 25.8,
+    "objektu_nad_zemi": 101,
+    "stromu": 1272,
+    "keru": 402,
     "domy": {
       "cinzak": 557,
       "moderni": 89,
@@ -30,48 +34,40 @@
       "katedrála sv. Bartoloměje"
     ],
     "povrchy_m2": {
-      "trava": 333573,
-      "dvur": 221057,
-      "vozovka": 120409,
-      "sterk": 91957,
-      "voda": 61362,
-      "chodnik_centrum": 55217,
-      "chodnik": 53718,
-      "namesti": 19500,
-      "parkoviste": 19098,
-      "kolejiste": 16775,
-      "cesta_asfalt": 11629,
+      "trava": 406239,
+      "dvur": 250032,
+      "vozovka": 151893,
+      "sterk": 109395,
+      "chodnik": 96037,
+      "voda": 69828,
+      "parkoviste": 65060,
+      "chodnik_centrum": 59301,
+      "kolejiste": 26125,
+      "namesti": 19499,
+      "cesta_asfalt": 8813,
       "vozovka_kostky": 4515,
-      "cesta_dlazba": 3751,
-      "mlat": 1823,
-      "tramvaj": 1677
+      "cesta_dlazba": 2179,
+      "tramvaj": 1738,
+      "mlat": 1727
     },
-    "obrubniku_m": 30816,
-    "prechodu": 36,
-    "stopcar": 32,
-    "sipek": 150,
+    "obrubniku_m": 45060,
+    "prechodu": 44,
+    "stopcar": 34,
+    "sipek": 160,
     "sipek_mimo_vozovku": 0,
-    "stani": 629,
+    "stani": 1022,
     "vybaveni": {
-      "lamp": 926,
-      "znacek": 1423,
-      "sloupku_se_znackami": 863,
-      "lavicek": 117,
-      "kosu": 63,
-      "aut": 533,
-      "semaforu": 53
+      "lamp": 921,
+      "znacek": 1528,
+      "sloupku_se_znackami": 904,
+      "lavicek": 110,
+      "kosu": 60,
+      "aut": 533
     },
-    "provoz": {
-      "jizdnich_pruhu": 177,
-      "prujezdu_krizovatkami": 246,
-      "pruhu_km": 16.4,
-      "mist_pro_prechazeni": 163,
-      "jednosmerek": 57,
-      "krizovatek_se_semafory": 6,
-      "prechodu_se_semafory": 14,
-      "okruhu_pro_chodce": 348,
-      "okruhy_km": 145.1,
-      "pouzitych_prechodu": 79
+    "trojuhelniku_v_dalce": {
+      "dalka_zem": 32760,
+      "dalka_domy": 46852,
+      "dalka_barva": 98940
     }
   },
   "kontroly": [
@@ -93,23 +89,23 @@
     },
     {
       "nazev": "Úroveň země pod budovami",
-      "hodnota": 0.117,
+      "hodnota": 0.119,
       "jednotka": "m",
       "mez": 0.5,
       "v_poradku": true,
-      "vysvetleni": "Typický rozdíl mezi zemí podle města Plzně a terénem ČÚZK."
+      "vysvetleni": "Typický rozdíl mezi zemí podle města Plzně a terénem ČÚZK. Kde je domů míň než pět, typický rozdíl neexistuje."
     },
     {
       "nazev": "Vodorovný posun střech",
-      "hodnota": 0.107,
+      "hodnota": 0.123,
       "jednotka": "m",
       "mez": 0.75,
       "v_poradku": true,
-      "vysvetleni": "Proti nezávislému povrchu ČÚZK, porovnáno 220151 míst."
+      "vysvetleni": "Proti nezávislému povrchu ČÚZK, porovnáno 353582 míst."
     },
     {
       "nazev": "Výškový rozdíl střech",
-      "hodnota": -0.093,
+      "hodnota": -0.067,
       "jednotka": "m",
       "mez": 0.5,
       "v_poradku": true,
@@ -117,7 +113,7 @@
     },
     {
       "nazev": "Ulice vedoucí skrz domy",
-      "hodnota": 0.427,
+      "hodnota": 0.665,
       "jednotka": "%",
       "mez": 3,
       "v_poradku": true,
@@ -125,7 +121,7 @@
     },
     {
       "nazev": "Zdvojené vozovky",
-      "hodnota": 0.07,
+      "hodnota": 0.075,
       "jednotka": "%",
       "mez": 1,
       "v_poradku": true,
@@ -133,7 +129,7 @@
     },
     {
       "nazev": "Největší schod na vozovce",
-      "hodnota": 13.47,
+      "hodnota": 17.608,
       "jednotka": "cm",
       "mez": 20,
       "v_poradku": true,
@@ -141,15 +137,15 @@
     },
     {
       "nazev": "Hrbolaté vozovky",
-      "hodnota": 0.149,
+      "hodnota": 0.012,
       "jednotka": "%",
       "mez": 0.5,
       "v_poradku": true,
-      "vysvetleni": "Podíl délky, kde je na půl metru rozdíl přes 5 cm."
+      "vysvetleni": "Podíl délky, kde se půlmetr liší od sklonu okolních pěti metrů o víc než 5 cm."
     },
     {
       "nazev": "Nejprudší stoupání",
-      "hodnota": 13.385,
+      "hodnota": 13.672,
       "jednotka": "%",
       "mez": 18,
       "v_poradku": true,
@@ -172,8 +168,16 @@
       "vysvetleni": "Kmenů, které by překážely v jízdě nebo na parkovacím pruhu."
     },
     {
+      "nazev": "Stromy a lampy mimo zem",
+      "hodnota": 0.0,
+      "jednotka": "kusů",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Stromů, lamp a košů, které by v hotové mapě nestály na zemi, zídce ani mostě."
+    },
+    {
       "nazev": "Vysoká zeleň bez stromu",
-      "hodnota": 11.86,
+      "hodnota": 12.473,
       "jednotka": "%",
       "mez": 20,
       "v_poradku": true,
@@ -189,7 +193,7 @@
     },
     {
       "nazev": "Zem bez povrchu nebo se dvěma",
-      "hodnota": 1.896,
+      "hodnota": 1.835,
       "jednotka": "m²",
       "mez": 10,
       "v_poradku": true,
@@ -213,7 +217,7 @@
     },
     {
       "nazev": "Chodník prorostlý mostem",
-      "hodnota": 0.215,
+      "hodnota": 0.275,
       "jednotka": "cm",
       "mez": 3,
       "v_poradku": true,
@@ -221,11 +225,11 @@
     },
     {
       "nazev": "Voda do kopce",
-      "hodnota": 0.541,
+      "hodnota": 0.068,
       "jednotka": "%",
       "mez": 2,
       "v_poradku": true,
-      "vysvetleni": "Podíl hladiny se sklonem přes 1 : 10. Dovolené jsou jen jezy."
+      "vysvetleni": "Podíl hladiny se sklonem přes 1 : 10. Dovolené jsou jen jezy, které má v mapě ČÚZK."
     },
     {
       "nazev": "Čáry mimo vozovku",
@@ -241,7 +245,7 @@
       "jednotka": "kusů",
       "mez": 0,
       "v_poradku": true,
-      "vysvetleni": "Sloupků, semaforů a laviček ve vozovce, na parkovišti nebo v kolejích."
+      "vysvetleni": "Sloupků, semaforů a laviček ve vozovce, na parkovišti nebo v kolejích. Lamp a značek, které stojí uprostřed parkovišť i ve skutečnosti: 13, u těch se hlídá odstup od jízdních pruhů."
     },
     {
       "nazev": "Lampy, značky a lavičky v domech",
@@ -277,7 +281,7 @@
     },
     {
       "nazev": "Kola aut mimo zem",
-      "hodnota": 3.735,
+      "hodnota": 3.734,
       "jednotka": "cm",
       "mez": 6,
       "v_poradku": true,
@@ -285,151 +289,31 @@
     },
     {
       "nazev": "Lampy z dat města, které chybí",
-      "hodnota": 1.735,
+      "hodnota": 1.655,
       "jednotka": "%",
       "mez": 5,
       "v_poradku": true,
-      "vysvetleni": "Podíl z 980 lamp, pro které se nenašlo volné místo do 4 m."
+      "vysvetleni": "Podíl z 1148 lamp, pro které se nenašlo volné místo do 4 m. Nepočítá se 6 světel na objektech, které v modelu města chybí (stropy podjezdů, přístřešky)."
     },
     {
       "nazev": "Značky z dat města, které chybí",
-      "hodnota": 10.84,
+      "hodnota": 3.483,
       "jednotka": "%",
       "mez": 15,
       "v_poradku": true,
-      "vysvetleni": "Podíl z 1596 značek a tabulek, které skript neumí nakreslit nebo je neměl kam postavit."
-    },
-    {
-      "nazev": "Směry bez semaforu",
-      "hodnota": 0.0,
-      "jednotka": "směrů",
-      "mez": 0,
-      "v_poradku": true,
-      "vysvetleni": "Příjezdů a konců přechodů u řízených křižovatek, kam se sloupek se světly nevešel."
-    },
-    {
-      "nazev": "Pruhy příliš blízko u sebe",
-      "hodnota": 0.0,
-      "jednotka": "dvojic",
-      "mez": 0,
-      "v_poradku": true,
-      "vysvetleni": "Pruhů, mezi kterými je méně než 1.95 m."
-    },
-    {
-      "nazev": "Průjezdy přes cizí pruh",
-      "hodnota": 0.0,
-      "jednotka": "dvojic",
-      "mez": 0,
-      "v_poradku": true,
-      "vysvetleni": "Průjezdů křižovatkou, které zasahují do pruhu, se kterým nesouvisejí."
-    },
-    {
-      "nazev": "Auta mimo vozovku",
-      "hodnota": 28.004,
-      "jednotka": "cm",
-      "mez": 60,
-      "v_poradku": true,
-      "vysvetleni": "O kolik nejvíc projíždějící auto přečnívá přes obrubník."
-    },
-    {
-      "nazev": "Pruhy přes zaparkovaná auta a sloupky",
-      "hodnota": 0.0,
-      "jednotka": "kusů",
-      "mez": 0,
-      "v_poradku": true,
-      "vysvetleni": "Zaparkovaných aut, lamp a značek, do kterých by projíždějící auto narazilo."
-    },
-    {
-      "nazev": "Pruhy bez pokračování",
-      "hodnota": 0.0,
-      "jednotka": "pruhů",
-      "mez": 0,
-      "v_poradku": true,
-      "vysvetleni": "Pruhů, ze kterých auto nemá kam jet."
-    },
-    {
-      "nazev": "Stopčáry, před kterými auta nezastaví",
-      "hodnota": 0.0,
-      "jednotka": "čar",
-      "mez": 0,
-      "v_poradku": true,
-      "vysvetleni": "Skutečných stopčar na ulicích s provozem, za kterými by auto zastavilo pozdě, nebo víc než 1,5 m před nimi."
-    },
-    {
-      "nazev": "Šipky proti směru jízdy",
-      "hodnota": 0.0,
-      "jednotka": "šipek",
-      "mez": 0,
-      "v_poradku": true,
-      "vysvetleni": "Skutečných šipek na vozovce, přes které auta jezdí jen opačným směrem."
-    },
-    {
-      "nazev": "Schody na pruzích",
-      "hodnota": 22.428,
-      "jednotka": "cm",
-      "mez": 25,
-      "v_poradku": true,
-      "vysvetleni": "Největší výškový rozdíl mezi dvěma body pruhu (1.5 m)."
-    },
-    {
-      "nazev": "Zelená kolizním směrům zároveň",
-      "hodnota": 0.0,
-      "jednotka": "dvojic",
-      "mez": 0,
-      "v_poradku": true,
-      "vysvetleni": "Dvojic průjezdů nebo průjezdů a přechodů, které se kříží, jeden druhému nedává přednost a přitom mají zelenou naráz."
-    },
-    {
-      "nazev": "Nejdelší červená",
-      "hodnota": 48.7,
-      "jednotka": "s",
-      "mez": 60,
-      "v_poradku": true,
-      "vysvetleni": "Jak dlouho se u semaforu nejdéle čeká na zelenou."
-    },
-    {
-      "nazev": "Trasy chodců přes stromy a sloupy",
-      "hodnota": 0.0,
-      "jednotka": "kusů",
-      "mez": 0,
-      "v_poradku": true,
-      "vysvetleni": "Stromů, lamp, značek a košů, kterými by člověk na své trase prošel."
-    },
-    {
-      "nazev": "Trasy chodců mimo chodník",
-      "hodnota": 0.071,
-      "jednotka": "%",
-      "mez": 0.5,
-      "v_poradku": true,
-      "vysvetleni": "Podíl tras, které vedou přes překážku, dům nebo vozovku mimo místo pro přecházení."
-    },
-    {
-      "nazev": "Schody na trasách chodců",
-      "hodnota": 30.24,
-      "jednotka": "cm",
-      "mez": 40,
-      "v_poradku": true,
-      "vysvetleni": "Největší výškový rozdíl na metr chůze."
-    },
-    {
-      "nazev": "Mezery na trasách chodců",
-      "hodnota": 1.005,
-      "jednotka": "m",
-      "mez": 1.6,
-      "v_poradku": true,
-      "vysvetleni": "Největší vzdálenost dvou bodů trasy, které mají být po metru."
+      "vysvetleni": "Podíl z 1981 značek a tabulek, které skript neumí nakreslit nebo je neměl kam postavit. Nepočítá se 13 směrových značek na ostrůvcích uprostřed ulic, které ve hře nejsou."
     },
     {
       "nazev": "Střechy proti modelu města: katedrála sv. Bartoloměje",
-      "hodnota": 0.179,
+      "hodnota": 0.18,
       "jednotka": "m",
       "mez": 0.5,
       "v_poradku": true,
-      "vysvetleni": "Typická odchylka od hrubého modelu, který památka nahradila, porovnáno 670 míst."
+      "vysvetleni": "Typická odchylka od hrubého modelu, který památka nahradila, porovnáno 676 míst."
     },
     {
       "nazev": "Výškový rozdíl střech: katedrála sv. Bartoloměje",
-      "hodnota": 0.434,
+      "hodnota": 0.42,
       "jednotka": "m",
       "mez": 0.5,
       "v_poradku": true,
@@ -526,8 +410,14 @@
     "00000002023002079",
     "00000002023002078",
     "00000002023002077",
+    "00000000000101447",
+    "00000002023003087",
+    "00000002023003086",
+    "00000002023003085",
+    "00000002023003084",
     "00000002023003077",
     "00000002023003076",
+    "00000002023003075",
     "00000002023003074",
     "00000002023003073",
     "00000002023003072",
@@ -558,8 +448,40 @@
     "00000002023003047",
     "00000002023003046",
     "00000002023003045",
+    "00000002023003044",
+    "00000002023003043",
+    "00000002023003042",
+    "00000002023003041",
+    "00000002023003040",
+    "00000002023003039",
+    "00000002023003038",
+    "00000002023003037",
+    "00000002023003036",
+    "00000002023003035",
+    "00000002023003034",
+    "00000002023003033",
+    "00000002023003032",
+    "00000002023003031",
+    "00000002023003030",
+    "00000002023003029",
+    "00000002023003028",
+    "00000002023003027",
+    "00000002023003026",
+    "00000002023003025",
+    "00000002023003023",
+    "00000002023003022",
+    "00000002023003021",
+    "00000002023003020",
+    "00000002023003019",
     "00000002023003018",
     "00000002023003017",
+    "00000002023003008",
+    "00000002023002002",
+    "00000002023002001",
+    "00000002023001999",
+    "00000002023001998",
+    "00000002023001997",
+    "00000002023001996",
     "00000002023001995",
     "00000002023001994",
     "00000002023001993",
@@ -575,7 +497,10 @@
     "00000002023200012",
     "00000002023002000",
     "00000002023200026",
+    "00000002023200025",
+    "00000002023001864",
     "00000002023001985",
+    "00000002023001962",
     "00000002023001961"
   ],
   "landscape": {
@@ -594,6 +519,7 @@
   },
   "zdroje": [
     "Terén, ortofoto, silnice a zeleň © ČÚZK, CC BY 4.0",
+    "Digitální technická mapa Plzeňského kraje, veřejná část (DMVS, ČÚZK)",
     "3D model budov 2024, světelná místa, svislé a vodorovné dopravní značení a dopravní detektory: Město Plzeň, otevřená data",
     "Památky jsou vymodelované podle fotek z Wikimedia Commons, autoři a licence jsou v pamatky/zdroje.json"
   ]

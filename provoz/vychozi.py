@@ -3,7 +3,7 @@ import ast
 
 DO_PREKAZEK = 24            # kolik překážek na silnici se vejde do seznamu
 ZACATEK = {"AVpredu": -1, "AVzadu": -1, "AUsek": -1, "ADalsi": -1, "AMinuly": -1, "APredtim": -1, "ATrpi": -99.0, "CSmer": 1, "CPrechod": -1,
-           "UPrvni": -1, "UPosledni": -1, "UVyjel": -1, "PAuto": -9.0}
+           "UPrvni": -1, "UPosledni": -1, "UVyjel": -1, "PAuto": -9.0, "PDost": -9.0}
 PRAZDNO = {"int": 0, "float": 0.0, "bool": False, "Vector": (0.0, 0.0, 0.0)}
 
 

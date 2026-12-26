@@ -1,0 +1,32 @@
+{
+  "vynechat": [
+    {
+      "duvod": "Topolová je tu tak úzká, že se vedle zaparkovaných aut dvě jedoucí neminou.",
+      "body": [
+        [379.9, -439.4],
+        [373.2, -435.6]
+      ]
+    }
+  ],
+  "srovnat": [
+    {
+      "duvod": "Silnice tu na kousku vyšla prudší, než jaká ve městě je: míchají se v ní výšky dvou ulic, které se rozcházejí, nebo okraj svahu. Stoupání se rozloží do okolí, ulice se posune nejvýš o pár desítek centimetrů.",
+      "body": [
+        [150.9, -74.0, 6]
+      ]
+    }
+  ],
+  "povrchy": [
+    {
+      "nazev": "vjezd k halám u Úhlavské",
+      "povrch": "parkoviste",
+      "duvod": "Uprostřed vyasfaltované odbočky je v technické mapě proužek dvora a mezi povrchy by vznikl schod.",
+      "obvod": [
+        [-306, -237],
+        [-294, -237],
+        [-294, -230.5],
+        [-306, -230.5]
+      ]
+    }
+  ]
+}

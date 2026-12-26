@@ -4,6 +4,7 @@ Všechno se vyrábí od nuly, ze šablon Unrealu se nic nebere. Sám o sobě se 
 """
 import importlib
 import os
+import time
 import traceback
 
 import unreal
@@ -56,9 +57,11 @@ def nastav(objekt, hodnoty):
 
 
 def uloz(objekt):
-    if not L.save_loaded_asset(objekt, only_if_is_dirty=False):
-        raise Chyba("Nepodařilo se uložit " + objekt.get_path_name())
-    return objekt
+    for _ in range(10):                          # při souběžném importu si soubor může zrovna číst jiný editor
+        if L.save_loaded_asset(objekt, only_if_is_dirty=False):
+            return objekt
+        time.sleep(1)
+    raise Chyba("Nepodařilo se uložit " + objekt.get_path_name())
 
 
 def nacti(cesta):
@@ -355,6 +358,14 @@ def funkce(bp, jmena):
             T.add_function_graph(bp, jmeno, None)
 
 
+def zridka(bp, vterin):
+    """Není potřeba počítat v každém snímku."""
+    zaklad = unreal.get_default_object(bp.generated_class())
+    tik = zaklad.get_editor_property("primary_actor_tick")
+    tik.set_editor_property("tick_interval", vterin)
+    zaklad.set_editor_property("primary_actor_tick", tik)
+
+
 class Graf:
     """Skládá logiku v Blueprintu: uzel = odkaz na funkci, spoje podle jmen vývodů. Začíná s prázdným grafem."""
 
@@ -481,12 +492,18 @@ class Graf:
 
 # ---------------------------------------------------------------- mapa
 
-def otevri_mapu():
+def uloz_rozdelane():
+    """Před změnou mapy uloží rozdělanou práci. V otevřeném editoru se zeptá, v editoru bez okna není koho."""
+    E = unreal.EditorLoadingAndSavingUtils
+    return E.save_dirty_packages(True, True) if unreal.SystemLibrary.is_unattended() else E.save_dirty_packages_with_dialog(True, True)
+
+
+def otevri_mapu(mapa=MAPA):
     svet = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
-    if svet.get_path_name().split(".")[0] != MAPA:
-        if not unreal.EditorLoadingAndSavingUtils.save_dirty_packages_with_dialog(True, True) \
-                or not unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level(MAPA):
-            raise Chyba("Mapu {} se nepodařilo otevřít. Nejdřív spusť importuj.py.".format(MAPA))
+    if svet.get_path_name().split(".")[0] != mapa:
+        if not uloz_rozdelane() \
+                or not unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level(mapa):
+            raise Chyba("Mapu {} se nepodařilo otevřít. Nejdřív spusť importuj.py.".format(mapa))
         svet = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     return svet
 

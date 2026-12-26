@@ -1,0 +1,10 @@
+{
+  "vedeni": {
+    "duvod": "Masarykova má mezi směry travnatý pás, ale osa v mapě vede jen po východní vozovce. K jihu se jezdí po západní. Místa jsou odečtená ze snímku ČÚZK. Směr (0 = východ, 90 = jih).",
+    "seznam": [
+      [-201, -93.5, 118],
+      [-208.8, -76, 109],
+      [-213, -61.5, 101]
+    ]
+  }
+}

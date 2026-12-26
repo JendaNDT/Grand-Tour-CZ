@@ -3,6 +3,11 @@
 Spouští se uvnitř editoru: menu Tools (nebo File) > Execute Python Script… a vybrat tento soubor.
 Návod krok za krokem je v souboru NAVOD.md vedle. Skript se dá pouštět opakovaně:
 modely přepíše a svoje objekty v mapě nahradí, tvoje vlastní objekty nechá být.
+
+Prostřední čtverec je v mapě plzen_centrum, každý další ve vlastní úrovni v Mapy/Ctverce. Sousední čtverec, na kterém se od
+minula nic nezměnilo, se přeskočí. Proměnná prostředí GRANDTOUR_CTVERCE (jména oddělená čárkou) naimportuje jen vyjmenované
+čtverce, slovo spolecne místo jmen jen společné modely a materiály. Díky tomu může víc editorů připravovat víc čtverců najednou,
+stará se o to importuj_soubezne.py.
 """
 import importlib
 import json
@@ -10,28 +15,32 @@ import os
 import re
 import sys
 import traceback
+import zlib
 
 import unreal
 
-PILOT = "plzen_centrum"
-OBSAH = "/Game/GrandTour/" + PILOT
-MAPA = "/Game/GrandTour/Mapy/" + PILOT
 ZNACKA = "GrandTourImport"      # podle ní skript pozná objekty, které sám vytvořil
+OTISK = "GrandTourOtisk"        # u úrovně čtverce: z čeho vznikla
 TOLERANCE_CM = 5.0
 
 try:
     _TADY = os.path.dirname(os.path.abspath(__file__))
 except NameError:
     _TADY = os.path.dirname(os.path.abspath(sys.argv[0]))
-DATA = os.path.join(os.path.dirname(_TADY), "vystup", PILOT)
-ZPRAVA = os.path.join(_TADY, "posledni_import.txt")
+VYBRANE = [j for j in os.environ.get("GRANDTOUR_CTVERCE", "").split(",") if j]
+ZPRAVA = os.path.join(_TADY, "posledni_import{}.txt".format("_" + VYBRANE[0] if VYBRANE else ""))
+SPOLECNE = os.path.join(os.path.dirname(_TADY), "vystup", "unreal_spolecne.json")
 if _TADY not in sys.path:
     sys.path.insert(0, _TADY)
 import vzhled  # noqa: E402
 import pamatky  # noqa: E402
+import stavebnice  # noqa: E402
+import ctverce  # noqa: E402
 
 importlib.reload(vzhled)            # editor si jinak pamatuje verzi z minulého spuštění
 importlib.reload(pamatky)
+importlib.reload(stavebnice)
+importlib.reload(ctverce)
 
 zprava = []
 
@@ -66,6 +75,13 @@ def importuj_soubor(cesta, slozka):
     return modely
 
 
+def stare_modely(slozka):
+    """Modely, které ve složce zůstaly z minulého importu."""
+    if not stavebnice.L.does_directory_exist(slozka):
+        return []
+    return [m for m in (stavebnice.L.load_asset(c) for c in stavebnice.L.list_assets(slozka, recursive=True)) if isinstance(m, unreal.StaticMesh)]
+
+
 def nastav_model(model, laky):
     """Přesné kolize podle tvaru modelu, aby se dalo chodit po zemi, střechách i mostech, a materiály."""
     vzhled.obarvi(model, laky)
@@ -76,7 +92,11 @@ def nastav_model(model, laky):
     nastroj = subsystem(unreal.StaticMeshEditorSubsystem)
     nanite = nastroj.get_nanite_settings(model)
     nanite.set_editor_property("enabled", False)
-    nastroj.set_nanite_settings(model, nanite, apply_changes=True)
+    nastroj.set_nanite_settings(model, nanite, apply_changes=False)
+    # Poloha obrázku na povrchu je v metrech přes celé město. Zkrácená čísla by ji pár kilometrů od středu zaokrouhlila na metry a tráva i dlažba by se roztáhly.
+    stavba = nastroj.get_lod_build_settings(model, 0)
+    stavba.set_editor_property("use_full_precision_u_vs", True)
+    nastroj.set_lod_build_settings(model, 0, stavba)
 
 
 def meze(model):
@@ -116,16 +136,16 @@ def umisteni(model, bloky):
 
 # ---------------------------------------------------------------- mapa
 
-def otevri_mapu():
-    if not unreal.EditorLoadingAndSavingUtils.save_dirty_packages_with_dialog(True, True):
+def otevri_mapu(mapa):
+    if not stavebnice.uloz_rozdelane():
         raise ChybaImportu("Ukládání rozdělané práce bylo zrušeno, import jsem proto nespustil.")
     urovne = subsystem(unreal.LevelEditorSubsystem)
-    if subsystem(unreal.EditorAssetSubsystem).does_asset_exist(MAPA):
-        ok = urovne.load_level(MAPA)
+    if subsystem(unreal.EditorAssetSubsystem).does_asset_exist(mapa):
+        ok = urovne.load_level(mapa)
     else:
-        ok = urovne.new_level(MAPA)
+        ok = urovne.new_level(mapa)
     if not ok:
-        raise ChybaImportu("Nepodařilo se otevřít mapu " + MAPA + ".")
+        raise ChybaImportu("Nepodařilo se otevřít mapu " + mapa + ".")
 
 
 def smaz_predchozi_import():
@@ -190,13 +210,13 @@ def pridej_svetlo_a_start(start):
 
 # ---------------------------------------------------------------- kontrola
 
-def zmer_body(body):
-    """Pustí shora paprsek a porovná výšku střech a země s připravenými daty."""
+def zmer_body(body, posun):
+    """Pustí shora paprsek a porovná výšku střech a země s připravenými daty. `posun`: kde leží střed čtverce (cm)."""
     svet = subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     nezmereno, chyby, nejvetsi = [], [], 0.0
     for b in body:
         zasah = unreal.SystemLibrary.line_trace_single(
-            svet, unreal.Vector(b["x"], b["y"], 50000.0), unreal.Vector(b["x"], b["y"], -20000.0),
+            svet, unreal.Vector(b["x"] + posun[0], b["y"] + posun[1], 50000.0), unreal.Vector(b["x"] + posun[0], b["y"] + posun[1], -20000.0),
             unreal.TraceTypeQuery.ECC_VISIBILITY, True, [], unreal.DrawDebugTrace.NONE)
         # n-tice HitResult: 0 = zasáhl, 5 = místo dopadu
         udaje = zasah.to_tuple() if zasah else None
@@ -218,100 +238,163 @@ def zmer_porost(mista, celkem):
         return "Stromů, lamp, laviček a aut je v mapě {} místo {}.".format(pocet, celkem)
     svet = subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     spatne = 0
-    for x, y, z in mista[::max(len(mista) // 120, 1)]:
+    for x, y, z, *na_moste in mista[::max(len(mista) // 120, 1)]:
         zasah = unreal.SystemLibrary.line_trace_single(
             svet, unreal.Vector(x, y, z + 250.0), unreal.Vector(x, y, z - 3000.0),       # zpod okapů a korun
             unreal.TraceTypeQuery.ECC_VISIBILITY, True, herci, unreal.DrawDebugTrace.NONE)
         udaje = zasah.to_tuple() if zasah else None
-        spatne += not udaje or not udaje[0] or abs(udaje[5].z - z) > TOLERANCE_CM
+        zem = udaje[5].z if udaje and udaje[0] else None
+        # Mostovka může patřit sousednímu čtverci, který tu teď není. Paprsek pak dopadne až pod most.
+        spatne += (zem is None or abs(zem - z) > TOLERANCE_CM) and not (any(na_moste) and (zem is None or zem < z))
     return "{} zkontrolovaných stromů, lamp nebo košů nestojí na zemi.".format(spatne) if spatne else None
 
 
-def hlavni():
-    cesta = os.path.join(DATA, "unreal_import.json")
-    if not os.path.isfile(cesta):
-        raise ChybaImportu("Nenašel jsem data v {}.\nNech složky do_unrealu a vystup vedle sebe, jak byly v ZIPu.".format(DATA))
-    with open(cesta, encoding="utf-8") as f:
-        popis = json.load(f)
+def spolecne(postup):
+    """Materiály a modely, které mají všechny čtverce stejné. Cesty k nim zapíše, aby je další editor už nevyráběl."""
+    if VYBRANE and VYBRANE != ["spolecne"]:
+        if not os.path.isfile(SPOLECNE):
+            raise ChybaImportu("Společné modely ještě nejsou v projektu. Nejdřív pusť importuj.py bez GRANDTOUR_CTVERCE.")
+        with open(SPOLECNE, encoding="utf-8") as f:
+            sada = json.load(f)
+        nacti = lambda cesty: {k: stavebnice.nacti(c) for k, c in cesty.items()}                 # noqa: E731
+        return {k: nacti(v) for k, v in sada["laky"].items()}, nacti(sada["stromy"]), sada["popis_stromu"], nacti(sada["ulice"]), nacti(sada["dalka"])
+    postup.enter_progress_frame(1, "Materiály domů")
+    laky = {"budovy": vzhled.materialy_domu()}
+    postup.enter_progress_frame(1, "Materiály země")
+    laky["teren"] = laky["znaceni"] = vzhled.materialy_zeme()
+    postup.enter_progress_frame(1, "Modely stromů")
+    typy, popis_stromu = vzhled.modely_stromu(importuj_soubor)
+    postup.enter_progress_frame(1, "Lampy, lavičky a auta")
+    laky["znacky"] = vzhled.materialy_ulic()
+    typy_ulic, dalka = vzhled.modely_ulic(importuj_soubor, laky["znacky"]), ctverce.materialy_dalky(vzhled)
+    cesty = lambda veci: {k: v.get_path_name().split(".")[0] for k, v in veci.items()}          # noqa: E731
+    with open(SPOLECNE, "w", encoding="utf-8") as f:
+        json.dump(dict(laky={k: cesty(v) for k, v in laky.items()}, stromy=cesty(typy), popis_stromu=popis_stromu, ulice=cesty(typy_ulic), dalka=cesty(dalka)), f)
+    return laky, typy, popis_stromu, typy_ulic, dalka
 
-    otevri_mapu()
+
+def otisk(nazev):
+    """Z čeho úroveň čtverce vzniká. Když se to od minula nezměnilo, není potřeba ji skládat znovu."""
+    soucet = 0
+    for cesta in [os.path.join(ctverce.slozka(nazev), f) for f in ("unreal_import.json", "teren.glb", "budovy.glb", "znaceni.glb", "znacky.glb", "stromy.json", "vybaveni.json", "dalka.glb", "dalka.png")] \
+            + [os.path.join(_TADY, f) for f in ("importuj.py", "vzhled.py")]:
+        with open(cesta, "rb") as f:
+            soucet = zlib.crc32(f.read(), soucet)
+    return str(soucet)
+
+
+def hotovy(nazev):
+    cesta = ctverce.uroven(nazev)
+    return nazev != ctverce.CENTRUM and stavebnice.L.does_asset_exist(cesta) and stavebnice.L.get_metadata_tag(stavebnice.L.load_asset(cesta), OTISK) == otisk(nazev)
+
+
+def ctverec(nazev, postup, laky, typy, popis_stromu, typy_ulic, dalka):
+    """Naimportuje jeden čtverec, složí z něj jeho úroveň a zkontroluje ji. Vrátí, jestli je všechno v pořádku."""
+    popis, data = ctverce.popis(nazev), ctverce.slozka(nazev)
+    centrum = nazev == ctverce.CENTRUM
+    obsah = "{}/{}".format(stavebnice.HRA if centrum else ctverce.MODELY, nazev)
+    posun = [0.0, 0.0] if centrum else popis["posun"]
+    otevri_mapu(ctverce.uroven(nazev))
     v_poradku = True
-    with unreal.ScopedSlowTask(14, "Grand Tour CZ: import mapy") as postup:
-        postup.make_dialog(False)
-        postup.enter_progress_frame(1, "Materiály domů")
-        laky = {"budovy": vzhled.materialy_domu()}
-        postup.enter_progress_frame(1, "Materiály země")
-        laky["teren"] = laky["znaceni"] = vzhled.materialy_zeme()
-        postup.enter_progress_frame(1, "Modely stromů")
-        typy, popis_stromu = vzhled.modely_stromu(importuj_soubor)
-        postup.enter_progress_frame(1, "Lampy, lavičky a auta")
-        laky["znacky"] = vzhled.materialy_ulic()
-        typy_ulic = vzhled.modely_ulic(importuj_soubor, laky["znacky"])
-        postup.enter_progress_frame(1, "Památky")
-        kameny = pamatky.materialy(vzhled.skvrny_zeme()) if popis["pamatky"] else {}
-        stavby = [(p, pamatky.modely(importuj_soubor, p, kameny, TOLERANCE_CM)) for p in popis["pamatky"]]
-        hotove, zrusene = [], []
-        for soubor in popis["soubory"]:
-            postup.enter_progress_frame(1, "Importuji " + soubor["soubor"])
-            modely = importuj_soubor(os.path.join(DATA, soubor["soubor"]), OBSAH + "/" + soubor["slozka"])
-            zrusene += [m for m in modely if blok(m) and blok(m) not in soubor["bloky"]]      # z minulého importu, v nové mapě v tom místě nic není
-            modely = [m for m in modely if not blok(m) or blok(m) in soubor["bloky"]]
-            if len(modely) not in (1, len(soubor["bloky"])):
-                raise ChybaImportu("Ze souboru {} vzniklo {} modelů místo {}.".format(
-                    soubor["soubor"], len(modely), len(soubor["bloky"])))
-            for model in modely:
-                misto, odchylka = umisteni(model, soubor["bloky"])
-                nastav_model(model, laky[soubor["slozka"]])
-                hotove.append((model, soubor["slozka"], misto, odchylka))
-        for model, *_ in hotove:        # až nakonec: Unreal mezitím přepočítává všechny modely najednou
-            subsystem(unreal.EditorAssetSubsystem).save_loaded_asset(model, only_if_is_dirty=False)
-        zapis("Modely: {}, rozměry sedí (největší odchylka {:.1f} cm).".format(len(hotove), max(h[3] for h in hotove)))
+    kameny = pamatky.materialy(vzhled.skvrny_zeme()) if popis["pamatky"] else {}
+    stavby = [(p, pamatky.modely(importuj_soubor, p, kameny, TOLERANCE_CM)) for p in popis["pamatky"]]
+    hotove, zrusene = [], []
+    for soubor in popis["soubory"]:
+        postup.enter_progress_frame(1, "{}: {}".format(nazev, soubor["soubor"]))
+        if not soubor["bloky"]:                          # v lese nemusí stát žádná budova ani značka, zbýt tu může jen něco z minulého importu
+            zrusene += stare_modely(obsah + "/" + soubor["slozka"])
+            continue
+        modely = importuj_soubor(os.path.join(data, soubor["soubor"]), obsah + "/" + soubor["slozka"])
+        zrusene += [m for m in modely if blok(m) and blok(m) not in soubor["bloky"]]      # z minulého importu, v nové mapě v tom místě nic není
+        modely = [m for m in modely if not blok(m) or blok(m) in soubor["bloky"]]
+        if len(modely) not in (1, len(soubor["bloky"])):
+            raise ChybaImportu("Ze souboru {} vzniklo {} modelů místo {}.".format(soubor["soubor"], len(modely), len(soubor["bloky"])))
+        for model in modely:
+            misto, odchylka = umisteni(model, soubor["bloky"])
+            nastav_model(model, laky[soubor["slozka"]])
+            hotove.append((model, soubor["slozka"], [misto[0] + posun[0], misto[1] + posun[1], misto[2]], odchylka))
+    for model, *_ in hotove:        # až nakonec: Unreal mezitím přepočítává všechny modely najednou
+        stavebnice.uloz(model)
+    if not centrum:
+        ctverce.model_dalky(nazev, dalka, vzhled, importuj_soubor)
+    zapis("{}: {} modelů, rozměry sedí (největší odchylka {:.1f} cm).".format(nazev, len(hotove), max(h[3] for h in hotove)))
 
-        postup.enter_progress_frame(1, "Skládám mapu")
-        smaz_predchozi_import()
-        for model, slozka, misto, _ in hotove:
-            herec = pridej(model, model.get_name(), slozka.capitalize(), misto)
-            if slozka == "znaceni":
-                jen_na_oko(herec)
-        for p, casti in stavby:
-            pamatky.postav(pridej, p, casti)
-            zapis("Památka {}: {} částí, rozměry sedí.".format(p["nazev"], len(casti)))
-        vzhled.uklid_letecky_snimek(OBSAH + "/teren")
-        postup.enter_progress_frame(1, "Přidávám světlo")
+    postup.enter_progress_frame(1, nazev + ": skládám")
+    smaz_predchozi_import()
+    for model, slozka, misto, _ in hotove:
+        herec = pridej(model, model.get_name(), slozka.capitalize(), misto)
+        if slozka == "znaceni":
+            jen_na_oko(herec)
+    for p, casti in stavby:
+        pamatky.postav(pridej, p, casti)
+        zapis("Památka {}: {} částí, rozměry sedí.".format(p["nazev"], len(casti)))
+    if centrum:
+        vzhled.uklid_letecky_snimek(obsah + "/teren")
         pridej_svetlo_a_start(popis["start"])
 
-        postup.enter_progress_frame(1, "Kontroluji výšky")
-        nezmereno, chyby, nejvetsi = zmer_body(popis["kontrolni_body"])
-        zmereno = len(popis["kontrolni_body"]) - len(nezmereno)
-        if chyby:
-            v_poradku = False
-            zapis("Výšky NESEDÍ: " + ", ".join(chyby) + ".", "log_error")
-        elif zmereno:
-            zapis("Výšky střech a země sedí v {} místech (největší rozdíl {:.1f} cm).".format(zmereno, nejvetsi))
-        if nezmereno:
-            v_poradku = False
-            zapis("Nešlo změřit: " + ", ".join(nezmereno) + ".", "log_warning")
+    nezmereno, chyby, nejvetsi = zmer_body(popis["kontrolni_body"], posun)
+    zmereno = len(popis["kontrolni_body"]) - len(nezmereno)
+    if chyby:
+        v_poradku = False
+        zapis("{}: výšky NESEDÍ: {}.".format(nazev, ", ".join(chyby)), "log_error")
+    elif zmereno:
+        zapis("Výšky střech a země sedí v {} místech (největší rozdíl {:.1f} cm).".format(zmereno, nejvetsi))
+    if nezmereno:
+        v_poradku = False
+        zapis("{}: nešlo změřit: {}.".format(nazev, ", ".join(nezmereno)), "log_warning")
 
-        # Stromy až po měření, jinak by paprsek shora končil v korunách.
-        postup.enter_progress_frame(1, "Sázím stromy")
-        svet = subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
-        stromu, mista = vzhled.rozmisti_stromy(svet, os.path.join(DATA, "stromy.json"), typy, popis_stromu)
-        postup.enter_progress_frame(1, "Stavím lampy, lavičky a auta")
-        kusu, mista_kusu = vzhled.rozmisti_vybaveni(svet, os.path.join(DATA, "vybaveni.json"), typy_ulic)
-        potiz = zmer_porost(mista, stromu + kusu) or zmer_porost(mista_kusu, stromu + kusu)
-        if potiz:
-            v_poradku = False
-            zapis(potiz, "log_error")
+    # Stromy až po měření, jinak by paprsek shora končil v korunách.
+    postup.enter_progress_frame(1, nazev + ": stromy, lampy, lavičky a auta")
+    svet = subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    stromu, mista = vzhled.rozmisti_stromy(svet, os.path.join(data, "stromy.json"), typy, popis_stromu, posun)
+    kusu, mista_kusu = vzhled.rozmisti_vybaveni(svet, os.path.join(data, "vybaveni.json"), typy_ulic, posun)
+    potiz = zmer_porost(mista, stromu + kusu) or zmer_porost(mista_kusu, stromu + kusu)
+    if potiz:
+        v_poradku = False
+        zapis(nazev + ": " + potiz, "log_error")
+    else:
+        zapis("Stromy a keře: {}, lampy, lavičky, koše a auta: {}. Stojí na zemi.".format(stromu, kusu))
+    if v_poradku and not centrum:
+        stavebnice.L.set_metadata_tag(svet, OTISK, otisk(nazev))
+    if not subsystem(unreal.LevelEditorSubsystem).save_current_level():
+        v_poradku = False
+        zapis("Mapu {} se nepodařilo uložit.".format(nazev), "log_warning")
+    for jmeno, cesta in [(m.get_name(), m.get_path_name()) for m in zrusene]:                # až teď: uložená mapa už je nepoužívá
+        if unreal.EditorAssetLibrary.delete_asset(cesta):
+            zapis("Smazal jsem starý model {}, nová mapa ho nemá.".format(jmeno))
         else:
-            zapis("Stromy a keře: {}, lampy, lavičky, koše a auta: {}. Stojí na zemi.".format(stromu, kusu))
-        if not subsystem(unreal.LevelEditorSubsystem).save_current_level():
-            v_poradku = False
-            zapis("Mapu se nepodařilo uložit, ulož ji ručně přes Ctrl+S.", "log_warning")
-        for jmeno, cesta in [(m.get_name(), m.get_path_name()) for m in zrusene]:                # až teď: uložená mapa už je nepoužívá
-            if unreal.EditorAssetLibrary.delete_asset(cesta):
-                zapis("Smazal jsem starý model {}, nová mapa ho nemá.".format(jmeno))
-            else:
-                zapis("Starý model {} se nepodařilo smazat, v mapě ale není.".format(jmeno), "log_warning")
+            zapis("Starý model {} se nepodařilo smazat, v mapě ale není.".format(jmeno), "log_warning")
+    return v_poradku
+
+
+def hlavni():
+    if VYBRANE == ["spolecne"]:
+        with unreal.ScopedSlowTask(4, "Grand Tour CZ: společné modely") as postup:
+            spolecne(postup)
+        zapis("Společné modely a materiály jsou v projektu.")
+        return True
+    vse = ctverce.seznam()
+    nezname = [j for j in VYBRANE if j not in vse]
+    if nezname:
+        raise ChybaImportu("Tyhle čtverce v mapa.json nejsou: " + ", ".join(nezname))
+    prace = VYBRANE or vse[1:] + vse[:1]                # centrum nakonec: zůstane otevřené a sousedi už v něm mohou stát v dálce
+    for nazev in prace:
+        ctverce.popis(nazev)                            # chybějící data ať se poznají hned, ne po půl hodině
+    v_poradku = True
+    with unreal.ScopedSlowTask(4 + 6 * len(prace), "Grand Tour CZ: import mapy") as postup:
+        postup.make_dialog(False)
+        sada = spolecne(postup)
+        for nazev in prace:
+            if hotovy(nazev):
+                postup.enter_progress_frame(6, nazev)
+                zapis("{}: beze změny, nechávám ho být.".format(nazev))
+                continue
+            v_poradku &= ctverec(nazev, postup, *sada)
+            unreal.SystemLibrary.collect_garbage()
+        if not VYBRANE and len(vse) > 1:
+            ctverce.do_mapy(vse[1:], pridej, oznac)
+            subsystem(unreal.LevelEditorSubsystem).save_current_level()
+            zapis("Čtverců kolem centra: {}, načítají se {:.0f} m od hráče.".format(len(vse) - 1, ctverce.NACIST / 100))
     return v_poradku
 
 
@@ -319,7 +402,7 @@ def spust():
     try:
         v_poradku = hlavni()
         nadpis = "Mapa je hotová" if v_poradku else "Mapa je v editoru, ale něco nesedí"
-    except (ChybaImportu, vzhled.ChybaVzhledu) as chyba:
+    except (ChybaImportu, vzhled.ChybaVzhledu, stavebnice.Chyba) as chyba:
         v_poradku, nadpis = False, "Import se nepovedl"
         zapis(str(chyba), "log_error")
     except Exception:

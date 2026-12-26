@@ -73,14 +73,6 @@ def popis():
         return [p for p in json.load(f)["pamatky"] if p.get("uvnitr")]
 
 
-def _zridka(bp, vterin):
-    """Není potřeba počítat v každém snímku."""
-    zaklad = unreal.get_default_object(bp.generated_class())
-    tik = zaklad.get_editor_property("primary_actor_tick")
-    tik.set_editor_property("tick_interval", vterin)
-    zaklad.set_editor_property("primary_actor_tick", tik)
-
-
 def blueprinty():
     hodnoty = dict(M="KismetMathLibrary.", otevrit=OTEVRIT, zavrit=ZAVRIT, rychlost=round(1 / OTEVIRANI, 4), kreslit=KRESLIT, ve_dne=VE_DNE,
                    mpc="{0}.{1}".format(s.denni_doba.CESTA, s.denni_doba.JMENO))
@@ -95,7 +87,7 @@ def blueprinty():
         for j in jmena:
             unreal.BlueprintEditorLibrary.set_blueprint_variable_instance_editable(bp, j, True)
         s.zapis_text(bp, logika % hodnoty)
-    _zridka(svetlo, 0.2)
+    s.zridka(svetlo, 0.2)
 
     oko = s.blueprint(CIL, "BP_Oko", unreal.Actor)
     K = unreal.CollisionEnabled

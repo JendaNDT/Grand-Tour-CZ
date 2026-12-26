@@ -1,0 +1,25 @@
+{
+  "desky": [
+    {
+      "nazev": "Klatovská, konec mostu přes trať",
+      "duvod": "Mostovka v modelu města končí o 22 cm výš než silnice.",
+      "druh": "pres",
+      "body": [
+        [
+          163.1,
+          -165.0
+        ],
+        [
+          162.55,
+          -161.3,
+          31.04
+        ],
+        [
+          161.7,
+          -156.6
+        ]
+      ],
+      "sirka": 9.0
+    }
+  ]
+}

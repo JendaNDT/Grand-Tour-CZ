@@ -1,0 +1,12 @@
+{
+  "smery": {
+    "duvod": "Regensburská má pro každý směr vlastní pás a mapa zatím vede jen ten západní. Šipky na něm vedou všechny k jihu, na východním k severu. Směr (0 = východ, 90 = jih).",
+    "seznam": [
+      [
+        -490,
+        -400,
+        97
+      ]
+    ]
+  }
+}

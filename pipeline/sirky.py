@@ -8,11 +8,9 @@ zaparkovaná auta a chodníky ve stejné barvě jako vozovka.
 Souřadnice jsou místní metry: x = východ, y = jih.
 """
 import numpy as np
-import rasterio
 import rasterio.features
 import shapely
 from affine import Affine
-from PIL import Image
 from scipy.ndimage import gaussian_filter1d, map_coordinates, percentile_filter
 from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
@@ -20,7 +18,7 @@ from shapely.ops import unary_union
 from . import teren as T, vodorovne
 from .souradnice import utm_na_jtsk
 
-KROK = 0.25                              # metrů na políčko mapy povrchů; snímek má bod asi po 31 cm
+KROK = 0.25                              # metrů na políčko mapy povrchů; snímek má bod po 25 cm
 NEZNAMO, ASFALT, JINE = 0, 1, 2          # co je na políčku: nepozná se (stín, auto, strom, bílá čára), asfalt, tráva nebo chodník
 PRUH = (2.2, 8.5)                        # nejmenší a největší vzdálenost dvou podélných čar, mezi kterými se hledá vozovka
 JISTY_PRUH = 6.5                         # mezi vzdálenějšími čarami je vozovka, jen když je tam na snímku asfalt
@@ -39,9 +37,7 @@ class Snimek:
 
     def __init__(self, pilot, zakryto=()):
         self.pul = pilot.velikost_m / 2
-        cil, b = T.stahni_ortofoto(pilot)
-        obr = np.asarray(Image.open(cil).convert("RGB")).astype("float32")
-        t = rasterio.transform.from_bounds(*b, obr.shape[1], obr.shape[0])
+        obr, t = T.nacti_snimek(pilot)
         n = int(pilot.velikost_m / KROK)
         uzly = np.arange(0, pilot.velikost_m + 8, 8.0) - self.pul                    # převod souřadnic po 8 m, mezi tím se dopočítá
         gx, gy = np.meshgrid(uzly, uzly)
@@ -49,7 +45,7 @@ class Snimek:
         m = (np.arange(n) + 0.5) * KROK / 8
         kde = np.meshgrid(m, m, indexing="ij")
         s, r = (map_coordinates(np.asarray(v).reshape(gx.shape), kde, order=1) - 0.5 for v in (s, r))
-        self.barvy = np.stack([map_coordinates(obr[..., k], [r, s], order=1, mode="nearest") for k in range(3)], -1)
+        self.barvy = np.stack([map_coordinates(obr[..., k], [r, s], order=1, mode="nearest", output="float32") for k in range(3)], -1)
         cerv, zel, mod = np.moveaxis(self.barvy, -1, 0)
         jas, zelen, teplo = self.barvy.mean(-1), zel - (cerv + mod) / 2, cerv - mod
         self.druh = np.zeros((n, n), np.uint8)

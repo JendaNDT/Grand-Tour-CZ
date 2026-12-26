@@ -18,6 +18,7 @@ from shapely.geometry import MultiPoint, Polygon
 from shapely.ops import unary_union
 
 from . import teren as T
+from .budovy import patri
 from .nastaveni import KOREN
 from .silnice import nacti_plochy
 
@@ -584,7 +585,7 @@ def _jine_barvy_sousedu(domy, okoli):
 
 
 def postav(pilot, teren, budovy, linie, ortofoto):
-    """Vrátí [(budova, {materiál: části})] a souhrn pro kontrolu."""
+    """Vrátí [(budova, {materiál: části})] a souhrn pro kontrolu. Domy sousedních čtverců jen stojí v okolí, postaví si je soused."""
     okoli, snimek = _Okoli(pilot, budovy, linie), _Snimek(pilot, ortofoto)
     druhy = _druhy_zabaged(pilot, okoli)
     stred = np.array(pilot.z_mistnich(pilot.start_x, pilot.start_y))
@@ -600,6 +601,8 @@ def postav(pilot, teren, budovy, linie, ortofoto):
 
     vysledek, souhrn = [], dict(styly={}, pole={}, strechy={}, rimsy=0)
     for i, (o, d) in enumerate(zip(budovy, domy)):
+        if not patri(pilot, o):
+            continue
         sit = _Sit(pilot)
         fasady = _spoj_do_fasad([_Kus(o, z, k, t) for z, k, t, stena in o.kusy if stena])
         # Vchod má dům do ulice na nejdelší stěně, dlouhé domy po 25 metrech. Do dvora vede nejvýš jeden.
@@ -629,6 +632,6 @@ def postav_ostatni(pilot, ostatni):
             podel = np.array([-n[1], n[0], 0.0]) if np.hypot(*n[:2]) > 0.05 else np.array([1.0, 0, 0])
             podel /= np.linalg.norm(podel)
             q = b - o.body[0]
-            sit.pridej("beton", b, n, np.column_stack([q @ podel, -(q @ np.cross(n, podel))]), troj - z, (178, 174, 166))
+            sit.pridej("beton", b, n, np.column_stack([q @ podel, -(q @ np.cross(n, podel))]), troj - z, (74, 88, 48) if "zakryt" in o.atributy else (178, 174, 166))          # zem nad tunelem
         vysledek.append((o, sit.data))
     return vysledek

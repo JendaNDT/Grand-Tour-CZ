@@ -1,0 +1,44 @@
+{
+  "desky": [
+    {
+      "nazev": "Doubravecká, podjezd pod kolejištěm",
+      "duvod": "Výškopis ČÚZK vede zem přes koleje, model města má most jen přes jednu z nich. Na snímku silnice podchází celé kolejiště.",
+      "druh": "pod",
+      "body": [
+        [
+          306.5,
+          474.8
+        ],
+        [
+          312.6,
+          475.4
+        ],
+        [
+          320.3,
+          474.7
+        ],
+        [
+          328.0,
+          473.3
+        ],
+        [
+          343.3,
+          470.4
+        ],
+        [
+          358.6,
+          467.3
+        ],
+        [
+          370.0,
+          465.2
+        ],
+        [
+          375.5,
+          464.3
+        ]
+      ],
+      "sirka": 7.0
+    }
+  ]
+}

@@ -227,6 +227,15 @@ def lampa_nastenna():
     return m
 
 
+def lampa_stropni():
+    """Zářivka na stropě podjezdu, počátek je na spodku mostovky."""
+    m = Model()
+    m.lat((-.62, 0, -.045), (.62, 0, -.045), .16, .09, GRAFIT, zkos=.02)
+    m.lat((-.56, 0, -.098), (.56, 0, -.098), .115, .016, svitici(DIFUZOR, "ledka"))
+    m.sviti(0, -.14, "ledka", kandel=150, uhel=79, dosah=15)
+    return m
+
+
 def lampa_nastenna_historicka():
     m = Model()
     m.lat((.012, 0, -.26), (.012, 0, .22), .10, .024, LITINA, (1, 0, 0), .006)
@@ -281,7 +290,7 @@ def kos():
 
 
 MODELY = dict(lampa_silnicni=lampa_silnicni, lampa_ulicni=lampa_ulicni, lampa_historicka=lampa_historicka, lampa_parkova=lampa_parkova,
-              lampa_nastenna=lampa_nastenna, lampa_nastenna_historicka=lampa_nastenna_historicka, lavicka=lavicka, kos=kos)
+              lampa_stropni=lampa_stropni, lampa_nastenna=lampa_nastenna, lampa_nastenna_historicka=lampa_nastenna_historicka, lavicka=lavicka, kos=kos)
 
 
 # ---------------------------------------------------------------- SPZ

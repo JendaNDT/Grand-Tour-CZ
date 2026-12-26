@@ -130,7 +130,7 @@ class Pamatka:
         tvar = self.kolize_na_mape()
         stavba = shora({n: self._cast_na_mape(n) for n in self.venek})
         puvodni, narazi = shora(mesto), shora(tvar)
-        data, t = T.nacti_povrch_cely(self.pilot)
+        data, t = T.nacti_povrch(self.pilot)
         povrch = T._vzorkuj(data, t, *self.pilot.z_mistnich(x, z), 0)
         strecha = np.isfinite(stavba) & np.isfinite(puvodni) & np.isfinite(narazi) & (povrch > self.kde["z0"] + 8)          # jen kde i letecké měření vidělo střechu
         b = tvar[self.nazev][0]
