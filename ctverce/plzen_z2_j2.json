@@ -1,0 +1,22 @@
+{
+  "nasypy": [
+    {
+      "nazev": "nájezd tramvaje na most přes Borskou",
+      "duvod": "Výškopis je starší než trať: mezi mostem a koncem náspu v něm zůstal svah. Na snímku tu trať vede mezi opěrnými zdmi ve výšce mostu.",
+      "body": [
+        [
+          107.5,
+          330.0,
+          49.25
+        ],
+        [
+          136.5,
+          327.4,
+          49.75
+        ]
+      ],
+      "vlevo": 8.2,
+      "vpravo": 8.2
+    }
+  ]
+}

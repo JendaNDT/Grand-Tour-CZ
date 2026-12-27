@@ -15,7 +15,7 @@ from shapely.ops import unary_union
 
 from . import budovy, nastaveni as N, skladani, vozovky
 from .povrchy import mistni
-from .vybaveni import KROK as POLICKO, _vpravo
+from .vybaveni import KROK as POLICKO, SLOUPY, _vpravo
 
 CHODNIKY = ("chodnik", "chodnik_centrum", "namesti")
 VE_VYSCE_AUTA = 0.35, 1.5    # zeď překáží autu, když zasahuje do tohohle rozsahu nad vozovkou
@@ -66,7 +66,7 @@ class Ctverec:
         """Políčka, na kterých uprostřed vozovky stojí značka nebo lampa: auta je objedou jako ostrůvek."""
         zakaz = np.zeros(self.ulice.zakaz.shape, bool)
         b = [(*(s["misto"] + n), s["z"]) for s in self.ulice.sloupky for n in s["nohy"]] + \
-            [k[:3] for m, kusy in self.ulice.kusy.items() if m.startswith("lampa_") and not m.startswith(("lampa_nastenna", "lampa_stropni")) for k in kusy]
+            [k[:3] for m, kusy in self.ulice.kusy.items() if m in SLOUPY for k in kusy]
         if b:
             b = np.array(b, float)
             b = b[np.abs(b[:, 2] - self.zem.vyska(*b[:, :2].T)) < 1.5]             # co stojí na mostě, silnici pod ním nepřekáží

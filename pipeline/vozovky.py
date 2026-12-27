@@ -34,6 +34,8 @@ HRBOLU_DO = 0.16      # a jen tak, aby v prudké ulici nevyšlo stoupání ve st
 MEZI_MOSTY = 20       # na tuhle vzdálenost se za koncem mostu hledá začátek dalšího
 U_OSY = 2.0           # tak daleko od osy zůstávají výšky z `vyhlad` beze změny
 U_MOSTU = 8.0         # u mostů se zem napojuje na mostovku, tam ji dorovnává až `dorovnej_u_mostu`
+U_KOLEJE = 4.2        # tak daleko od osy tramvajové trati leží body sítě, na kterých koleje stojí
+MIMO_TRAT = 2.0       # o tolik blíž k trati než k ose ulice už bod patří trati
 VEDLE_VOZOVKY = 2.2   # u mostů se srovná i tenhle kousek za krajem vozovky, jinak by se síť země zvedala ke zdi už v ní
 DVE_UROVNE = 0.3      # sousední body, ke kterým patří takhle různě vysoké silnice, odděluje zeď a nerovnají se podle sebe
 DOROVNANI = 3.0       # z jak širokého okolí se počítá rovina vozovky (metry)
@@ -42,11 +44,13 @@ DOSAH = 15            # jak daleko za koncem mostu hledáme břeh
 NA_MOSTE = 1.0        # cesta vede po mostě, když se u jeho konce zem přiblíží k mostovce aspoň na tolik metrů
 PODJEZD = 1.5         # cesta vede pod mostem, dokud je zem aspoň o tolik níž než mostovka
 VOLNO = 2.0           # tak široko vedle podjezdu se nic nezasypává (síť země má body po dvou metrech)
+PUL_TRATI = 4.0       # polovina šířky dvojkolejné tramvajové trati i s tím, o kolik bývá její čára vedle
 MEZERA = 5.0          # tak široká mezera mezi dvěma mostovkami, přes kterou vede silnice, se zakryje deskou
 NEJVETSI_SKLON = 0.145 # prudší ulice v městě není: víc vyjde jen tam, kde výškopis vede přes zeď nebo přes propustek
 SKLON_KRIZOVATKY, PRUDKA = 0.06, 0.10       # nejvyšší sklon uvnitř křižovatky, do které ústí ulice s průměrným sklonem aspoň PRUDKA
 SROVNANY_SKLON = 0.15    # kolem míst ze `srovnat` se vozovka upraví tak, aby na metr nestoupala víc než takhle
 HRB = 0.5             # o tolik musí terén pod mostem vystupovat nad silnici, aby to byl dopočítaný hrb, a ne skutečná zem
+KRAJ_HRBU = 0.3       # a tolik nejvýš smí nad nejnižším místem ležet oba jeho konce, když ulice nikam dál nevede
 TLOUSTKA = 0.5        # doplněné desky
 CHYBI_POD = 0.6       # most, který v modelu města není, se doplní, když terén pod ním klesá aspoň o tolik
 PREDPOLI = 22         # z kolika metrů silnice před mostem se pozná, jak vysoko a v jakém sklonu na něj vede
@@ -357,7 +361,7 @@ def chybejici_mosty(pilot, teren, linie, ostatni, mapa, centrum):
 
 
 def zaplaty(linie, ostatni):
-    """Desky přes úzké mezery mezi souběžnými mostovkami, po kterých vede silnice: model města je vynechává."""
+    """Desky přes úzké mezery mezi souběžnými mostovkami, po kterých vede silnice nebo tramvaj: model města je vynechává."""
     osy = [l["geometrie"] for l in linie if l["druh"] in ("most", "lavka")]
     if not osy:
         return []
@@ -372,7 +376,7 @@ def zaplaty(linie, ostatni):
     cele = shapely.union_all([g for _, g in desky])
     vnitrek = cele.buffer(-0.1)
     mezery = cele.buffer(MEZERA / 2, join_style="mitre").buffer(-MEZERA / 2, join_style="mitre").difference(cele)
-    pasy = [l["geometrie"].buffer(l["sirka"] / 2 + 1, cap_style="flat") for l in linie if pro_auta(l) and l["geometrie"].intersects(cele)]
+    pasy = [l["geometrie"].buffer(l["sirka"] / 2 + 1 if pro_auta(l) else PUL_TRATI, cap_style="flat") for l in linie if (pro_auta(l) or l["druh"] == "tramvaj") and l["geometrie"].intersects(cele.buffer(2.5))]
     hotove = []
     for g in shapely.get_parts(mezery.intersection(shapely.union_all(pasy))) if pasy else []:
         if g.geom_type != "Polygon" or g.area < 0.02:
@@ -732,17 +736,20 @@ def _pridej_zasyp(pilot, teren, most, ostatni_osy):
 
 
 def zasyp_mezery(pilot, teren, mosty):
-    """Doplní zem mezi břeh a mostovku. Terén tu jen zvedá, nikdy nesnižuje."""
+    """Doplní zem mezi břeh a mostovku. Terén tu jen zvedá, snížit ho smí jen ruční násep, který má `i_dolu`."""
     novy = teren.copy()
 
-    def zvedni(osa, plocha, s, vysky, okraj, podjezd=None):
+    def zvedni(osa, plocha, s, vysky, okraj, podjezd=None, i_dolu=False):
         r, c, e, n = _okno(pilot, plocha.buffer(okraj))
         body = shapely.points(e, n)
         w = _hladce(1 - shapely.distance(body, plocha) / okraj)
         if podjezd is not None:
             w[shapely.contains(podjezd, body)] = 0                       # silnici pod mostem násep nezasype
         cil = np.interp(shapely.line_locate_point(osa, body), s, vysky)
-        novy[r, c] = np.maximum(novy[r, c], teren[r, c] + np.maximum(cil - teren[r, c], 0) * w)
+        if i_dolu:
+            novy[r, c] += (cil - novy[r, c]) * w
+        else:
+            novy[r, c] = np.maximum(novy[r, c], teren[r, c] + np.maximum(cil - teren[r, c], 0) * w)
 
     for most in mosty:
         for z in most.zasypy:
@@ -751,7 +758,7 @@ def zasyp_mezery(pilot, teren, mosty):
         x, y, vysky = np.array(nasyp["body"], float).T
         osa = shapely.LineString(np.column_stack(pilot.z_mistnich(x, y)))
         s = shapely.line_locate_point(osa, shapely.points(shapely.get_coordinates(osa)))
-        zvedni(osa, _pas(osa, nasyp["vlevo"], nasyp["vpravo"]), s, vysky + pilot.vyska_pocatku_m, KROK_TERENU)
+        zvedni(osa, _pas(osa, nasyp["vlevo"], nasyp["vpravo"]), s, vysky + pilot.vyska_pocatku_m, KROK_TERENU, i_dolu=nasyp.get("i_dolu", False))
     return novy
 
 
@@ -860,6 +867,8 @@ def _bez_hrbu(l, s, b, mereno, mosty):
         while do < len(s) - 1 and do - beh[-1] < DOSAH and mereno[do] > mereno[do + 1] + 0.05:
             do += 1
         kraje = [k for k in (od, do) if 0 < k < len(s) - 1]
+        if not kraje and mereno[[od, do]].max() < mereno[od:do + 1].min() + KRAJ_HRBU:      # ulice začíná a končí přesně pod kraji mostu, kde už je země správně
+            kraje = [od, do]
         if kraje and (mereno[od:do + 1] - (rovne := np.interp(s[od:do + 1], s[kraje], mereno[kraje]))).max() > HRB:
             novy[od:do + 1], pod[od:do + 1] = rovne, True
     return novy, pod
@@ -1276,11 +1285,13 @@ def _roviny(hladke, vaha, x, y, z, i):
     return np.where(np.isfinite(vyska), vyska, z[i])
 
 
-def dorovnej_u_mostu(pilot, teren, vozovka, osy, mosty):
+def dorovnej_u_mostu(pilot, teren, vozovka, osy, mosty, koleje=()):
     """Totéž co `dorovnej` pod mosty a těsně kolem nich, kde výškopis vede přes náspy a opěry.
 
     Vozovka tam od osy ke krajům pokračuje ve stejné výšce a na konci mostu dojde až k mostovce. Výšky se mezi místa, kde jsou jisté
     (kolem osy, dál od mostu a na mostovce), rozloží jako napnutá blána. `osy`: [(číslo cesty, čára)] v místních souřadnicích.
+    `koleje`: tramvajové tratě [(číslo cesty, čára)] v souřadnicích mapy. Kde nevedou ulicí, ale vedle ní, mají vlastní výšku a rovnáním
+    podle silnice by v nich vznikl schod.
     """
     m = np.arange(pilot.velikost_m + 1) - pilot.velikost_m / 2
     x, y = np.meshgrid(m, m)
@@ -1293,6 +1304,9 @@ def dorovnej_u_mostu(pilot, teren, vozovka, osy, mosty):
     r, s = np.nonzero(shapely.contains_xy(okoli, x, y))
     e, n = pilot.z_mistnich(x[r, s], y[r, s])
     bod_utm = shapely.points(e, n)
+    if len(koleje):
+        volne = shapely.contains_xy(vozovka, x[r, s], y[r, s]) | ~shapely.dwithin(bod_utm, shapely.union_all([g for _, g in koleje]), U_KOLEJE)
+        r, s, e, n, bod_utm = (k[volne] for k in (r, s, e, n, bod_utm))
     blizko = np.zeros(len(r), bool)
     for most in mosty:
         blizko |= shapely.dwithin(bod_utm, shapely.union_all([most.deska, *(z.plocha for z in most.zasypy)]), U_MOSTU)
@@ -1312,6 +1326,9 @@ def dorovnej_u_mostu(pilot, teren, vozovka, osy, mosty):
     vyska_osy = T.vyska_v(pilot, teren, *pata_utm.T)
     jiste, hodnota, vynechat = dal <= U_OSY, teren[r, s].astype(float), dal > 16
     jiste |= ~blizko & shapely.contains_xy(vozovka, x[r, s], y[r, s])
+    k_trati = np.array([shapely.distance(bod_utm, g) for _, g in koleje]).reshape(len(koleje), len(r))
+    k_trati[:, dal < k_trati.min(0, initial=np.inf) + MIMO_TRAT] = np.inf
+    jiste |= k_trati.min(0, initial=np.inf) <= U_KOLEJE
     for most in mosty:
         nahore = np.isin(patri, [k for k, (cislo, _) in enumerate(osy) if cislo in most.nahore])
         na_desce = shapely.intersects(most.deska, shapely.points(pata_utm)) & nahore
@@ -1324,6 +1341,8 @@ def dorovnej_u_mostu(pilot, teren, vozovka, osy, mosty):
         strop[pod] = vyska_mostovky(most.objekty, e[pod], n[pod])
         u_konce = pod & nahore & (shapely.distance(most.deska.boundary, bod_utm) <= 2 * KROK_TERENU * 2 ** 0.5) & shapely.dwithin(vozovka_utm(pilot, vozovka), bod_utm, 2 * KROK_TERENU * 2 ** 0.5)
         u_konce &= np.isfinite(strop) & (np.abs(strop - vyska_osy) < NEJVYSSI_SCHOD) & ~shapely.contains(most.podjezd, bod_utm)
+        for cislo_trati, k in zip((q for q, _ in koleje), k_trati):
+            u_konce &= (cislo_trati in most.nahore) | (k > U_KOLEJE)         # trať, která jde jen kolem rohu mostu, se k němu nesnižuje
         vynechat |= pod & nahore & ~u_konce | shapely.contains(most.podjezd, bod_utm) & nahore
         nize = np.abs(hodnota - strop) > 2 * POD_MOSTOVKOU                   # co už k mostovce sahá, zůstane
         hodnota[u_konce & nize], jiste[u_konce] = strop[u_konce & nize] - POD_MOSTOVKOU, True

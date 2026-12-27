@@ -166,8 +166,12 @@ def _rozdel_u_centra(linie):
     return vysledek
 
 
+def _mapa(co, jinak):
+    return json.loads(N.soubor_mapy().read_text(encoding="utf-8")).get(co, jinak)
+
+
 def _zrusene():
-    return json.loads(N.soubor_mapy().read_text(encoding="utf-8")).get("zrusene_ulice", [])
+    return _mapa("zrusene_ulice", [])
 
 
 def _bez_zrusenych(linie):
@@ -229,7 +233,7 @@ def _plochy_s_ulici(linie):
 
 def _otisk():
     """Podle čeho se pozná, že je potřeba osy spočítat znovu."""
-    h = hashlib.md5(json.dumps([N.ctverce(), _zrusene()]).encode())
+    h = hashlib.md5(json.dumps([N.ctverce(), _zrusene(), _mapa("dve_koleje", {})]).encode())
     for f in (__file__, silnice.__file__, technicka_mapa.__file__, vozovky.__file__):
         h.update(Path(f).read_bytes())
     h.update(str((technicka_mapa.SLOZKA / "plochy.pkl").stat().st_size).encode())
@@ -251,6 +255,9 @@ def pripravit():
         l["cislo_cary"] = cislo                                         # podle něj se pozná stejná cesta i po oříznutí
         if l["druh"] == "tramvaj":                                      # ulicemi středu města vede kolej jen jedna
             l["jedna_kolej"] = l["geometrie"].centroid.distance(Point(c.z_mistnich(c.start_x, c.start_y))) <= STRED_MESTA
+    tramvaje = [l for l in linie if l["druh"] == "tramvaj"]
+    for b in _mapa("dve_koleje", {}).get("body", ()):                   # kromě míst, kde jsou na snímku dvě
+        min(tramvaje, key=lambda l: l["geometrie"].distance(Point(b)), default={})["jedna_kolej"] = False
     _k_lavkam(linie)
     mosty = shapely.STRtree([l["geometrie"] for l in linie if l["druh"] in ("most", "lavka")])
     for l in linie:

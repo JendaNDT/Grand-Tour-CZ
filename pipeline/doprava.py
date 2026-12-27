@@ -20,8 +20,8 @@ from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point
 from shapely.ops import nearest_points, substring, unary_union
 
-from . import nastaveni as N, vozovky
-from .vybaveni import SMYCKY, _body
+from . import koleje, nastaveni as N, vozovky
+from .vybaveni import SLOUPY, SMYCKY, _body
 from .znaceni import PRECHOD, STOPCARA, _bod
 
 KROK = 1.5                        # vzdálenost bodů na pruhu
@@ -36,10 +36,12 @@ MRIZ = 0.25                  # po kolika metrech se poloha pruhu na šířku sil
 DALEKO = 10.0                # jak daleko od osy může ležet jízdní pás dělené silnice
 DRUHA_VOZOVKA = 6.0, 32.0     # jak daleko od osy jedné vozovky dělené ulice vede osa té druhé
 OD_CARY = 1.15               # tak daleko od podélné čáry vede střed auta, když je kam uhnout
+VEDLE_KOLEJE = 2.35          # blíž k ose koleje už by auto jedoucí tramvaj zavadilo
 U_VEDENI = 15                # kolik metrů před místem z ručních oprav (`vedeni`) a za ním pruh vede přesně tudy
 U_SIPKY = 6.0, 1.5           # kolem šipky na vozovce je tohle pruh jejího směru: metry podél a na každou stranu
 PRED_STOPCAROU = 14.0        # a tak dlouhý kus před stopčárou patří autům, která u ní zastaví
 ZASTAVI = 3.1                # tak daleko od středu přechodu stojí předek auta, které na něm pouští lidi (provoz/logika.py)
+SMYCKA = 3.0, 60               # odbočka, která nezačíná aspoň o tolik metrů dál a kvůli které by se auto otočilo o tolik stupňů navíc
 U_SEBE_CARY = 6.0            # dvě stopčáry takhle blízko za sebou patří každá jinému pruhu, auto zastaví už u první
 ZA_STOPCAROU = 15.0          # co se s cestou kříží dál, kvůli tomu už stopčára není
 NEJDELSI_SMYCKA = 120.0           # delší už není jen místo na otočení
@@ -938,7 +940,8 @@ class Doprava:
             vedle = ~shapely.contains_xy(prokazana, *bezne[0].T) & shapely.dwithin(prokazana, shapely.points(bezne[0]), DALEKO)
         zadano = any(delsi < 0 and u @ v[np.hypot(*(osa - b).T).argmin()] > 0.8 for b, u, _, _, delsi in
                      (self._co_plati[k] for k in self._strom_znaceni.query(LineString(osa), predicate="dwithin", distance=DALEKO)))
-        dosah = DALEKO + 3.0 if vedle.sum() > 20 or zadano else 5.5
+        po_koleji = self._pres_koleje(osa, v, kolmo, q[0])
+        dosah = DALEKO + 3.0 if vedle.sum() > 20 or zadano or po_koleji > 20 else 5.5
         mriz = np.arange(-dosah, dosah + 0.01, MRIZ)
         if o["hlavni"] and dosah < DALEKO:                                # přes běžné místo vede šipka protisměru: osa není uprostřed silnice
             znaceni = self._podle_znaceni(osa, v, kolmo, mriz)
@@ -949,7 +952,7 @@ class Doprava:
         cary = self._cary
         i, j = cary.query(pricky, predicate="intersects")
         znaceni = self._podle_znaceni(osa, v, kolmo, mriz)
-        if not len(i) and znaceni is None:
+        if not len(i) and znaceni is None and not po_koleji:
             return None
         kde = ((shapely.get_coordinates(shapely.centroid(shapely.intersection(pricky[i], cary.geometries[j]))) - osa[i]) * kolmo[i]).sum(1)
         od_cary = np.full((n, len(mriz)), 9.0)
@@ -960,6 +963,8 @@ class Doprava:
         misto = 1.2 * np.clip(1 - od_cary / OD_CARY, 0, None) + 4.0 * np.clip(OD_KRAJE - kraj, 0, 2)
         if znaceni is not None:
             misto += znaceni
+        if po_koleji:
+            misto += self._cena_koleji(osa, v, kolmo, mriz)
         if vedle.any():
             misto += 0.5 * (vedle[:, None] & ~shapely.contains_xy(prokazana, *body.reshape(-1, 2).T).reshape(body.shape[:2]))
         ceny = [misto + 0.02 * np.abs(mriz[None] - p[:, None]) for p in q]
@@ -993,6 +998,27 @@ class Doprava:
         d = gaussian_filter1d(cil - q, 2.5, axis=1, mode="nearest")
         return q + d if np.abs(d).max() > 0.2 else None
 
+    def _koleje_napric(self, osa, v, kolmo, dosah):
+        """Kde ulici kříží nebo provázejí tramvajové koleje: (čísla bodů osy, jak daleko vpravo od nich kolej je, jak moc tramvaj jede stejným směrem)."""
+        pricky = shapely.linestrings(np.stack([osa - kolmo * dosah, osa + kolmo * dosah], 1))
+        i, j = self._koleje.query(pricky, predicate="intersects")
+        kde = ((shapely.get_coordinates(shapely.centroid(shapely.intersection(pricky[i], self._koleje.geometries[j]))) - osa[i]) * kolmo[i]).sum(1)
+        return i, kde, (self._smery_koleji[j] * v[i]).sum(1)
+
+    def _pres_koleje(self, osa, v, kolmo, q):
+        """Na kolika bodech by běžně vedený pruh vedl po tramvajové koleji nebo těsně vedle ní."""
+        i, kde, shoda = self._koleje_napric(osa, v, kolmo, DALEKO + 3.0)
+        return len(np.unique(i[(np.abs(kde - q[i]) < VEDLE_KOLEJE) & (np.abs(shoda) > 0.7)]))
+
+    def _cena_koleji(self, osa, v, kolmo, mriz):
+        """Přirážka za jízdu po koleji: pole (bod osy, místo na šířku). Kde je místo i vedle kolejí, jezdí auta tam. Kde není, jedou
+        po koleji s tramvají, ale nikdy po té, po které jezdí tramvaje proti nim."""
+        cena = np.zeros((len(osa), len(mriz)))
+        i, kde, shoda = self._koleje_napric(osa, v, kolmo, mriz[-1] + VEDLE_KOLEJE)
+        for ano, kolik in ((shoda > 0.7, 0.6), (shoda < -0.7, 4.0)):
+            np.maximum.at(cena, i[ano], kolik * (np.abs(mriz[None] - kde[ano, None]) < VEDLE_KOLEJE))
+        return cena
+
     def _podle_znaceni(self, osa, v, kolmo, mriz):
         """Přirážka za jízdu přes šipku nebo stopčáru, která patří protisměru, a mimo stopčáru svého směru: pole (bod osy, místo na šířku) nebo None."""
         cena, okoli = None, LineString(osa)
@@ -1025,6 +1051,10 @@ class Doprava:
         for x, y, smer in self.pilot.vedeni:                                # ruční oprava: kudy pruh tímhle směrem vede
             self._co_plati.append((np.array([x, y]), np.array([math.cos(math.radians(smer)), math.sin(math.radians(smer))]), U_VEDENI, AUTO[1] / 2 + 0.6, -1))
         self._strom_znaceni = shapely.STRtree([Point(x[0]) for x in self._co_plati])
+        kusy = [np.vstack([b, b[:1]])[a:a + 11] for b in (l["body"] for l in koleje.nacti()["linky"].values()) for a in range(0, len(b), 10)]      # okruhy linek po pěti metrech
+        self._koleje = shapely.STRtree([LineString(k) for k in kusy])
+        smer = np.array([k[-1] - k[0] for k in kusy])
+        self._smery_koleji = smer / np.hypot(*smer.T)[:, None]
 
     def _u_stopcary(self, b, jednosmerka, dosah=45.0):
         """Kde má pruh s body b skončit, aby auto zastavilo před stopčárou: (vzdálenost od začátku, číslo stopčáry) nebo None."""
@@ -1136,7 +1166,7 @@ class Doprava:
                         p["ustoupil"] = p.get("ustoupil", False) or od_konce <= od_zacatku and p["u_cary"]
                         p["body"] = p["body"][:n - od_konce] if od_konce <= od_zacatku else p["body"][od_zacatku:]
                         zkraceno = True
-                    elif n * KROK < NEJKRATSI + 3 and not p["u_cary"]:
+                    elif n * KROK < NEJKRATSI + 6 and not p["u_cary"]:
                         zrus.add(p["ulice"])
             for j in self._pres_zacatek():
                 if (len(self.useky[j]["body"]) - 1) * KROK > 9:
@@ -1144,7 +1174,7 @@ class Doprava:
                     zkraceno = True
             if zrus:
                 self._do_krizovatky(zrus)
-            elif not zkraceno and not self._odsun_najezdy():
+            elif not zkraceno and not self._odsun_najezdy() and not self._bez_smycek():
                 break
         else:
             raise RuntimeError("Zkracování pruhů u křižovatek se neustálilo.")
@@ -1171,6 +1201,23 @@ class Doprava:
                         nej = venku, konec, zacatek
             if nej[1] or nej[2]:
                 z["body"], c["body"], zmena = z["body"][:len(z["body"]) - nej[1]], c["body"][nej[2]:], True
+        return zmena
+
+    def _bez_smycek(self):
+        """Kde další pruh začíná vedle konce toho předchozího nebo až za jeho zády, muselo by se auto otočit smyčkou. Předchozí pruh proto skončí dřív."""
+        zmena = False
+        for p in self.useky:
+            if not p["spojka"] or len(p["cesta"]) > 2:
+                continue
+            z, c = self.useky[p["zdroj"]], self.useky[p["dalsi"][0]]
+            v, w = _smery(z["body"])[-1], _smery(c["body"])[0]
+            vpred = (c["body"][0] - z["body"][-1]) @ v
+            smery = np.vstack([v, _smery(p["body"]), w])
+            otoceni = sum(abs(_uhel(a, b)) for a, b in zip(smery[:-1], smery[1:]))
+            if vpred < SMYCKA[0] and abs(_uhel(v, w)) < 158 and otoceni - abs(_uhel(v, w)) > SMYCKA[1]:
+                n = len(z["body"]) - math.ceil((SMYCKA[0] + 1 - vpred) / KROK)
+                if n * KROK > 10:
+                    z["body"], z["ustoupil"], zmena = z["body"][:n], z.get("ustoupil", False) or z["u_cary"], True
         return zmena
 
     def _do_krizovatky(self, ulice):
@@ -1459,11 +1506,13 @@ class Doprava:
                 self.prechody[n]["pokracuje"][konec] = u_nej[0][1]
 
     def _spolu(self, a, b):
-        """Můžou mít dva pruhy zelenou zároveň? Ano, když se nekříží, vedou souběžně nebo když jeden odbočuje a dá protijedoucímu přednost."""
+        """Můžou mít dva pruhy z různých ulic zelenou zároveň? Ano, když se nekříží, když souběžně jedoucí jen míří do téže ulice nebo když jeden odbočuje a dá protijedoucímu přednost."""
+        if self.useky[a]["ulice"] == self.useky[b]["ulice"]:
+            return True
         va, vb = (_smery(self.useky[i]["body"])[-1] for i in (a, b))
         for i in self.useky[a]["dalsi"]:
             for j, *_ in self.useky[i]["kolize"]:
-                if self.useky[j]["zdroj"] != b or va @ vb > 0.75:
+                if self.useky[j]["zdroj"] != b or va @ vb > 0.75 and self.useky[i]["dalsi"] == self.useky[j]["dalsi"]:
                     continue
                 if va @ vb > -0.6 or max(abs(self.useky[k]["uhel"]) for k in (i, j)) < ODBOCUJE:
                     return False
@@ -1705,7 +1754,7 @@ class Doprava:
         m = self.mapa
         auta = [*zip(m.obrysy, m.vyska(*shapely.get_coordinates(shapely.centroid(m.obrysy)).T))]
         stoji = [(*(s["misto"] + n), s["z"]) for s in m.sloupky for n in s["nohy"]] + [(*s["misto"], s["z"]) for s in m.semafory] + \
-                [k[:3] for m, kusy in self.mapa.kusy.items() if m.startswith("lampa_") and not m.startswith(("lampa_nastenna", "lampa_stropni")) for k in kusy]
+                [k[:3] for m, kusy in self.mapa.kusy.items() if m in SLOUPY for k in kusy]
         tvary, vysky = zip(*auta, *((Point(x, y).buffer(0.12), z) for x, y, z in stoji))
         prekazky = shapely.STRtree(tvary)
         srazky = {int(j) for p, o in zip(self.useky, vsechny) for i, j in prekazky.query(o, predicate="intersects").T if abs(p["body"][i, 2] - vysky[j]) < PATRO}

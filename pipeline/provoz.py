@@ -1,4 +1,4 @@
-"""Zapíše jízdní pruhy, křižovatky, semafory, přechody a trasy chodců do provoz.json a provoz.bin: pole čísel, se kterými pracuje provoz/logika.py.
+"""Zapíše jízdní pruhy, křižovatky, semafory, přechody, trasy chodců a tramvajové tratě do provoz.json a provoz.bin: pole čísel, se kterými pracuje provoz/logika.py.
 
 Ve hře i v souboru jsou centimetry a vteřiny, x = východ, y = jih, z = výška nad počátkem.
 """
@@ -16,7 +16,7 @@ def _cm(b):
     return np.round(np.asarray(b, float) * 100, 1).tolist()
 
 
-def pole(doprava, trasy):
+def pole(doprava, trasy, trate):
     u, p = doprava.useky, doprava.prechody
     d = {k: [] for k in ("Body BodV UOd UN UL UKrok USpojka UZdroj UUhel URozchod UDalsiOd UDalsiN UKolizeOd UKolizeN UPrechodOd UPrechodN Dalsi DalsiP PrechodDal "
                          "Kolize KolizeDo KolizePrednost PrechodC PrechodS POd PDo TOd TN TBody TPrechod TStranou USemafor UStop PSemafor SCyklus SZacatek SZelena SChodci").split()}
@@ -69,6 +69,7 @@ def pole(doprava, trasy):
     # Čáry, které auto přejíždí až za svým místem na zastavení, posuzuje Doprava._spatne_stopcary, tady by měřily jiný pruh.
     d["Stopcary"] = [[i, round(u[i]["delka"] * 100 + (dal - u[i].get("stop", 0.0) - 0.1) * 100)] for _, i, dal in doprava.stopcary() if dal > 0]
     # Kde sloupky stojí: v cm a stupních. Do logiky nepatří, staví je do_unrealu/doprava.py.
+    d |= trate.pole()
     d["Semafory"] = [dict(model=s["model"], misto=_cm([*s["misto"], s["z"] - 0.01]), smer=round(s["smer"], 1), skupina=s["skupina"]) for s in doprava.mapa.semafory]
     return d
 
@@ -129,7 +130,7 @@ def _oblibenost(cil, spojka):
     return (3.0 if cil["hlavni"] else 0.5 if cil["zona"] else 1.4) * (1.6 if abs(spojka.get("uhel") or 0) < 35 else 1.0)
 
 
-def uloz(slozka, doprava, trasy):
-    d = pole(doprava, trasy)
+def uloz(slozka, doprava, trasy, trate):
+    d = pole(doprava, trasy, trate)
     data.uloz(slozka, d)
     return dict(useku=len(d["UOd"]), bodu=len(d["Body"]), kolizi=len(d["Kolize"]), prechodu=len(d["POd"]), tras=len(d["TOd"]), bodu_tras=len(d["TBody"]), semaforu=len(d["Semafory"]))

@@ -139,7 +139,11 @@ LOGIKA = """
     (bind auta (`GameplayStatics.GetAllActorsOfClass` "%(auto)s"))
     (for i (range (`KismetArrayLibrary.Array_Length` auta))
       (bind (z _je) (cast `%(auto_bp)s` (`|GetArrayItem` auta i) :!pure true))
-      (`SceneComponent.SetVisibility` (`%(auto_bp)s.Svetlo` z) (`local.ano`) false))))
+      (`SceneComponent.SetVisibility` (`%(auto_bp)s.Svetlo` z) (`local.ano`) false))
+    (bind tramvaje (`GameplayStatics.GetAllActorsOfClass` "%(tram)s"))
+    (for i (range (`KismetArrayLibrary.Array_Length` tramvaje))
+      (bind (t _je2) (cast `%(tram_bp)s` (`|GetArrayItem` tramvaje i) :!pure true))
+      (`SceneComponent.SetVisibility` (`%(tram_bp)s.Svetlo` t) (`local.ano`) false))))
 """
 
 
@@ -224,12 +228,12 @@ def obloha(material):
              "podle": '(params (Hodnoty :type "Array of Float")) (returns (Vysledek :type Float))', "obloha": "(params)", "prepniLampy": "(params (Dt :type Float))"}
     s.funkce(bp, hlavy)
     s.zapis_text(bp, "\n".join("(fn `{}` {})".format(*p) for p in hlavy.items()))
-    auto = s.nacti(s.HRA + "/Provoz/BP_AutoProvoz")
+    auto, tram = s.nacti(s.HRA + "/Provoz/BP_AutoProvoz"), s.nacti(s.HRA + "/Provoz/Tramvaj/BP_Tramvaj")
     if "Svetlo" not in s.casti(auto):
         raise s.Chyba("Auta v provozu ještě nemají světla. Nejdřív spusť doprava.py.")
     f = math.radians(SIRKA)
     s.zapis_text(bp, LOGIKA % dict(
-        M="KismetMathLibrary.", auto=auto.generated_class().get_path_name(), auto_bp=auto.get_path_name().split(".")[0],
+        M="KismetMathLibrary.", auto=auto.generated_class().get_path_name(), auto_bp=auto.get_path_name().split(".")[0], tram=tram.generated_class().get_path_name(), tram_bp=tram.get_path_name().split(".")[0],
         mpc=mpc, rychle=RYCHLE, tempo=round(24.0 / (DEN_MINUT * 60.0), 7), poledne=POLEDNE, rozsviceni=round(1.0 / ROZSVICENI, 4), mesic=MESIC, sero="{} {}".format(*SERO),
         sinf=round(math.sin(f), 6), cosf=round(math.cos(f), 6), sklon_slunce=SKLON_SLUNCE, sklon_mesice=SKLON_MESICE))
     unreal.BlueprintEditorLibrary.remove_unused_variables(bp)          # dřív si místa lamp pamatovala obloha

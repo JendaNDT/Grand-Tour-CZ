@@ -40,18 +40,20 @@ Když okno hlásí **Mapa je hotová**, spusť stejným způsobem (**Tools > Exe
 
 1. `hrac.py` přidá postavu, ovládání a ukazatel rychlosti.
 2. `auto.py` přidá auto.
-3. `doprava.py` přidá jedoucí auta, chodce a semafory. Trvá několik minut.
+3. `doprava.py` přidá jedoucí auta, tramvaje, chodce a semafory. Trvá několik minut.
 4. `noc.py` přidá střídání dne a noci a rozsvítí lampy.
 5. `interiery.py` přidá katedrále dveře, které se otevírají, a světla uvnitř.
 6. `niceni.py` připraví okna, lavice, sochy a dveře katedrály tak, aby se daly rozbít. Poprvé to trvá asi čtyři minuty a editor při tom vypadá zamrzle.
 
-Žádné okno na konci neukážou. Výsledek je v souborech `posledni_hrac.txt`, `posledni_auto.txt`, `posledni_doprava.txt`, `posledni_noc.txt`, `posledni_interiery.txt` a `posledni_niceni.txt` tamtéž, první řádek má být **Hráč je hotový.**, **Auto je hotové.**, **Doprava, chodci a semafory jsou hotové.**, **Den a noc jsou hotové.**, **Interiéry jsou hotové.** a **Ničení je hotové.**
+Žádné okno na konci neukážou. Výsledek je v souborech `posledni_hrac.txt`, `posledni_auto.txt`, `posledni_doprava.txt`, `posledni_noc.txt`, `posledni_interiery.txt` a `posledni_niceni.txt` tamtéž, první řádek má být **Hráč je hotový.**, **Auto je hotové.**, **Doprava, tramvaje, chodci a semafory jsou hotové.**, **Den a noc jsou hotové.**, **Interiéry jsou hotové.** a **Ničení je hotové.**
 
 ## 7. Projdi a projeď se po Plzni
 
 Klikni nahoře na zelený trojúhelník (**Play**). Stojíš na náměstí Republiky, koukáš na katedrálu sv. Bartoloměje a pět metrů před tebou stojí červená Radbuza. Hodiny na věži ukazují čas ve hře a po setmění je katedrála nasvícená. Dá se do ní vejít hlavním vchodem pod věží i oběma předsíněmi ze stran, dveře se otevřou samy, když k nim dojdeš. Všechno uvnitř, okna i dveře se dají rozbít kostkou nebo autem a ze zdí po nárazu odletí kámen. S novým spuštěním hry je všechno zase celé. Hru ukončíš klávesou **Esc**.
 
 Po ulicích jezdí auta a chodí lidé. Když se autu postavíš do cesty, zastaví a po chvíli zatroubí. Na 93 křižovatkách jsou semafory a auta i lidé na nich čekají na zelenou, tebe za jízdu na červenou nikdo nepotrestá. Do aut i do lidí se dá narazit.
+
+Po kolejích jezdí tramvaje linek 1, 2 a 4 a staví ve svých zastávkách. Číslo linky a konečnou mají na displeji. Když tramvaji stojíš v cestě, zazvoní a zastaví. Svézt se s ní zatím nedá.
 
 Mapa pokrývá celou Plzeň v hranicích města, od Malesic a Křimic po Koterov a od Bolevce po Litice a Černice. Čtverce kolem tebe se načítají samy, když se k nim blížíš, a do té doby na jejich místě stojí zjednodušené domy. Za hranicí města zem končí a není tam zábrana.
 
@@ -91,6 +93,6 @@ Skript sám měří, jestli modely mají správnou polohu a velikost. Když něc
 
 ## Co v mapě zatím není
 
-Dovnitř se dá jen do katedrály, a ani v ní ne na věž, na kruchtu a do sakristie. Chybí tramvaje a řidiči v jedoucích autech. Do zaparkovaných aut se nedá nastoupit. Na mostech nejsou zvednuté chodníky.
+Dovnitř se dá jen do katedrály, a ani v ní ne na věž, na kruchtu a do sakristie. Chybí autobusy, trolejbusy a řidiči v jedoucích autech a tramvajích. Do tramvaje se nedá nastoupit. Do zaparkovaných aut se nedá nastoupit. Na mostech nejsou zvednuté chodníky.
 
 Tvary domů, katedrála, poloha stromů, lamp a dopravních značek, přechody a čáry na silnicích a to, které křižovatky mají semafory, odpovídají skutečnosti. Barvy domů, okna, obchody, druhy stromů a lamp, barva jejich světla, lavičky, zaparkovaná auta, čáry parkovacích míst a časy semaforů jsou vymyšlené. Šířky silnic odpovídají skutečnosti tam, kde jsou na nich čáry, jinde jsou odhadnuté.

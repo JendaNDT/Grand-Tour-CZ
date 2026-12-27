@@ -15,8 +15,9 @@ from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point
 
+from . import koleje
 from .doprava import _delky, _prevzorkuj, _vpravo, _vyhlad
-from .vybaveni import KROK as POLICKO
+from .vybaveni import KROK as POLICKO, PRISTRESEK, SLOUPY, obrys
 from .znaceni import PRECHOD
 
 KROK = 1.0                   # vzdálenost bodů na trase
@@ -28,6 +29,7 @@ OD_SEMAFORU = 110.0          # aspoň tak daleko od něj vedou: chodci se objevu
 DELKA = (120.0, 800.0)       # jak dlouhé okruhy hledáme
 ODSTUP = 0.36                # tolik místa potřebuje chodec na každou stranu, kolem lampy na úzkém chodníku víc není
 U_PREKAZKY = 0.27            # blíž už se počítá, že trasa vede přes překážku
+OD_KOLEJE = 1.75             # sem od osy koleje smí člověk jen na přechodu: skříň tramvaje má od osy 1,24 m a v oblouku vybočuje
 POHODLI = 1.5
 CHODI_SE = ("chodnik", "chodnik_centrum", "namesti", "cesta_asfalt", "cesta_dlazba", "mlat")
 KRAJNICE = ("trava", "dvur", "sterk")      # kde u vedlejší ulice chodník v datech chybí, jde se podél ní
@@ -90,18 +92,20 @@ class Chodci:
         jezdi_se = ulice._rastr([LineString(p["body"][:, :2]).buffer(1.9) for p in self.doprava.useky])
         u_ulice = ulice._rastr([shapely.union_all([LineString(p["body"][:, :2]).buffer(7) for p in self.doprava.useky if not p["hlavni"]]).intersection(ulice.vozovky.buffer(2.6))])
         krajnice = ulice._rastr([d[k] for k in KRAJNICE if k in d]) & u_ulice
-        koleje = ulice._rastr([d[k] for k in ("tramvaj", "kolejiste", "voda") if k in d])
+        self.koleje = [LineString(np.column_stack(self.pilot.mistni(*shapely.get_coordinates(k["geometrie"]).T))) for k in koleje.v_okne(self.pilot)]
+        # I v ulici bez aut, po které jezdí jen tramvaj, se chodí vedle kolejí.
+        na_kolejich = ulice._rastr([d[k] for k in ("tramvaj", "kolejiste", "voda") if k in d] + [k.buffer(OD_KOLEJE) for k in self.koleje])
         # Sloup je užší než políčko. Kruh musí zakrýt střed aspoň jednoho, jinak by v mapě překážek chyběl.
         sloup = POLICKO * 0.72
-        kusy = [(m, Point(k[:2])) for m, k in ((m, k) for m, v in ulice.kusy.items() for k in v) if not m.startswith(("auto", "lampa_nastenna", "lampa_stropni"))]
+        kusy = [(m, Point(k[:2]) if m != "pristresek" else obrys(k[0], k[1], k[3], *PRISTRESEK)) for m, k in ((m, k) for m, v in ulice.kusy.items() for k in v) if not m.startswith(("auto", "lampa_nastenna", "lampa_stropni"))]
         sloupky = [Point(s["misto"] + n) for s in ulice.sloupky for n in s["nohy"]] + [Point(s["misto"]) for s in ulice.semafory]
-        stoji = [b.buffer(sloup if m.startswith("lampa") else 0.95 if m == "lavicka" else 0.3) for m, b in kusy] + [b.buffer(sloup) for b in sloupky]
+        stoji = [b.buffer(sloup if m in SLOUPY else 0.15 if m == "pristresek" else 0.95 if m == "lavicka" else 0.3) for m, b in kusy] + [b.buffer(sloup) for b in sloupky]
         kmeny = [s.buffer(0.35) for s in ulice.stromy]
         self.v_ceste = shapely.STRtree(ulice.stromy + [b for m, b in kusy if m != "lavicka"] + sloupky)
         self.stoji = ulice.obrysy
         prekazky = ulice._rastr(stoji + kmeny + [o.buffer(0.15) for o in ulice.obrysy] + ulice.podjezdy + [g for _, g in ulice.desky])
         steny = ulice.zakaz & ~ulice._rastr([ulice.vozovky.buffer(0.36)]) | ve_zdi   # domy, zdi a voda; na vozovce jen zdi, které na ní opravdu stojí
-        volno = (chodnik | bez_provozu | krajnice) & ~jezdi_se & ~koleje & ~prekazky & ~steny
+        volno = (chodnik | bez_provozu | krajnice) & ~jezdi_se & ~na_kolejich & ~prekazky & ~steny
         volno[:4] = volno[-4:] = volno[:, :4] = volno[:, -4:] = False
         self.volno, self.chodnik = volno, chodnik
         self.dalka = distance_transform_edt(volno).astype(np.float32) * POLICKO
@@ -479,10 +483,17 @@ class Chodci:
         return [
             ("Trasy chodců přes stromy a sloupy", len(np.unique(stoji[1])), "kusů", 0, "Stromů, lamp, značek a košů, kterými by člověk na své trase prošel."),
             ("Trasy chodců skrz zdi", self._skrz_zdi(), "kusů", 0, "Tras, na kterých by člověk prošel stěnou domu nebo zdí. Nejčastěji v průjezdu domem, který model města nemá otevřený."),
+            ("Trasy chodců po kolejích", self._po_kolejich(b, p), "m", 0, "Kolik metrů tras vede mimo přechod tak blízko koleje, že by člověka srazila tramvaj."),
             ("Trasy chodců mimo chodník", float(mimo.mean() * 100), "%", 0.5, "Podíl tras, které vedou přes překážku, dům nebo vozovku mimo místo pro přecházení."),
             ("Schody na trasách chodců", schod * 100, "cm", 40, "Největší výškový rozdíl na metr chůze."),
             ("Mezery na trasách chodců", krok, "m", 1.6, "Největší vzdálenost dvou bodů trasy, které mají být po metru."),
         ]
+
+    def _po_kolejich(self, b, prechod):
+        if not self.koleje:
+            return 0
+        blizko = shapely.STRtree(self.koleje).query(shapely.points(b[:, :2]), predicate="dwithin", distance=1.24 + 0.2)[0]
+        return int((prechod[np.unique(blizko)] < 0).sum())
 
     def _skrz_zdi(self):
         if not len(self.zdi):

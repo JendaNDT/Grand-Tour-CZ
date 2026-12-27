@@ -18,8 +18,9 @@ import traceback
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 
 from pipeline import budovy as B
-from pipeline import kroky, nastaveni as N, osy, provoz_mapy, silnice, skladani, souradnice, technicka_mapa, teren as T, vybaveni
+from pipeline import koleje, kroky, nastaveni as N, osy, provoz_mapy, silnice, skladani, souradnice, technicka_mapa, teren as T, troleje, vybaveni
 from stromy import modely as modely_stromu
+from tramvaj import vuz as model_tramvaje, zvuky as zvuky_tramvaje
 from ulice import modely as modely_ulic, semafory as modely_semaforu
 from zem import povrchy as obrazky_zeme
 
@@ -77,8 +78,10 @@ def hlavni():
     stahni_vse([N.ctverec(*k, okraj=N.OKRAJ_M) for k in klice])
     print("2/7 Osy ulic a společné obrázky a modely")
     osy.pripravit()
+    koleje.pripravit()
+    troleje.pripravit()
     with ProcessPoolExecutor(4) as stroje:
-        for uloha in [stroje.submit(f) for f in (obrazky_zeme.hlavni, modely_stromu.hlavni, modely_ulic.hlavni, modely_semaforu.hlavni)]:
+        for uloha in [stroje.submit(f) for f in (obrazky_zeme.hlavni, modely_stromu.hlavni, modely_ulic.hlavni, modely_semaforu.hlavni, model_tramvaje.hlavni, zvuky_tramvaje.hlavni)]:
             uloha.result()
     vybaveni.obrazek_znacek()
     if od < 1:
@@ -90,8 +93,8 @@ def hlavni():
         vsechny_ctverce("druha")
         print(f"    {cas()}")
     print("5/7 Jízdní pruhy, křižovatky, semafory a trasy chodců přes celou mapu")
-    jizda, trasy, kontroly, pocty, _ = provoz_mapy.spocitej()
-    provoz_mapy.uloz(N.nacti().vystup, jizda, trasy)
+    jizda, trasy, trate, kontroly, pocty, _ = provoz_mapy.spocitej()
+    provoz_mapy.uloz(N.nacti().vystup, jizda, trasy, trate)
     for k in klice:                                 # podklady pro souběžný výpočet, za každý čtverec stovky MB
         for co in ("ctverec", "chodci"):
             shutil.rmtree(N.ctverec(*k).mezi / co, ignore_errors=True)

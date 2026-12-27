@@ -117,7 +117,7 @@ def prvni(s, r):
     if not povrch.podle_druhu["vozovka"].is_empty:
         teren = vozovky.dorovnej(p, teren, povrch.podle_druhu["vozovka"], [o["cara"] for o in povrch.osy], mosty, *((0.5, 0.0) if (s, r) == (0, 0) else (1.5, 1.2)))      # skutečná vozovka bývá širší než pás srovnaný podél osy
         if (s, r) != (0, 0):                                                  # skutečné kraje vozovek pod mosty známe jen z technické mapy
-            teren = vozovky.dorovnej_u_mostu(p, teren, povrch.podle_druhu["vozovka"], [(o["cislo_cary"], o["cara"]) for o in povrch.osy], mosty)
+            teren = vozovky.dorovnej_u_mostu(p, teren, povrch.podle_druhu["vozovka"], [(o["cislo_cary"], o["cara"]) for o in povrch.osy], mosty, [(l["cislo_cary"], l["geometrie"]) for l in linie if l["druh"] == "tramvaj"])
             teren = vozovky.drz_stopu(p, teren, linie, mosty, i_pod_mosty=(s, r) != (0, 0))
             teren = vozovky.rozloz_stoupani(p, teren, povrch.podle_druhu["vozovka"], shapely.union_all([povrch.podle_druhu[d] for d in ("dvur", "parkoviste") if d in povrch.podle_druhu]), mosty)
     if not np.isfinite(teren).all():

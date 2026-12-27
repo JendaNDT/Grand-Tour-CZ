@@ -14,14 +14,15 @@ Každý čtverec má ve složce `vystup/` svou složku. Centrum je `plzen_centru
 |---|---|
 | `teren_x0_y0.png` | výšková mapa pro ruční založení terénu typu Landscape, 1009 × 1009 bodů po 1 m |
 | `teren.glb` | zem rozřezaná podle povrchů: vozovky, chodníky s obrubníky, dlažba, tráva, voda, 16 bloků |
-| `znaceni.glb` | přechody, stopčáry, dělicí čáry, šipky a parkovací stání podle dat města, tramvajové a železniční koleje, asfalt na mostech; tenká vrstva bez kolizí |
+| `znaceni.glb` | přechody, stopčáry, dělicí čáry, šipky a parkovací stání podle dat města, železniční koleje a koleje, po kterých jezdí tramvaje, asfalt na mostech; tenká vrstva bez kolizí |
 | `budovy.glb` | budovy s českými fasádami a střechami, mosty a zdi, 16 bloků |
+| `../tramvaj/` | model tramvaje, nápisy na displeje a zvuky |
 | `../niceni/` | kostka, úlomky, prach a zvuky k ničení památek |
 | `../pamatky/` | ručně modelované památky (zatím katedrála i s vnitřkem), tvar na narážení a obrázky povrchů |
 | `stromy.json` | poloha, druh, výška a šířka koruny každého stromu a keře |
 | `znacky.glb` | dopravní značky a tabule podle dat města, i s nápisy |
 | `vybaveni.json` | poloha a natočení každé lampy, lavičky, koše a zaparkovaného auta |
-| `provoz.json`, `provoz.bin` | jen v centru: jízdní pruhy, průjezdy křižovatkami, přednosti, přechody a trasy chodců celé mapy; dlouhé seznamy jsou v druhém souboru a čte je `provoz/data.py` |
+| `provoz.json`, `provoz.bin` | jen v centru: jízdní pruhy, průjezdy křižovatkami, přednosti, přechody, trasy chodců a okruhy tramvají celé mapy; dlouhé seznamy jsou v druhém souboru a čte je `provoz/data.py` |
 | `dalka.glb`, `dalka.png` | zjednodušený čtverec, který je vidět z dálky, než se načte podrobný |
 | `unreal_import.json` | očekávané rozměry a výšky, podle kterých import kontroluje sám sebe |
 | `ortofoto_x0_y0.jpg` | letecký snímek, podle kterého se pozná tráva a štěrk (ve hře vidět není) |
@@ -114,6 +115,23 @@ Osm různých chodců vyrobí Blender z hráčovy postavy, hotové soubory jsou 
 blender --background --factory-startup --python postava/chodci.py
 ```
 
+## Tramvaje
+
+Linky 1, 2 a 4 jezdí po skutečných kolejích a staví ve skutečných zastávkách. Pořadí zastávek a to, jak často která linka v kterou hodinu jede, je z jízdního řádu Plzeňských městských dopravních podniků. Interval se ve hře odměřuje ve skutečných minutách. Odhad jsou rychlosti, doba stání, místa trolejových sloupů a to, kterými světly na křižovatce se tramvaj řídí.
+
+Vůz je smyšlený, vlastní návrh bez značek a log. Model a zvuky vyrobí dva skripty, příprava mapy je pouští sama:
+
+```bash
+python tramvaj/vuz.py
+python tramvaj/zvuky.py
+```
+
+Do Unrealu tramvaje staví `do_unrealu/doprava.py` spolu s auty. Auta je na kolejích pouštějí. Provoz kolem kolejí se dá vyzkoušet i bez Unrealu:
+
+```bash
+python testy/test_provozu.py --minut 3 --u-koleji --seminko 1
+```
+
 ## Den a noc
 
 Střídání dne a noci přidá skript `do_unrealu/noc.py`, spouští se po `doprava.py`. Po něm už jdou jen `do_unrealu/interiery.py`, který přidá dveře a světla uvnitř katedrály, a `do_unrealu/niceni.py` (viz Ničení). Slunce jde po obloze jako v Plzni začátkem května, po setmění se rozsvítí lampy, okna, výklady a světla aut. Celý den trvá 48 minut, podržením klávesy N čas běží rychleji.
@@ -161,6 +179,7 @@ python testy/test_importu.py
 - 3D model budov 2024: [město Plzeň, otevřená data](https://opendata.plzen.eu/public/opendata/detail/238)
 - Lampy, dopravní značky a semafory: [světelná místa](https://opendata.plzen.eu/public/opendata/detail/130) a [svislé dopravní značení](https://opendata.plzen.eu/public/opendata/detail/6), křižovatky se semafory: [dopravní detektory](https://opendata.plzen.eu/public/opendata/detail/162), město Plzeň, otevřená data. Město upozorňuje, že u silnic I. až III. třídy nemusí být značky aktuální.
 - Přechody, stopčáry a další čáry na silnicích: [vodorovné dopravní značení](https://opendata.plzen.eu/public/opendata/detail/258), město Plzeň, otevřená data.
+- Tramvajové linky, zastávky a intervaly: [jízdní řády ve formátu GTFS](https://jizdnirady.pmdp.cz/jr/gtfs), Plzeňské městské dopravní podniky, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.cs). Ve hře jsou upravené.
 - Předlohy pro památky: fotky a půdorysy z [Wikimedia Commons](https://commons.wikimedia.org) (licence CC BY a CC BY-SA) a bakalářská práce Karla Ďurži o stavebním vývoji kostela sv. Bartoloměje (Univerzita Karlova, 2012). Úplný seznam s autory je v [pamatky/zdroje.json](pamatky/zdroje.json).
 - Korekční mřížka pro převod souřadnic: ČÚZK přes [cdn.proj.org](https://cdn.proj.org), CC BY 4.0
 

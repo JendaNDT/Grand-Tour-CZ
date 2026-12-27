@@ -10,6 +10,7 @@ from .znaceni import Znaceni
 
 ZDROJE = ["Terén, ortofoto, silnice a zeleň © ČÚZK, CC BY 4.0", "Digitální technická mapa Plzeňského kraje, veřejná část (DMVS, ČÚZK)",
           "3D model budov 2024, světelná místa, svislé a vodorovné dopravní značení a dopravní detektory: Město Plzeň, otevřená data",
+          "Trasy, zastávky a jízdní řády tramvají: Plzeňské městské dopravní podniky, CC BY 4.0",
           "Památky jsou vymodelované podle fotek z Wikimedia Commons, autoři a licence jsou v pamatky/zdroje.json"]
 
 
@@ -41,7 +42,7 @@ def druha(k):
     ulice = vybaveni.Vybaveni(p, povrch, linie, mosty, budovy, ostatni, zem, znaceni, porost)
     ulice.uloz()
     ostatni_site = fasady.postav_ostatni(p, ostatni)
-    nestoji = do_unrealu.uloz(p, zem, znaceni, domy, ostatni_site, mosty, ulice.modely_znacek(do_unrealu.BLOKU), pamatky_mesta)
+    nestoji = do_unrealu.uloz(p, zem, znaceni, domy, ostatni_site, mosty, ulice.modely_znacek(do_unrealu.BLOKU), pamatky_mesta, ulice.troleje.bloky(do_unrealu.BLOKU))
     zdalky = dalka.uloz(p, povrch, zem, domy, ostatni_site, mosty, porost, ulice.kusy)
     hotovo = time.time() - zacatek
     kontroly, dalsi = kontrola.zkontroluj(p, teren, png, budovy, linie, plochy, mosty, domy, porost, hledani, zem, znaceni, ulice, pamatky_mesta, nestoji)
@@ -66,7 +67,7 @@ def druha(k):
         zdroje=ZDROJE)
     (p.vystup / "popis_dlazdice.json").write_text(json.dumps(popis, ensure_ascii=False, indent=2), encoding="utf-8")
     # pro provoz a chodce: jen to, co se jinde nedá zjistit
-    for x in ("dalka", "nejblizsi", "volno", "obrazek", "umisteni", "_volno_parkovist"):
+    for x in ("dalka", "nejblizsi", "volno", "obrazek", "umisteni", "_volno_parkovist", "obrazek_zastavek", "umisteni_zastavek", "troleje", "steny_domu"):
         ulice.__dict__.pop(x, None)
     for x in ("kousky", "oblast_kousku", "foto"):
         delattr(zem, x)

@@ -12,7 +12,7 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import substring, unary_union
 
-from . import parkovani, povrchy, vodorovne, vozovky
+from . import koleje, parkovani, povrchy, vodorovne, vozovky
 from .povrchy import POVRCHY, V_ROVINE, _plochy, _uzavri, mistni
 
 BILA, ZLUTA, SPARA, OCEL = (208, 207, 201), (205, 160, 38), (52, 51, 49), (150, 146, 140)
@@ -86,15 +86,6 @@ def _carkovana(cara, od, do, plna, mezera, tloustka=CARA):
     s += (do - plna / 2 - s[-1]) / 2                      # stejný kus na obou koncích
     b, v = _bod(cara, s)
     return list(_obdelnik(b, v, plna, tloustka))
-
-
-def _vyhlad(cara):
-    """Koleje nemají ostré zlomy: rohy čáry se třikrát po sobě uříznou ve čtvrtinách."""
-    c = np.asarray(cara.simplify(0.35).coords)
-    for _ in range(3):
-        if len(c) > 2:
-            c = np.vstack([c[:1], np.stack([c[:-1] * 0.75 + c[1:] * 0.25, c[:-1] * 0.25 + c[1:] * 0.75], axis=1).reshape(-1, 2), c[-1:]])
-    return LineString(c)
 
 
 def _pas(cara, tloustka):
@@ -535,26 +526,20 @@ class Znaceni:
     def _koleje(self, linie):
         p = self.pilot
         self.tramvaje = 0.0
-        for l in linie:
-            if l["druh"] != "tramvaj":
-                continue
-            g = _vyhlad(mistni(p, l["geometrie"]))
+        for l in koleje.v_okne(p):                                    # po stejných čarách tramvaje i jezdí
+            osa = mistni(p, l["geometrie"])
             s, b, smer = vozovky._body_podel(l["geometrie"], 1.0)
-            most = np.isfinite(vozovky.vyska_na_moste(self.mosty, b, smer, cislo=l["cislo_cary"]))
-            osy = [g.offset_curve(z * 1.55) for z in (1, -1)] if not l["jedna_kolej"] else [g]
-            for osa in osy:
-                if osa.geom_type != "LineString" or osa.is_empty:
-                    continue
-                self.tramvaje += osa.length
-                for na_moste, maska in ((False, ~most), (True, most)):
-                    for od, do in _rozsahy(maska, s, osa.length / g.length):
-                        kus = substring(osa, od, do)
-                        if kus.length < 0.5:
-                            continue
-                        for z in (1, -1):
-                            for posun, sire, barva, material in ((0.0, 0.06, OCEL, "kov"), (-0.052, 0.044, SPARA, "cara")):
-                                hrana = kus.offset_curve(z * (ROZCHOD / 2 + 0.03 + posun))
-                                self.tvary += [(material, c, barva, 0.0, na_moste) for c in _plochy(_pas(hrana, sire))]
+            most = np.isfinite(koleje.na_moste(self.mosty, b, smer, l["cislo_cary"]))
+            self.tramvaje += osa.length
+            for na_moste, maska in ((False, ~most), (True, most)):
+                for od, do in _rozsahy(maska, s, 1.0):
+                    kus = substring(osa, od, do)
+                    if kus.length < 0.5:
+                        continue
+                    for z in (1, -1):
+                        for posun, sire, barva, material in ((0.0, 0.06, OCEL, "kov"), (-0.052, 0.044, SPARA, "cara")):
+                            hrana = kus.offset_curve(z * (ROZCHOD / 2 + 0.03 + posun))
+                            self.tvary += [(material, c, barva, 0.0, na_moste) for c in _plochy(_pas(hrana, sire))]
         # Na nádraží zná ZABAGED jen jednu osu, ostatní koleje vedou souběžně s ní.
         kolejiste = unary_union(_plochy(self.plochy.podle_druhu.get("kolejiste", Polygon())))
         for l in linie:

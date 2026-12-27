@@ -291,13 +291,13 @@ def napodobenina(rezim):
     # výčty a drobné třídy, na kterých nezáleží
     class Vycet:
         def __getattr__(self, n): return n
-    for n in ("MaterialProperty", "TextureCompressionSettings", "MaterialSamplerType", "BlendMode", "MaterialShadingModel", "CustomMaterialOutputType",
+    for n in ("MaterialProperty", "TextureCompressionSettings", "MaterialSamplerType", "BlendMode", "TranslucencyLightingMode", "MaterialShadingModel", "CustomMaterialOutputType",
               "WorldPositionIncludedOffsets", "MaterialPositionTransformSource", "MaterialVectorCoordTransformSource", "MaterialVectorCoordTransform"):
         setattr(u, n, Vycet())
     for n in ("MaterialFactoryNew", "MaterialInstanceConstantFactoryNew", "FoliageType_InstancedStaticMeshFactory", "CustomInput", "MaterialParameterCollectionFactoryNew", "CollectionScalarParameter",
               *["MaterialExpression" + x for x in ("Multiply", "Constant", "Constant3Vector", "TextureSampleParameter2D", "Power", "VertexColor", "TextureCoordinate",
                 "ScalarParameter", "LinearInterpolate", "Add", "Panner", "PerInstanceRandom", "TwoSidedSign", "Custom", "WorldPosition", "ComponentMask", "CollectionParameter",
-                "PixelNormalWS", "ActorPositionWS", "Transform", "TransformPosition")]):
+                "PixelNormalWS", "VertexNormalWS", "Fresnel", "CameraPositionWS", "ActorPositionWS", "Transform", "TransformPosition")]):
         setattr(u, n, type(n, (Asset,), {}))
     u.LinearColor = u.Vector4 = lambda *a: a
     class KAggregateGeom:
@@ -380,7 +380,7 @@ def dvakrat():
         and a.obarveno() for a in sm.values())
     podle_typu = {c.split("/FT_")[-1]: len(v) for h in stromy for c, v in h.porost.items() if "/Ulice/" in c}
     ulice = [a for c, a in stav["assety"].items() if "/Ulice/Modely_" in c and type(a).__name__ == "StaticMesh"]
-    ulice_ok = podle_typu == VYBAVENI[CENTRUM] and len(ulice) == sum(len(data("ulice", f)["modely"]) for f in ("ulice.json", "auta.json")) and all(a.obarveno() and a.nanite.get_editor_property("enabled") for a in ulice)
+    ulice_ok = podle_typu == VYBAVENI[CENTRUM] and len(ulice) == sum(len(data("ulice", f)["modely"]) for f in ("ulice.json", "auta.json")) and all(a.obarveno() and a.nanite.get_editor_property("enabled") == (a.jmeno != "pristresek") for a in ulice)
     modely = [h for h in stav["herci"] if h.model]
     obarveno = all(h.model.obarveno() for h in modely)
     # Do čar, kolejí a viditelných částí památek se nenaráží, do jejich dveří, vybavení a do všeho ostatního ano. Tvar na narážení zase není vidět.

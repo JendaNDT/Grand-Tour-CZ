@@ -1,22 +1,29 @@
 {
   "pocty": {
-    "jizdnich_pruhu": 7079,
-    "prujezdu_krizovatkami": 12610,
+    "jizdnich_pruhu": 7078,
+    "prujezdu_krizovatkami": 12600,
     "pruhu_km": 1082.1,
-    "mist_pro_prechazeni": 6915,
+    "mist_pro_prechazeni": 6901,
     "jednosmerek": 1348,
     "krizovatek_se_semafory": 93,
     "prechodu_se_semafory": 276,
-    "okruhu_pro_chodce": 8917,
-    "okruhy_km": 3763.4,
-    "pouzitych_prechodu": 3731
+    "tramvajovych_linek": 3,
+    "tramvaji_ve_spicce": 34,
+    "tramvajovych_zastavek": 118,
+    "okruhy_tramvaji_km": 50.9,
+    "mist_kde_se_koleje_krizi": 21,
+    "mist_kde_auta_potkaji_tramvaj": 917,
+    "svetel_pro_tramvaje": 58,
+    "okruhu_pro_chodce": 8834,
+    "okruhy_km": 3673.4,
+    "pouzitych_prechodu": 3657
   },
   "kontroly": [
     {
       "nazev": "Ulice přerušené na hranici čtverců",
       "hodnota": 0.0,
       "jednotka": "ulic",
-      "mez": 0.0,
+      "mez": 0,
       "v_poradku": true,
       "vysvetleni": "Ulic, které na hranici dvou čtverců končí a v sousedním nepokračují."
     },
@@ -24,7 +31,7 @@
       "nazev": "Pruhy příliš blízko u sebe",
       "hodnota": 0.0,
       "jednotka": "dvojic",
-      "mez": 0.0,
+      "mez": 0,
       "v_poradku": true,
       "vysvetleni": "Pruhů, mezi kterými je méně než 1.95 m."
     },
@@ -32,7 +39,7 @@
       "nazev": "Průjezdy přes cizí pruh",
       "hodnota": 0.0,
       "jednotka": "dvojic",
-      "mez": 0.0,
+      "mez": 0,
       "v_poradku": true,
       "vysvetleni": "Průjezdů křižovatkou, které zasahují do pruhu, se kterým nesouvisejí."
     },
@@ -40,7 +47,7 @@
       "nazev": "Auta mimo vozovku",
       "hodnota": 55.57,
       "jednotka": "cm",
-      "mez": 60.0,
+      "mez": 60,
       "v_poradku": true,
       "vysvetleni": "O kolik nejvíc projíždějící auto přečnívá přes obrubník."
     },
@@ -48,7 +55,7 @@
       "nazev": "Pruhy přes zaparkovaná auta a sloupky",
       "hodnota": 0.0,
       "jednotka": "kusů",
-      "mez": 0.0,
+      "mez": 0,
       "v_poradku": true,
       "vysvetleni": "Zaparkovaných aut, lamp a značek, do kterých by projíždějící auto narazilo."
     },
@@ -56,7 +63,7 @@
       "nazev": "Pruhy skrz zdi",
       "hodnota": 0.0,
       "jednotka": "úseků",
-      "mez": 0.0,
+      "mez": 0,
       "v_poradku": true,
       "vysvetleni": "Pruhů a průjezdů křižovatkou, na kterých by auto projelo stěnou domu, zdí nebo pilířem mostu."
     },
@@ -64,7 +71,7 @@
       "nazev": "Pruhy bez pokračování",
       "hodnota": 0.0,
       "jednotka": "pruhů",
-      "mez": 0.0,
+      "mez": 0,
       "v_poradku": true,
       "vysvetleni": "Pruhů, ze kterých auto nemá kam jet."
     },
@@ -72,15 +79,15 @@
       "nazev": "Stopčáry, před kterými auta nezastaví",
       "hodnota": 0.0,
       "jednotka": "čar",
-      "mez": 0.0,
+      "mez": 0,
       "v_poradku": true,
-      "vysvetleni": "Skutečných stopčar na ulicích s provozem, za kterými by auto zastavilo pozdě, nebo víc než 1,5 m před nimi. Nepočítá se 19 čar, u kterých ve hře není proč stát."
+      "vysvetleni": "Skutečných stopčar na ulicích s provozem, za kterými by auto zastavilo pozdě, nebo víc než 1,5 m před nimi. Nepočítá se 20 čar, u kterých ve hře není proč stát."
     },
     {
       "nazev": "Šipky proti směru jízdy",
       "hodnota": 0.0,
       "jednotka": "šipek",
-      "mez": 0.0,
+      "mez": 0,
       "v_poradku": true,
       "vysvetleni": "Skutečných šipek na vozovce, přes které auta jezdí jen opačným směrem."
     },
@@ -88,7 +95,7 @@
       "nazev": "Schody na pruzích",
       "hodnota": 24.95,
       "jednotka": "cm",
-      "mez": 25.0,
+      "mez": 25,
       "v_poradku": true,
       "vysvetleni": "Největší výškový rozdíl mezi dvěma body pruhu (1.5 m)."
     },
@@ -96,7 +103,7 @@
       "nazev": "Zelená kolizním směrům zároveň",
       "hodnota": 0.0,
       "jednotka": "dvojic",
-      "mez": 0.0,
+      "mez": 0,
       "v_poradku": true,
       "vysvetleni": "Dvojic průjezdů nebo průjezdů a přechodů, které se kříží, jeden druhému nedává přednost a přitom mají zelenou naráz."
     },
@@ -104,15 +111,55 @@
       "nazev": "Nejdelší červená",
       "hodnota": 56.6,
       "jednotka": "s",
-      "mez": 60.0,
+      "mez": 60,
       "v_poradku": true,
       "vysvetleni": "Jak dlouho se u semaforu nejdéle čeká na zelenou."
+    },
+    {
+      "nazev": "Schody na tramvajové trati",
+      "hodnota": 15.87,
+      "jednotka": "cm",
+      "mez": 25,
+      "v_poradku": true,
+      "vysvetleni": "Největší výškový rozdíl mezi dvěma body okruhu (2 m)."
+    },
+    {
+      "nazev": "Nejprudší oblouk tramvaje",
+      "hodnota": 52.54,
+      "jednotka": "‰",
+      "mez": 55.55555555555556,
+      "v_poradku": true,
+      "vysvetleni": "Převrácená hodnota nejmenšího poloměru v tisícinách: 55 je poloměr 18 m."
+    },
+    {
+      "nazev": "Auta proti tramvaji",
+      "hodnota": 0.0,
+      "jednotka": "úseků",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Pruhů a průjezdů křižovatkou, které vedou víc než 25 m po koleji, po které jezdí tramvaje proti nim. "
+    },
+    {
+      "nazev": "Tramvaje stojící na přechodu",
+      "hodnota": 0.0,
+      "jednotka": "zastávek",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Zastávek, ve kterých by tramvaj zavírala přechod pro chodce. "
+    },
+    {
+      "nazev": "Nejdelší kus bez zastávky",
+      "hodnota": 1210.25,
+      "jednotka": "m",
+      "mez": 1600,
+      "v_poradku": true,
+      "vysvetleni": "Největší vzdálenost dvou zastávek na okruhu."
     },
     {
       "nazev": "Schod na švu čtverců",
       "hodnota": 0.06,
       "jednotka": "cm",
-      "mez": 3.0,
+      "mez": 3,
       "v_poradku": true,
       "vysvetleni": "Největší rozdíl výšky země mezi sousedními čtverci na 309 hranicích, měřeno po 25 cm. Míst nad 3 cm: 0."
     },
@@ -120,7 +167,7 @@
       "nazev": "Jiný povrch na švu",
       "hodnota": 0.0,
       "jednotka": "%",
-      "mez": 1.0,
+      "mez": 1,
       "v_poradku": true,
       "vysvetleni": "Podíl délky hranic, kde má každý ze sousedů jiný povrch."
     },
@@ -128,7 +175,7 @@
       "nazev": "Povrchy useknuté na švu",
       "hodnota": 2.67,
       "jednotka": "%",
-      "mez": 5.0,
+      "mez": 5,
       "v_poradku": true,
       "vysvetleni": "Na jaké části hranice vidí sousedé 30 cm vedle ní každý jiný povrch. Průměr 0.08 %, nejhorší hranice: ((0, 6), (1, 6))."
     },
@@ -136,7 +183,7 @@
       "nazev": "Směry bez semaforu",
       "hodnota": 0.0,
       "jednotka": "směrů",
-      "mez": 0.0,
+      "mez": 0,
       "v_poradku": true,
       "vysvetleni": "Příjezdů a konců přechodů u řízených křižovatek, ke kterým se nenašlo místo pro světla. "
     },
@@ -144,7 +191,7 @@
       "nazev": "Trasy chodců přes stromy a sloupy",
       "hodnota": 0.0,
       "jednotka": "kusů",
-      "mez": 0.0,
+      "mez": 0,
       "v_poradku": true,
       "vysvetleni": "Stromů, lamp, značek a košů, kterými by člověk na své trase prošel."
     },
@@ -152,9 +199,17 @@
       "nazev": "Trasy chodců skrz zdi",
       "hodnota": 0.0,
       "jednotka": "kusů",
-      "mez": 0.0,
+      "mez": 0,
       "v_poradku": true,
       "vysvetleni": "Tras, na kterých by člověk prošel stěnou domu nebo zdí. Nejčastěji v průjezdu domem, který model města nemá otevřený."
+    },
+    {
+      "nazev": "Trasy chodců po kolejích",
+      "hodnota": 0.0,
+      "jednotka": "m",
+      "mez": 0,
+      "v_poradku": true,
+      "vysvetleni": "Kolik metrů tras vede mimo přechod tak blízko koleje, že by člověka srazila tramvaj."
     },
     {
       "nazev": "Trasy chodců mimo chodník",
@@ -168,7 +223,7 @@
       "nazev": "Schody na trasách chodců",
       "hodnota": 34.99,
       "jednotka": "cm",
-      "mez": 40.0,
+      "mez": 40,
       "v_poradku": true,
       "vysvetleni": "Největší výškový rozdíl na metr chůze."
     },

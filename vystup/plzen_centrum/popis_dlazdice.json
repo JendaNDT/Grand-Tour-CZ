@@ -13,7 +13,7 @@
   "velikost_m": 1008,
   "souhrn": {
     "budov": 829,
-    "mostu_a_zdi": 361,
+    "mostu_a_zdi": 362,
     "ulic_km": 18.6,
     "teren_od_m": 299.8,
     "teren_do_m": 324.8,
@@ -34,11 +34,11 @@
       "katedrála sv. Bartoloměje"
     ],
     "povrchy_m2": {
-      "trava": 406239,
-      "dvur": 250032,
-      "vozovka": 151893,
+      "trava": 406233,
+      "dvur": 249866,
+      "vozovka": 152222,
       "sterk": 109395,
-      "chodnik": 96037,
+      "chodnik": 95895,
       "voda": 69828,
       "parkoviste": 65060,
       "chodnik_centrum": 59301,
@@ -47,10 +47,10 @@
       "cesta_asfalt": 8813,
       "vozovka_kostky": 4515,
       "cesta_dlazba": 2179,
-      "tramvaj": 1738,
-      "mlat": 1727
+      "mlat": 1727,
+      "tramvaj": 1724
     },
-    "obrubniku_m": 45060,
+    "obrubniku_m": 45023,
     "prechodu": 44,
     "stopcar": 34,
     "sipek": 160,
@@ -60,14 +60,16 @@
       "lamp": 921,
       "znacek": 1528,
       "sloupku_se_znackami": 904,
-      "lavicek": 110,
-      "kosu": 60,
+      "lavicek": 107,
+      "pristresku": 4,
+      "trolejovych_sloupu": 68,
+      "kosu": 57,
       "aut": 533
     },
     "trojuhelniku_v_dalce": {
       "dalka_zem": 32760,
       "dalka_domy": 46852,
-      "dalka_barva": 98940
+      "dalka_barva": 98964
     }
   },
   "kontroly": [
@@ -193,7 +195,7 @@
     },
     {
       "nazev": "Zem bez povrchu nebo se dvěma",
-      "hodnota": 1.835,
+      "hodnota": 1.928,
       "jednotka": "m²",
       "mez": 10,
       "v_poradku": true,
@@ -302,6 +304,14 @@
       "mez": 15,
       "v_poradku": true,
       "vysvetleni": "Podíl z 1981 značek a tabulek, které skript neumí nakreslit nebo je neměl kam postavit. Nepočítá se 13 směrových značek na ostrůvcích uprostřed ulic, které ve hře nejsou."
+    },
+    {
+      "nazev": "Trolej bez závěsu",
+      "hodnota": 5.195,
+      "jednotka": "%",
+      "mez": 15,
+      "v_poradku": true,
+      "vysvetleni": "Podíl z 77 míst, kde není o co drát zavěsit ani o 8 m dál: [[-536, -432], [-541, -402], [119, 171], [149, 180]]"
     },
     {
       "nazev": "Střechy proti modelu města: katedrála sv. Bartoloměje",
@@ -521,6 +531,7 @@
     "Terén, ortofoto, silnice a zeleň © ČÚZK, CC BY 4.0",
     "Digitální technická mapa Plzeňského kraje, veřejná část (DMVS, ČÚZK)",
     "3D model budov 2024, světelná místa, svislé a vodorovné dopravní značení a dopravní detektory: Město Plzeň, otevřená data",
+    "Trasy, zastávky a jízdní řády tramvají: Plzeňské městské dopravní podniky, CC BY 4.0",
     "Památky jsou vymodelované podle fotek z Wikimedia Commons, autoři a licence jsou v pamatky/zdroje.json"
   ]
 }

@@ -15,6 +15,18 @@
       "duvod": "Na leteckém snímku se zrovna měnil trávník a hřiště je z písku.",
       "povrch": "trava",
       "obvod": [[151, -297], [222, -310], [246, -204], [174, -188]]
+    },
+    {
+      "nazev": "U Prazdroje, vozovka severně od kolejí u křižovatky s Tyršovou",
+      "duvod": "Na leteckém snímku ČÚZK je tu asfalt vozovky, osa v mapě ale vede mezi kolejemi a odhad šířky sem nedosáhl. Auta by jezdila po kolejích.",
+      "povrch": "vozovka",
+      "obvod": [[189.4, 188.0], [190.7, 183.1], [193.9, 183.4], [195.6, 183.7], [196.9, 182.7], [197.3, 179.0], [201.1, 177.1], [202.6, 177.5], [204.7, 178.6], [209.0, 186.3], [210.9, 185.9], [211.4, 185.4], [211.9, 187.9], [213.7, 189.7], [213.2, 192.1], [212.8, 194.0], [211.1, 195.9], [208.9, 197.3], [191.3, 190.8]]
+    },
+    {
+      "nazev": "U Prazdroje, vozovka jižně od kolejí u křižovatky s Tyršovou",
+      "duvod": "Totéž na druhé straně kolejí, kraj je odečtený podle obrubníku na snímku.",
+      "povrch": "vozovka",
+      "obvod": [[198.2, 199.6], [218.2, 206.7], [218.9, 208.4], [219.4, 211.2], [219.1, 214.3], [215.4, 216.3], [211.8, 210.0], [209.8, 206.5], [207.6, 203.2], [202.9, 201.3], [198.4, 200.4]]
     }
   ],
   "nasypy": [
@@ -59,6 +71,11 @@
     }
   ],
   "ostruvky": [
+    {
+      "nazev": "Tyršova u křižovatky s ulicí U Prazdroje, konec dělicího ostrůvku",
+      "duvod": "Na leteckém snímku ČÚZK je na něm tráva, sousední vozovka je zadaná ručně.",
+      "obvod": [[204.7, 178.6], [206.8, 178.6], [208.2, 180.1], [211.4, 185.4], [210.9, 185.9], [209.0, 186.3]]
+    },
     {
       "nazev": "křižovatka Na Rychtářce a Tyršovy, ostrůvek mezi odbočovacími větvemi",
       "duvod": "Na leteckém snímku ČÚZK má stejnou barvu jako vozovka. Obvod je podle krajních čar z dat města a konců přechodů.",

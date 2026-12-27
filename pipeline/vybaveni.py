@@ -1,4 +1,4 @@
-"""Vybavení ulic: lampy, dopravní značky, semafory, lavičky, koše a zaparkovaná auta.
+"""Vybavení ulic: lampy, dopravní značky, semafory, lavičky, koše, zastávky tramvají a zaparkovaná auta.
 
 Skutečné jsou polohy lamp a značek i nápisy na značkách (otevřená data Plzně). Šířka vozovky je místy jen odhad,
 proto je někdy potřeba je kousek posunout. Kam se značka dívá, data neříkají: dopočítá se z polohy dodatkové tabulky a ze směru
@@ -25,7 +25,7 @@ from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import nearest_points, unary_union
 
-from . import glb, povrchy, vozovky
+from . import glb, povrchy, troleje, vozovky
 from .budovy import STAZENI
 from .do_unrealu import kusy_do_textu
 from .nastaveni import SUROVA, ctverce, ctverec
@@ -53,7 +53,10 @@ NEROVNO = 0.05         # auto nezaparkuje tam, kde by mu kolo viselo ve vzduchu 
 OBSAZENO = {"podelne": 0.74, "kostky": 0.5, "V10a": 0.74, "V10b": 0.62, "V10c": 0.66, "vyhrazene": 0.25}
 KAROSERIE = ("auto_radbuza", "auto_berounka", "auto_mze", "auto_uslava")
 CETNOST = (0.34, 0.26, 0.26, 0.14)
-SLOUPY = ("lampa_silnicni", "lampa_ulicni", "lampa_historicka", "lampa_parkova")
+SLOUPY = ("lampa_silnicni", "lampa_ulicni", "lampa_historicka", "lampa_parkova", "lampa_trolejova", "sloup_trolej")
+PRISTRESEK = 1.70, 4.30          # hloubka a délka přístřešku na zastávce, podle ulice/modely.py
+PRED_PRISTRESKEM = 1.3           # tolik místa zbude mezi přístřeškem a krajem chodníku
+NA_ZASTAVCE = ("chodnik", "chodnik_centrum", "namesti", "cesta_asfalt", "cesta_dlazba", "mlat")
 
 
 def stahni_vse():
@@ -93,6 +96,12 @@ def obrazek_znacek():
     return pickle.loads(soubor.read_bytes())
 
 
+def obrazek_zastavek():
+    """Společný obrázek tabulek se jmény zastávek a kde na něm která je."""
+    from ulice import zastavky
+    return zastavky.poskladej({(z["jmeno"], tuple(z["linky"])) for z in troleje.nacti()["zastavky"]})
+
+
 def _nahoda(x, y, k=0):
     return np.random.default_rng(zlib.crc32(f"{x:.1f}/{y:.1f}/{k}".encode()))
 
@@ -107,6 +116,13 @@ def obrys(x, y, smer, delka=AUTO[0], sirka=AUTO[1]):
     v = np.array([math.cos(math.radians(smer)), math.sin(math.radians(smer))])
     a, b, s = v * delka / 2, _vpravo(v) * sirka / 2, np.array([x, y])
     return Polygon([s - a - b, s + a - b, s + a + b, s - a + b])
+
+
+def _spoj(casti):
+    """Slepí části modelu se stejným materiálem do jedné: (body, normály, uv, trojúhelníky, barvy)."""
+    posun = np.cumsum([0] + [len(c[1]) for c in casti[:-1]])
+    b, n, uv, barvy = (np.concatenate([c[i] for c in casti]) for i in (1, 2, 3, 5))
+    return b, n, uv, np.concatenate([c[4] + p for c, p in zip(casti, posun)]), barvy
 
 
 class Vybaveni:
@@ -131,6 +147,8 @@ class Vybaveni:
         self._volna_mista(ostatni, porost)
         self._lampy(budovy)
         self._znacky()
+        self._zastavky()
+        self.troleje = troleje.Troleje(self)
         self._lavicky(linie)
         self._auta()
 
@@ -156,7 +174,10 @@ class Vybaveni:
         koleje = [d[k] for k in ("voda", "tramvaj", "kolejiste") if k in d]
         stavby = [mistni(self.pilot, vozovky._pudorys(o)) for o in ostatni if len(o.strechy)]
         self.stromy = [Point(s["x"], s["y"]) for s in porost if s["druh"] != "ker"]
-        self.zakaz = self._rastr([self.vozovky.buffer(OD_OBRUBNIKU), self.znaceni.plocha_stani.buffer(0.2)] + [g.buffer(0.35) for g in koleje] + self.podjezdy + [g.buffer(0.25) for g in self.domy + stavby] + [s.buffer(0.55) for s in self.stromy])
+        self._zakaz(self._rastr([self.vozovky.buffer(OD_OBRUBNIKU), self.znaceni.plocha_stani.buffer(0.2)] + [g.buffer(0.35) for g in koleje] + self.podjezdy + [g.buffer(0.25) for g in self.domy + stavby] + [s.buffer(0.55) for s in self.stromy]))
+
+    def _zakaz(self, zakaz):
+        self.zakaz = zakaz
         self.dalka, self.nejblizsi = distance_transform_edt(self.zakaz, return_indices=True)
         self.dalka *= KROK
         # Jak daleko je volno, když se políčko samo počítá jako volné: kvůli lavičkám.
@@ -307,6 +328,7 @@ class Vybaveni:
         druhy = data["OBJEKT"]
         steny = self._steny(budovy)
         strom = shapely.STRtree([shapely.LineString([s[0], s[1]]) for s in steny])
+        self.steny_domu = steny, strom
         lampy = np.isin(druhy, ["VO_lampa na stožáru", "VO_lampa na objektu"])
         mista, druhy = mista[lampy], druhy[lampy]
         self.lamp_v_datech, self.na_parkovistich, hotove = len(mista), [], []
@@ -492,6 +514,7 @@ class Vybaveni:
     def modely_znacek(self, bloku):
         """{název bloku: [(materiál, body, normály, uv, trojúhelníky, barvy)]} jako u ostatních souborů."""
         from ulice import znacky as Z
+        from ulice.zastavky import tabulka
         bloky = {}
         pul = self.pilot.jadro_m / 2
         for s in self.sloupky:
@@ -507,7 +530,79 @@ class Vybaveni:
             opacne = (np.cross(b[t[:, 1]] - b[t[:, 0]], b[t[:, 2]] - b[t[:, 0]]) * n[t].sum(1)).sum(1) > 0       # výměna os strany obrátí
             t[opacne] = t[opacne][:, ::-1]
             modely[nazev] = [("znacky", b[:, [0, 2, 1]], n[:, [0, 2, 1]], uv, t, np.full((len(b), 3), 255.0))]
-        return modely
+        for o in self.oznacniky:
+            if self.pilot.v_jadru(*o["misto"]):
+                r, c = (int(np.clip((v + pul) / (2 * pul / bloku), 0, bloku - 1)) for v in (o["misto"][1], o["misto"][0]))
+                casti = tabulka(*o["misto"], o["z"], o["celem"], self.umisteni_zastavek[o["co"]])
+                b, n, uv = (np.concatenate([np.asarray(q[i], float) for q in casti]) for i in range(3))
+                t = np.concatenate([q[3] + 4 * i for i, q in enumerate(casti)])
+                opacne = (np.cross(b[t[:, 1]] - b[t[:, 0]], b[t[:, 2]] - b[t[:, 0]]) * n[t].sum(1)).sum(1) > 0
+                t[opacne] = t[opacne][:, ::-1]
+                modely.setdefault(f"znacky_{r}{c}", []).append(("zastavky", b[:, [0, 2, 1]], n[:, [0, 2, 1]], uv, t, np.full((len(b), 3), 255.0)))
+        for k, v in modely.items():                                      # každý materiál v bloku jen jednou
+            modely[k] = [(m, *_spoj([q for q in v if q[0] == m])) for m in sorted({q[0] for q in v})]
+        return dict(sorted(modely.items()))
+
+    # ------------------------------------------------------------ zastávky
+
+    def _zastavky(self):
+        """Tabulka se jménem na sloupku skutečné zastávkové značky, nebo na novém, a přístřešek, když se na chodník vejde."""
+        self.oznacniky, self.pristresky, k_zastavce = [], [], set()
+        self.obrazek_zastavek, self.umisteni_zastavek = obrazek_zastavek()
+        for z in troleje.nacti()["zastavky"]:
+            kolej, v = z["kolej"] - self.pilot.posun, z["smer"]
+            if np.abs(kolej).max() > self.pul - 5:
+                continue
+            q = _vpravo(v)
+            u_ni = [s for s in self.sloupky if any(k[0].startswith("IJ4") for k in s["predni"]) and id(s) not in k_zastavce
+                    and -34 < (s["misto"] - kolej) @ v < 9 and 1.2 < (s["misto"] - kolej) @ q < 15]
+            s = min(u_ni, key=lambda s: np.hypot(*(s["misto"] + self.pilot.posun - z["bod"])), default=None)
+            if s is None:
+                m = self._postav(kolej + q * max((z["bod"] - z["kolej"]) @ q, 2.0) + v, 6)
+                if m is None:
+                    self.souhrn["zastávek bez sloupku"] += 1
+                    continue
+                s = dict(misto=m[0], z=m[1], celem=-v, predni=[("IJ4D", None)], zadni=[], nohy=[np.zeros(2)], posun=0.0)
+                self.sloupky.append(s)
+            k_zastavce.add(id(s))
+            self.oznacniky.append(dict(misto=s["misto"], z=s["z"], celem=s["celem"], co=(z["jmeno"], tuple(z["linky"]))))
+            self.souhrn["zastávek"] += 1
+            if self._pristresek(kolej, v):
+                self.souhrn["přístřešků"] += 1
+                s["pristresek"] = True
+        if self.pristresky:
+            self._zakaz(self.zakaz | self._rastr([g.buffer(0.3) for g in self.pristresky]))
+
+    def _pristresek(self, kolej, v):
+        q, (hloubka, delka) = _vpravo(v), PRISTRESEK
+        a, b = (w.ravel() for w in np.meshgrid(np.arange(-delka / 2 - 0.15, delka / 2 + 0.16, 0.25), np.arange(-hloubka / 2 - 0.15, hloubka / 2 + 0.16, 0.25)))
+        obsazeno, nej = np.array(self.obsazeno).reshape(-1, 2), None
+        for podel in np.arange(-5.0, -24.1, -1.0):
+            for stranou in np.arange(1.25 + 0.9 + hloubka / 2, 13, 0.25):
+                cena = stranou + 0.2 * abs(podel + 9)
+                if nej is not None and cena >= nej[0]:
+                    break
+                stred = kolej + v * podel + q * stranou
+                body = stred + v * a[:, None] + q * b[:, None]
+                if np.abs(body).max() > self.pul - 1 or any(self.zakaz[self._policko(x)] for x in body):
+                    continue
+                pred = stred - q * (hloubka / 2 + PRED_PRISTRESKEM)                    # vepředu ho jde obejít a dá se tam čekat
+                r = obsazeno - stred
+                if any(self.zakaz[self._policko(pred + v * x)] for x in (-1.8, -0.6, 0.6, 1.8)) or (np.abs(r @ v) < delka / 2 + 0.4).__and__(np.abs(r @ q) < hloubka / 2 + 0.4).any():
+                    continue
+                if any(self._druh(stred + v * x) not in NA_ZASTAVCE for x in (-1.8, 0, 1.8)) or self._na_moste(stred) or self._vynechano(stred) or shapely.distance(self.pruhy, Point(stred)) < hloubka:
+                    continue
+                z = self.zem.vyska(*body.T)
+                if np.ptp(z) < 0.14:
+                    nej = cena, stred, float(z.min())
+        if nej is None:
+            return False
+        _, stred, z = nej
+        smer = math.degrees(math.atan2(-q[1], -q[0]))
+        self._pridej("pristresek", stred, z, smer)
+        self.pristresky.append(obrys(*stred, smer, hloubka, delka))
+        self.obsazeno += [stred + v * x for x in (-1.9, -0.95, 0, 0.95, 1.9)]
+        return True
 
     # ------------------------------------------------------------ lavičky a koše
 
@@ -534,7 +629,7 @@ class Vybaveni:
     def _lavicky(self, linie):
         poradi = 0
         for s in list(self.sloupky):                                    # u zastávek podle skutečných značek
-            if not any(k[0].startswith("IJ4") for k in s["predni"]):
+            if s.get("pristresek") or not any(k[0].startswith("IJ4") for k in s["predni"]):
                 continue
             _, na_ose, v, stranou = self._osa(s["misto"])
             od_silnice = _vpravo(v) * np.sign(stranou or 1)
@@ -649,17 +744,18 @@ class Vybaveni:
             cesta = self.pilot.vystup.parent / "ulice" / "T_znacky.png"
             cesta.parent.mkdir(parents=True, exist_ok=True)
             self.obrazek.save(cesta, optimize=True)
+            self.obrazek_zastavek.save(cesta.with_name("T_zastavky.png"), optimize=True)
         return cil
 
     def pocty(self):
         kolik = lambda zacatek: sum(bool(self.pilot.v_jadru(q[0], q[1])) for m, k in self.kusy.items() if m.startswith(zacatek) for q in k)
         nase = [s for s in self.sloupky if self.pilot.v_jadru(*s["misto"])]
-        return dict(lamp=kolik("lampa"), znacek=sum(len(s["predni"]) + len(s["zadni"]) for s in nase), sloupku_se_znackami=len(nase), lavicek=kolik("lavicka"), kosu=kolik("kos"), aut=kolik("auto"))
+        return dict(lamp=kolik("lampa"), znacek=sum(len(s["predni"]) + len(s["zadni"]) for s in nase), sloupku_se_znackami=len(nase), lavicek=kolik("lavicka"), pristresku=kolik("pristresek"), trolejovych_sloupu=kolik("sloup_trolej") + kolik("lampa_trolejova"), kosu=kolik("kos"), aut=kolik("auto"))
 
     def zkontroluj(self):
         """[(název, hodnota, jednotka, mez, vysvětlení)]"""
         prekazi = unary_union([self.vozovky, self.povrch.podle_druhu.get("tramvaj", Polygon())]).buffer(0.1)
-        stoji = np.array([k[:3] for m in (*SLOUPY, "lavicka", "kos") for k in self.kusy.get(m, [])] + [(*(s["misto"] + n), s["z"]) for s in self.sloupky for n in s["nohy"]]
+        stoji = np.array([k[:3] for m in (*SLOUPY, "lavicka", "kos", "pristresek") for k in self.kusy.get(m, [])] + [(*(s["misto"] + n), s["z"]) for s in self.sloupky for n in s["nohy"]]
                          + [(*s["misto"], s["z"]) for s in self.semafory]).reshape(-1, 3)
         nad_zemi = stoji[:, 2] - self.zem.vyska(*stoji[:, :2].T) > 1            # na mostě, pod kterým může vést silnice
         if self.na_parkovistich:                                                # co stojí uprostřed parkoviště i ve skutečnosti, jen nesmí stát v cestě
@@ -686,4 +782,4 @@ class Vybaveni:
              f"Nepočítá se {self.souhrn['lamp na objektu, který v modelu města není']} světel na objektech, které v modelu města chybí (stropy podjezdů, přístřešky)."),
             ("Značky z dat města, které chybí", vynechane / max(self.znacek_v_datech, 1) * 100, "%", 15, f"Podíl z {self.znacek_v_datech} značek a tabulek, které skript neumí nakreslit nebo je neměl kam postavit. "
          f"Nepočítá se {self.souhrn['značek na ostrůvku, který mapa nemá']} směrových značek na ostrůvcích uprostřed ulic, které ve hře nejsou."),
-        ]
+        ] + (self.troleje.zkontroluj() if self.troleje.kusy else [])

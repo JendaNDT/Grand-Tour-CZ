@@ -304,7 +304,8 @@ def _odhadni_vozovky(pilot, osy, slepe, casti, skutecna, neni, za_carou, snimek,
         if asfalt > 0.7 and videt > 0.35 or zarez:
             silnice = unary_union([silnice, *(g.buffer(0.05) for g in _plochy(_otevri(kout.difference(za_carou), 0.4), 0.5) if g.distance(silnice) < 0.15)])      # za krajní čárou je ostrůvek
     rucne = unary_union([Polygon(o["obvod"]) for o in pilot.ostruvky] or [Polygon()])
-    silnice = unary_union([_otevri(silnice, 0.8), jadro]).difference(rucne).intersection(ctverec)
+    dopsane = [Polygon(o["obvod"]) for o in pilot.povrchy if o["povrch"] == "vozovka"]
+    silnice = unary_union([_otevri(silnice, 0.8), jadro, *dopsane]).difference(rucne).intersection(ctverec)
     ostrov = lambda d: d.area > 30 or d.area > NEJMIN_OSTRUVEK and (lambda asfalt, videt: asfalt < 0.3 and videt > 0.6)(*snimek.podil(d))      # malá díra se zalije, jen když na snímku není zřetelně tráva nebo dlažba
     silnice = unary_union([Polygon(c.exterior, [d for d in c.interiors if ostrov(Polygon(d))]) for c in _plochy(silnice, 6)]).difference(rucne).simplify(0.03)
     return silnice if _plochy(silnice) else shapely.MultiPolygon(), ve_dvore              # čtverec bez ulic

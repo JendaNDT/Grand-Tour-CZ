@@ -102,7 +102,7 @@ def postav_na_zem(pilot, modely):
     na_mostech, spatne = {tuple(k) for k in data["na_mostech"]}, 0
     kde = [n for n, r in enumerate(radky) if r[:1] == "[" and r[-1:] in "],"]                    # jeden strom na řádku
     kusy = [json.loads(radky[n].rstrip(",")) for n in kde]
-    stoji = [k for m, seznam in data["kusy"].items() if m == "kos" or m.startswith("lampa") and not m.startswith(("lampa_nastenna", "lampa_stropni")) for k in seznam if tuple(k[:2]) not in na_mostech]
+    stoji = [k for m, seznam in data["kusy"].items() if m in ("kos", "sloup_trolej") or m.startswith("lampa") and not m.startswith(("lampa_nastenna", "lampa_stropni")) for k in seznam if tuple(k[:2]) not in na_mostech]
     for seznam, od in ((kusy, 1), (stoji, 0)):
         b = np.array([k[od:od + 3] for k in seznam], float).reshape(-1, 3)
         for znovu in (False, True):
@@ -177,9 +177,12 @@ def _bile(modely):
     return dict.fromkeys(sorted({c[0] for casti in modely.values() for c in casti}), (255, 255, 255))
 
 
-def uloz(pilot, zem, znaceni, domy, ostatni, mosty, znacky, pamatky=()):
+def uloz(pilot, zem, znaceni, domy, ostatni, mosty, znacky, pamatky=(), troleje=None):
     """`domy` a `ostatni`: [(objekt, {materiál: části})] z fasady.py. Místo, kde hráč začíná, má jen centrum. Vrátí, kolik stromů a lamp nestojí na zemi."""
     povrch, navrch = zem.bloky(BLOKU), znaceni.bloky(zem, BLOKU)
+    for nazev, casti in (troleje or {}).items():                        # dráty jsou jen na oko stejně jako značení, narazit se do nich nedá
+        navrch.setdefault(nazev, []).extend(casti)
+    navrch = dict(sorted(navrch.items()))
     soubory = {"teren": glb.zapis(pilot.vystup / "teren.glb", povrch, _bile(povrch)),
                "budovy": glb.zapis(pilot.vystup / "budovy.glb", _stavby(pilot, domy, ostatni), fasady.BARVY),
                "znaceni": glb.zapis(pilot.vystup / "znaceni.glb", navrch, _bile(navrch)),

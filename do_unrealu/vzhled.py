@@ -295,6 +295,23 @@ def _kov():
     return m.hotovo()
 
 
+TENKE = 0.0004              # tenký drát se v dálce rozšíří aspoň na takový díl vzdálenosti (asi půl bodu obrazovky), jinak by blikal
+TENKE_DO = 15000            # cm, od téhle vzdálenosti už se nerozšiřuje a sám zmizí
+
+
+def _draty():
+    """Trolej, závěsná lana a ramena (pipeline/troleje.py). Tenké dráty mají k drsnosti přičtené 2."""
+    m = Material("M_Draty", max_world_position_offset_displacement=TENKE * TENKE_DO)
+    uv = m.uzel("TextureCoordinate")
+    m.vystup(m.barva_bodu(), V.MP_BASE_COLOR)
+    m.vystup(m.uzel("ComponentMask", {"": m.vypocet("Drsnost", "return float2(U.x > 1.5 ? U.x - 2.0 : U.x, 0);", 2, U=uv)}, r=True, g=False, b=False, a=False), V.MP_ROUGHNESS)
+    m.vystup(m.uzel("ComponentMask", {"": uv}, r=False, g=True, b=False, a=False), V.MP_METALLIC)
+    bod = m.uzel("WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+    m.vystup(m.vypocet("Rozsireni", "return U.x > 1.5 ? N * max(min(length(P - C), {}.0) * {} - 0.9, 0.0) : float3(0, 0, 0);".format(TENKE_DO, TENKE), 3,
+                       U=uv, N=m.uzel("VertexNormalWS"), P=bod, C=m.uzel("CameraPositionWS")), V.MP_WORLD_POSITION_OFFSET)
+    return m.hotovo()
+
+
 def materialy_zeme():
     """Vrátí {jméno části modelu: materiál} pro zem, obrubníky a všechno, co leží na zemi."""
     with open(os.path.join(OBRAZKY_ZEME, "povrchy.json"), encoding="utf-8") as f:
@@ -304,7 +321,7 @@ def materialy_zeme():
     sada = lambda p: {d: t["T_zem_{}_{}".format(p, d)] for d in druhy}
     skvrny = t["T_zem_skvrny_Vlastnosti"]
     vzory = {True: _material_zeme("M_ZemVolna", sada("asfalt"), skvrny, True), False: _material_zeme("M_ZemVzor", sada("dlazdice"), skvrny, False)}
-    hotove = {"voda": _voda(sada("voda")), "cara": _cara(sada("cara"), popis["metru"]["cara"]), "kov": _kov()}
+    hotove = {"voda": _voda(sada("voda")), "cara": _cara(sada("cara"), popis["metru"]["cara"]), "kov": _kov(), "draty": _draty()}
     for povrch, (lesk, sila) in sorted(VZHLED_ZEME.items()):
         hotove[povrch] = _podle_vzoru("MI_zem_" + povrch, vzory[povrch in popis["volne"]], sada(povrch),
                                       Opakovani=1.0 / popis["metru"][povrch], Lesk=lesk, Skvrnitost=sila)
@@ -488,11 +505,19 @@ def vyber_spz(kolikata):
 
 def materialy_ulic():
     """Vrátí {jméno části modelu: materiál} pro značky, lampy, lavičky a zaparkovaná auta."""
-    t = obrazky(MODELY_ULIC, ["T_znacky", "T_spz"], ULICE)
-    m = Material("M_Znacky")
-    m.vystup((m.obrazek("Barva", t["T_znacky"]), "RGB"), V.MP_BASE_COLOR)
-    m.vystup(m.cislo(0.42), V.MP_ROUGHNESS)
-    hotove = {"znacky": m.hotovo()}
+    t = obrazky(MODELY_ULIC, ["T_znacky", "T_zastavky", "T_spz"], ULICE)
+    hotove = {}
+    for jmeno, kam in (("M_Znacky", "znacky"), ("M_Zastavky", "zastavky")):
+        m = Material(jmeno)
+        m.vystup((m.obrazek("Barva", t["T_" + kam]), "RGB"), V.MP_BASE_COLOR)
+        m.vystup(m.cislo(0.42), V.MP_ROUGHNESS)
+        hotove[kam] = m.hotovo()
+
+    m = Material("M_SkloZastavky", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, two_sided=True, translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+    m.vystup(m.barva(0.03, 0.045, 0.04), V.MP_BASE_COLOR)
+    m.vystup(m.cislo(0.08), V.MP_ROUGHNESS)
+    m.vystup(m.uzel("LinearInterpolate", {"Alpha": m.uzel("Fresnel", exponent=4.0, base_reflect_fraction=0.02)}, const_a=0.16, const_b=0.8), V.MP_OPACITY)
+    hotove["sklo"] = m.hotovo()
 
     # Barva je v bodech modelu, drsnost a kovovost v souřadnicích obrázku. Lak má k drsnosti přičtené 2 a barvu dostane podle kusu.
     # Ke kovovosti aut je přičtené, co se na jedoucím autě hýbe nebo svítí (viz ulice/auta.py), tady se to jen odečte.
@@ -571,9 +596,9 @@ def modely_ulic(importuj_soubor, materialy):
                 raise ChybaVzhledu("Model {} má po importu jiné rozměry nebo otočení, než má mít (o {:.0f} cm).".format(jmeno, rozdil))
             obarvi(model, materialy)
             _jednoduche_kolize(model, p["kolize"])
-            # Kusů jsou stovky a auta mají desítky tisíc trojúhelníků: Nanite je v dálce sám zjednoduší.
+            # Kusů jsou stovky a auta mají desítky tisíc trojúhelníků: Nanite je v dálce sám zjednoduší. Průhledné sklo ale neumí.
             nanite = nastroj.get_nanite_settings(model)
-            nanite.set_editor_property("enabled", True)
+            nanite.set_editor_property("enabled", "sklo" not in [str(x.get_editor_property("material_slot_name")) for x in model.get_editor_property("static_materials")])
             nastroj.set_nanite_settings(model, nanite, apply_changes=True)
             uloz(model)
             typy[jmeno] = _typ_vybaveni(jmeno, model, bool(p["kolize"]))
@@ -594,7 +619,7 @@ def _typ_vybaveni(jmeno, model, prekazi):
 
 
 def rozmisti_vybaveni(svet, soubor, typy, posun=(0.0, 0.0)):
-    """Vrátí počet kusů a místa lamp a košů pro kontrolu, že stojí na zemi. Čtvrté číslo říká, že lampa stojí na mostě."""
+    """Vrátí počet kusů a místa lamp, sloupů a košů pro kontrolu, že stojí na zemi. Čtvrté číslo říká, že lampa stojí na mostě."""
     with open(soubor, encoding="utf-8") as f:
         data = json.load(f)
     kusy, na_mostech = data["kusy"], {tuple(b) for b in data.get("na_mostech", ())}
@@ -606,6 +631,6 @@ def rozmisti_vybaveni(svet, soubor, typy, posun=(0.0, 0.0)):
             location=unreal.Vector(x * 100 + posun[0], y * 100 + posun[1], z * 100), rotation=unreal.Rotator(roll=naklon, pitch=predklon, yaw=otoceni),
             scale=unreal.Vector(1, 1, 1)) for x, y, z, otoceni, predklon, naklon in seznam])
         pocet += len(seznam)
-        if jmeno == "kos" or jmeno.startswith("lampa") and not jmeno.startswith(("lampa_nastenna", "lampa_stropni")):
+        if jmeno in ("kos", "sloup_trolej") or jmeno.startswith("lampa") and not jmeno.startswith(("lampa_nastenna", "lampa_stropni")):
             mista += [(x * 100 + posun[0], y * 100 + posun[1], z * 100, (x, y) in na_mostech) for x, y, z, *_ in seznam]
     return pocet, mista

@@ -18,6 +18,160 @@
   ]
  },
  "modely": {
+  "sloup_trolej": {
+   "od": [
+    -0.27,
+    -0.27,
+    0.0
+   ],
+   "do": [
+    0.27,
+    0.27,
+    8.07
+   ],
+   "trojuhelniku": 434,
+   "kolize": [
+    {
+     "tvar": "valec",
+     "stred": [
+      0,
+      0,
+      4.0
+     ],
+     "polomer": 0.14,
+     "vyska": 8.0
+    }
+   ]
+  },
+  "lampa_trolejova": {
+   "od": [
+    -0.27,
+    -0.27,
+    0.0
+   ],
+   "do": [
+    2.672,
+    0.27,
+    8.62
+   ],
+   "trojuhelniku": 586,
+   "kolize": [
+    {
+     "tvar": "valec",
+     "stred": [
+      0,
+      0,
+      4.0
+     ],
+     "polomer": 0.14,
+     "vyska": 8.0
+    }
+   ],
+   "svetlo": {
+    "misto": [
+     2.368,
+     0,
+     8.47
+    ],
+    "zarovka": "ledka",
+    "kandel": 420,
+    "uhel": 66,
+    "dosah": 28,
+    "sklon": -90
+   }
+  },
+  "pristresek": {
+   "od": [
+    -0.81,
+    -2.12,
+    -0.15
+   ],
+   "do": [
+    0.81,
+    2.12,
+    2.535
+   ],
+   "trojuhelniku": 800,
+   "kolize": [
+    {
+     "tvar": "kvadr",
+     "stred": [
+      -0.7,
+      0,
+      1.15
+     ],
+     "rozmer": [
+      0.1,
+      4.1,
+      2.3
+     ]
+    },
+    {
+     "tvar": "kvadr",
+     "stred": [
+      -0.16,
+      -2.0,
+      1.15
+     ],
+     "rozmer": [
+      1.14,
+      0.08,
+      2.3
+     ]
+    },
+    {
+     "tvar": "kvadr",
+     "stred": [
+      -0.16,
+      2.0,
+      1.15
+     ],
+     "rozmer": [
+      1.14,
+      0.08,
+      2.3
+     ]
+    },
+    {
+     "tvar": "kvadr",
+     "stred": [
+      -0.4,
+      -0.6,
+      0.28
+     ],
+     "rozmer": [
+      0.48,
+      2.4,
+      0.56
+     ]
+    },
+    {
+     "tvar": "kvadr",
+     "stred": [
+      0,
+      0,
+      2.5
+     ],
+     "rozmer": [
+      1.62,
+      4.24,
+      0.08
+     ]
+    }
+   ],
+   "svetlo": {
+    "misto": [
+     0.02,
+     0,
+     2.42
+    ],
+    "zarovka": "ledka",
+    "kandel": 55,
+    "uhel": 76,
+    "dosah": 7,
+    "sklon": -90
+   }
+  },
   "lampa_silnicni": {
    "od": [
     -0.2,

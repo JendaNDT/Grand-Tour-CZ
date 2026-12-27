@@ -3,7 +3,7 @@
 Všechno se počítá, nic se nestahuje. Výsledek je ve vystup/ulice: ulice.glb, ulice.json (rozměry a tvary pro narážení)
 a T_spz.png. Zaparkovaná auta dělá ulice/auta.py, dopravní značky ulice/znacky.py.
 Metry; x = kam model míří (rameno lampy k silnici, sedící na lavičce), y = doprava, z = nahoru.
-Barva je v bodech modelu, drsnost a kovovost místo souřadnic obrázku. Všem modelům tak stačí jeden materiál.
+Barva je v bodech modelu, drsnost a kovovost místo souřadnic obrázku. Všem modelům tak stačí jeden materiál, jen průhledné sklo přístřešku má svůj.
 Sklo, které v noci svítí, má ke kovovosti přičtený dvojnásobek čísla žárovky. Kde a jak silně lampa svítí, je v ulice.json u "svetlo".
 """
 import json
@@ -23,10 +23,12 @@ VYSTUP = KOREN / "vystup" / "ulice"
 SPZ = 4, 16                 # sloupců a řad značek v obrázku, stejně jako SPZ_V_OBRAZKU v do_unrealu/vzhled.py
 
 # povrch: (barva, drsnost, kovovost)
+SEDY_NATER = (112, 118, 116), .5, .4
 ZINEK, GRAFIT, LITINA = ((148, 153, 156), .48, .75), ((58, 62, 65), .5, .4), ((26, 32, 30), .46, .35)
 SKLO, DIFUZOR = ((226, 220, 202), .22, 0), ((232, 234, 230), .3, 0)
 # Barva světla (sRGB). Data města druh zdroje neuvádějí, je to odhad: hlavní ulice a parky mají bílé ledky, vedlejší oranžový sodík.
 ZAROVKY = {"ledka": (255, 222, 184), "sodik": (255, 172, 92), "lucerna": (255, 200, 136)}
+PRUHLEDNE = (170, 190, 188), .06, 0, "sklo"
 DREVO, PLECH, CERNA = ((116, 82, 54), .72, 0), ((70, 78, 74), .5, .3), ((18, 18, 19), .8, 0)
 
 
@@ -111,13 +113,14 @@ class Model:
         for konec, smer in ((a, -v), (b, v)):
             self._viko(konec + obrys, smer, povrch)
 
-    def cast(self):
-        posun = np.cumsum([0] + [len(c[0]) for c in self.casti[:-1]])
-        b, n = (np.concatenate([c[i] for c in self.casti]) for i in (0, 1))
-        t = np.concatenate([c[2] + p for c, p in zip(self.casti, posun)])
-        barvy = np.concatenate([np.tile(np.array(c[3][0], float), (len(c[0]), 1)) for c in self.casti])
-        uv = np.concatenate([np.tile(np.array(c[3][1:], float), (len(c[0]), 1)) for c in self.casti])
-        return "ulice", b[:, [0, 2, 1]], n[:, [0, 2, 1]], uv, t, barvy
+    def cast(self, material="ulice"):
+        casti = [c for c in self.casti if (c[3][3] if len(c[3]) > 3 else "ulice") == material]
+        posun = np.cumsum([0] + [len(c[0]) for c in casti[:-1]])
+        b, n = (np.concatenate([c[i] for c in casti]) for i in (0, 1))
+        t = np.concatenate([c[2] + p for c, p in zip(casti, posun)])
+        barvy = np.concatenate([np.tile(np.array(c[3][0], float), (len(c[0]), 1)) for c in casti])
+        uv = np.concatenate([np.tile(np.array(c[3][1:3], float), (len(c[0]), 1)) for c in casti])
+        return material, b[:, [0, 2, 1]], n[:, [0, 2, 1]], uv, t, barvy
 
     # tvary pro narážení: kvádr (střed, rozměr) a svislý válec (střed, poloměr, výška), v metrech
     def kvadr_kolize(self, stred, rozmer):
@@ -159,6 +162,30 @@ def lampa_silnicni():
     m.trubka(np.vstack([o, [1.95, 0, 8.62]]), np.linspace(.050, .032, len(o) + 1), ZINEK, 12)
     _hlava(m, 1.95, 8.63, .72, .30, ZINEK, "ledka", kandel=420, uhel=66, dosah=28)
     m.valec_kolize(.11, 7.5)
+    return m
+
+
+def _trolejovy_sloup(m):
+    """Silnější ocelový sloup, který drží trolej."""
+    _patka(m, .135, SEDY_NATER)
+    m.trubka([(0, 0, 0), (0, 0, 2.6), (0, 0, 2.66), (0, 0, 5.2), (0, 0, 5.26), (0, 0, 8.0)], [.125, .125, .105, .105, .085, .085], SEDY_NATER, 14)
+    m.rotacni([(.095, 7.98), (.095, 8.02), (0, 8.07)], SEDY_NATER, stran=14)
+    m.lat((-.118, 0, .60), (-.118, 0, 1.0), .11, .022, SEDY_NATER, (1, 0, 0), .004)
+    m.valec_kolize(.14, 8.0)
+
+
+def sloup_trolej():
+    m = Model()
+    _trolejovy_sloup(m)
+    return m
+
+
+def lampa_trolejova():
+    """Lampa na trolejovém sloupu, jaké bývají podél tramvajových tratí."""
+    m = Model()
+    _trolejovy_sloup(m)
+    m.trubka([(0, 0, 7.85), (.6, 0, 8.25), (1.95, 0, 8.52)], [.045, .040, .032], SEDY_NATER, 12)
+    _hlava(m, 1.95, 8.53, .72, .30, SEDY_NATER, "ledka", kandel=420, uhel=66, dosah=28)
     return m
 
 
@@ -289,7 +316,38 @@ def kos():
     return m
 
 
-MODELY = dict(lampa_silnicni=lampa_silnicni, lampa_ulicni=lampa_ulicni, lampa_historicka=lampa_historicka, lampa_parkova=lampa_parkova,
+def pristresek():
+    """Přístřešek na zastávce, vlastní návrh. x = kam se dívají čekající (ke kolejím), y = podél nich. Obrys má PRISTRESEK v pipeline/vybaveni.py."""
+    m = Model()
+    for y in (-2.0, -.67, .67, 2.0):
+        m.lat((-.70, y, -.15), (-.70, y, 2.42), .07, .07, GRAFIT, (0, 1, 0), .008)
+        m.lat((-.72, y, 2.36), (.74, y, 2.47), .05, .09, GRAFIT, zkos=.008)
+    for y in (-2.0, 2.0):
+        m.lat((.38, y, -.15), (.38, y, 2.43), .05, .05, GRAFIT, (0, 1, 0), .006)
+        for z in (.22, 2.12):
+            m.lat((-.70, y, z), (.38, y, z), .03, .04, GRAFIT)
+        m.lat((-.16, y, .24), (-.16, y, 2.10), 1.0, .012, PRUHLEDNE, (0, 1, 0))
+    for a, b in ((-2.0, -.67), (-.67, .67), (.67, 2.0)):
+        for z in (.22, 2.12):
+            m.lat((-.70, a, z), (-.70, b, z), .04, .03, GRAFIT)
+        m.lat((-.70, (a + b) / 2, .24), (-.70, (a + b) / 2, 2.10), 1.25, .012, PRUHLEDNE, (1, 0, 0))
+    m.lat((0, -2.12, 2.50), (0, 2.12, 2.50), 1.62, .07, PLECH, zkos=.02)
+    m.lat((.02, -1.4, 2.452), (.02, 1.4, 2.452), .11, .02, svitici(DIFUZOR, "ledka"))
+    for x in (-.52, -.42, -.32, -.22):
+        m.lat((x, -1.75, .46), (x, .55, .46), .085, .03, DREVO, zkos=.007)
+    for y in (-1.5, -.6, .3):
+        m.lat((-.66, y, .42), (-.18, y, .42), .05, .04, GRAFIT)
+    m.lat((-.655, 1.02, 1.20), (-.655, 1.62, 1.20), .84, .025, ((232, 232, 226), .35, 0), (1, 0, 0))        # tabule s jízdním řádem
+    m.sviti(.02, 2.42, "ledka", kandel=55, uhel=76, dosah=7)
+    m.kvadr_kolize((-.70, 0, 1.15), (.10, 4.1, 2.3))
+    for y in (-2.0, 2.0):
+        m.kvadr_kolize((-.16, y, 1.15), (1.14, .08, 2.3))
+    m.kvadr_kolize((-.40, -.6, .28), (.48, 2.4, .56))
+    m.kvadr_kolize((0, 0, 2.5), (1.62, 4.24, .08))
+    return m
+
+
+MODELY = dict(sloup_trolej=sloup_trolej, lampa_trolejova=lampa_trolejova, pristresek=pristresek, lampa_silnicni=lampa_silnicni, lampa_ulicni=lampa_ulicni, lampa_historicka=lampa_historicka, lampa_parkova=lampa_parkova,
               lampa_stropni=lampa_stropni, lampa_nastenna=lampa_nastenna, lampa_nastenna_historicka=lampa_nastenna_historicka, lavicka=lavicka, kos=kos)
 
 
@@ -320,11 +378,11 @@ def hlavni():
     modely, popis = {}, {}
     for jmeno, vyrob in MODELY.items():
         m = vyrob()
-        cast = m.cast()
-        modely[jmeno] = [cast]
-        popis[jmeno] = dict(od=cast[1].min(0)[[0, 2, 1]].round(3).tolist(), do=cast[1].max(0)[[0, 2, 1]].round(3).tolist(), trojuhelniku=len(cast[4]), kolize=m.kolize) | (dict(svetlo=m.svetlo) if m.svetlo else {})
-        print(f"  {jmeno}: {len(cast[4])} trojúhelníků, výška {popis[jmeno]['do'][2]} m")
-    glb.zapis(VYSTUP / "ulice.glb", modely, {"ulice": (255, 255, 255)})
+        modely[jmeno] = [m.cast(material) for material in ("ulice", "sklo") if material == "ulice" or any(len(c[3]) > 3 for c in m.casti)]
+        b = np.concatenate([c[1] for c in modely[jmeno]])
+        popis[jmeno] = dict(od=b.min(0)[[0, 2, 1]].round(3).tolist(), do=b.max(0)[[0, 2, 1]].round(3).tolist(), trojuhelniku=sum(len(c[4]) for c in modely[jmeno]), kolize=m.kolize) | (dict(svetlo=m.svetlo) if m.svetlo else {})
+        print(f"  {jmeno}: {popis[jmeno]['trojuhelniku']} trojúhelníků, výška {popis[jmeno]['do'][2]} m")
+    glb.zapis(VYSTUP / "ulice.glb", modely, {"ulice": (255, 255, 255), "sklo": (255, 255, 255)})
     (VYSTUP / "ulice.json").write_text(json.dumps(dict(jednotky="metry", zarovky=ZAROVKY, modely=popis), ensure_ascii=False, indent=1), encoding="utf-8")
     obrazek_spz()
 
